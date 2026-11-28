@@ -57,7 +57,8 @@ jobs:
   lighthouse:
     if: github.event.deployment_status.state == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # F-020: 33 URLs × 3 runs take about 23 minutes.
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: write
