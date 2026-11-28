@@ -15,7 +15,8 @@
   "NotFound": {
     "title": "Página no encontrada",
     "description": "La página que buscas no existe o ha cambiado de dirección.",
-    "backHome": "Volver a la página de inicio"
+    "backHome": "Volver a la página de inicio",
+    "search": "O busca lo que necesitas:"
   },
   "Product": {
     "price": "Precio",
@@ -118,5 +119,65 @@
   "Collection": {
     "products": "Productos",
     "empty": "Todavía no hay productos."
+  },
+  "Header": {
+    "nav": "Principal",
+    "menu": "Menú",
+    "closeMenu": "Cerrar el menú",
+    "search": "Buscar",
+    "account": "Mi cuenta",
+    "cart": "Carrito, {count, plural, one {# artículo} other {# artículos}}",
+    "cartStatus": "Carrito: {count, plural, one {# artículo} other {# artículos}}",
+    "collections": "Colecciones",
+    "allOf": "Todo en {name}"
+  },
+  "Menu": {
+    "products": "Todos los productos",
+    "featured": "Destacados",
+    "offers": "Ofertas"
+  },
+  "Footer": {
+    "contact": "Contacto",
+    "copyright": "© {year} {name}"
+  },
+  "SearchForm": {
+    "label": "Buscar en la tienda",
+    "submit": "Buscar"
+  },
+  "Search": {
+    "metaTitle": "Buscar",
+    "title": "Buscar",
+    "soon": "La búsqueda llega pronto. Mientras tanto, puedes mirar por categorías:",
+    "results": "Resultados para «{query}»"
+  },
+  "Account": {
+    "metaTitle": "Mi cuenta",
+    "title": "Mi cuenta",
+    "soon": "Las cuentas de cliente llegan pronto. Ya puedes comprar sin cuenta."
+  },
+  "Cart": {
+    "metaTitle": "Carrito",
+    "title": "Carrito",
+    "empty": "Tu carrito está vacío.",
+    "browse": "Ver todos los productos"
+  },
+  "AllProducts": {
+    "title": "Todos los productos",
+    "empty": "Todavía no hay productos."
+  },
+  "Featured": {
+    "title": "Destacados",
+    "empty": "Ahora no hay productos destacados."
+  },
+  "Offers": {
+    "title": "Ofertas",
+    "empty": "Ahora no hay ofertas. Vuelve pronto.",
+    "browse": "Ver todos los productos"
+  },
+  "Error": {
+    "title": "Algo ha fallado",
+    "description": "No hemos podido mostrar esta página. Vuelve a intentarlo en un momento.",
+    "retry": "Intentar de nuevo",
+    "backHome": "Volver a la página de inicio"
   }
 }

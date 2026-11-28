@@ -20,14 +20,39 @@ const TAXONOMY_PATHS = [
   "/es/colecciones/favoritos",
 ];
 const withProducts = process.env.DEPLOY_ENV !== "Production";
+// F-020: the fixed menu pages (no sample data needed) and the noindex placeholders (search,
+// account, cart), which like the catalogue are only audited where is-crawlable is skipped.
+const FIXED_PATHS = [
+  "/en/products",
+  "/de/produkte",
+  "/es/productos",
+  "/en/featured",
+  "/de/highlights",
+  "/es/destacados",
+  "/en/offers",
+  "/de/angebote",
+  "/es/ofertas",
+];
+const NOINDEX_PATHS = [
+  "/en/search",
+  "/de/suche",
+  "/es/buscar",
+  "/en/account",
+  "/de/konto",
+  "/es/cuenta",
+  "/en/cart",
+  "/de/warenkorb",
+  "/es/carrito",
+];
 // F-004 CA-9: the component catalogue is noindex, so it is only audited where is-crawlable is
 // skipped (deployed URLs, below).
 const CATALOG_PATHS = ["/en/catalog", "/de/katalog", "/es/catalogo"];
 const urlsFor = (base) =>
   [
     ...LOCALES.map((l) => `/${l}`),
+    ...FIXED_PATHS,
     ...(withProducts ? [...PRODUCT_PATHS, ...TAXONOMY_PATHS] : []),
-    ...(url ? CATALOG_PATHS : []),
+    ...(url ? [...CATALOG_PATHS, ...NOINDEX_PATHS] : []),
   ].map((path) => new URL(path, base).toString());
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 
@@ -64,6 +89,11 @@ module.exports = {
         "categories:accessibility": ["error", { minScore: 0.9 }],
         "categories:best-practices": ["error", { minScore: 0.9 }],
         "categories:seo": ["error", { minScore: 0.9 }],
+        // F-020 CA-7: JavaScript per page, as transferred (Brotli). Only on deployed URLs: the
+        // local `next start` serves the chunks uncompressed. The constitution's 100 kB is below
+        // what React and Next.js alone weigh today (about 175 kB); this ceiling stops growth
+        // while that gap is decided (see specs/F-020-estructura-publica/plan.md).
+        ...(url && { "resource-summary:script:size": ["error", { maxNumericValue: 200_000 }] }),
       },
     },
     upload: { target: "temporary-public-storage" },

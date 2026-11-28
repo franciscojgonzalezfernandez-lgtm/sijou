@@ -6,7 +6,9 @@ import { cacheLife, cacheTag } from "next/cache";
 import { getPayload, type Payload } from "payload";
 
 import { CATALOG_TAG } from "@/collections/shared";
+import { SETTINGS_TAG } from "@/globals/Settings";
 import { serverEnv } from "@/env";
+import { buildMenu, type Menu } from "@/domain/catalog/menu";
 import { firstParagraph } from "@/domain/catalog/rich-text";
 import { isCollectionVisible, nextVisibilityChange } from "@/domain/catalog/taxonomy";
 import {
@@ -23,6 +25,8 @@ import {
 import { responsiveImage, type ResponsiveImage } from "@/domain/products/images";
 import { locales, type Locale } from "@/i18n/locales";
 import type { Media } from "@/payload-types";
+
+import { getSettings } from "./settings";
 
 export interface ProductLink {
   name: string;
@@ -268,4 +272,88 @@ export async function getCollectionSlugs(locale: Locale): Promise<string[]> {
   });
   const now = new Date();
   return docs.flatMap((doc) => (doc.slug && isCollectionVisible(doc, now) ? [doc.slug] : []));
+}
+
+/**
+ * The shop menu in one language (F-020 CA-3): fixed links, visible category tree and the visible
+ * collections marked «Mostrar en el menú». Like a collection page, the entry lives only until the
+ * next visibility date of those collections.
+ */
+export async function getMenu(locale: Locale): Promise<Menu> {
+  "use cache";
+  cacheTag(CATALOG_TAG);
+
+  const payload = await getPayload({ config });
+  const [tree, { docs }] = await Promise.all([
+    categoryTree(payload),
+    payload.find({
+      collection: "product-collections",
+      locale,
+      where: { and: [{ showInMenu: { equals: true } }, { status: { equals: "published" } }] },
+      select: {
+        name: true,
+        slug: true,
+        status: true,
+        visibleFrom: true,
+        visibleUntil: true,
+        showInMenu: true,
+      },
+      depth: 0,
+      pagination: false,
+    }),
+  ]);
+  const now = new Date();
+  const changes = docs
+    .map((doc) => nextVisibilityChange(doc, now))
+    .filter((seconds): seconds is number => seconds !== null);
+  if (changes.length === 0) cacheLife("max");
+  else {
+    const seconds = Math.min(...changes);
+    cacheLife({ stale: seconds, revalidate: seconds, expire: seconds + 1 });
+  }
+  return buildMenu(tree, docs, locale, now);
+}
+
+/** Every published product in one language, by name (F-020 D-1, «Todos los productos»). */
+export async function getAllProducts(locale: Locale): Promise<ProductLink[]> {
+  "use cache";
+  cacheTag(CATALOG_TAG);
+  cacheLife("max");
+
+  const payload = await getPayload({ config });
+  const { docs } = await payload.find({
+    collection: "products",
+    locale,
+    where: { status: { equals: "published" } },
+    select: { name: true, slug: true, status: true },
+    sort: "name",
+    depth: 0,
+    pagination: false,
+  });
+  return publishedLinks(docs);
+}
+
+/**
+ * The published products of the collection chosen in Configuración as «Destacados» (F-020 D-1),
+ * in its hand-made order. Its visibility dates do not apply: the page is the menu's own.
+ */
+export async function getFeaturedProducts(locale: Locale): Promise<ProductLink[]> {
+  "use cache";
+  cacheTag(CATALOG_TAG, SETTINGS_TAG);
+  cacheLife("max");
+
+  const { featuredCollection } = await getSettings();
+  if (featuredCollection === null) return [];
+  const payload = await getPayload({ config });
+  const { docs } = await payload.find({
+    collection: "product-collections",
+    locale,
+    where: {
+      and: [{ id: { equals: featuredCollection } }, { status: { equals: "published" } }],
+    },
+    depth: 1,
+    limit: 1,
+    pagination: false,
+  });
+  return publishedLinks(docs[0]?.products ?? []);
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
-import { SiteHeader } from "@/components/site-header";
+import { PageShell } from "@/components/shell/page-shell";
 import { TaxonomyPage } from "@/components/taxonomy-page";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Link } from "@/components/ui/link";
@@ -55,8 +55,7 @@ export default async function CategoryPage({ params }: PageProps<"/[locale]/[...
   const t = await getTranslations({ locale: locale satisfies Locale, namespace: "Category" });
 
   return (
-    <>
-      <SiteHeader paths={categoryPaths(category.paths)} />
+    <PageShell paths={categoryPaths(category.paths)}>
       <TaxonomyPage
         name={category.name}
         image={category.image}
@@ -96,6 +95,6 @@ export default async function CategoryPage({ params }: PageProps<"/[locale]/[...
           </section>
         )}
       </TaxonomyPage>
-    </>
+    </PageShell>
   );
 }

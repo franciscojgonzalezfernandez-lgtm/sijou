@@ -15,7 +15,8 @@
   "NotFound": {
     "title": "Page not found",
     "description": "The page you are looking for does not exist or has moved.",
-    "backHome": "Back to the home page"
+    "backHome": "Back to the home page",
+    "search": "Or search for what you need:"
   },
   "Product": {
     "price": "Price",
@@ -118,5 +119,65 @@
   "Collection": {
     "products": "Products",
     "empty": "No products yet."
+  },
+  "Header": {
+    "nav": "Main",
+    "menu": "Menu",
+    "closeMenu": "Close the menu",
+    "search": "Search",
+    "account": "My account",
+    "cart": "Cart, {count, plural, one {# item} other {# items}}",
+    "cartStatus": "Cart: {count, plural, one {# item} other {# items}}",
+    "collections": "Collections",
+    "allOf": "All of {name}"
+  },
+  "Menu": {
+    "products": "All products",
+    "featured": "Featured",
+    "offers": "Offers"
+  },
+  "Footer": {
+    "contact": "Contact",
+    "copyright": "© {year} {name}"
+  },
+  "SearchForm": {
+    "label": "Search the shop",
+    "submit": "Search"
+  },
+  "Search": {
+    "metaTitle": "Search",
+    "title": "Search",
+    "soon": "Search is coming soon. In the meantime, you can browse by category:",
+    "results": "Results for “{query}”"
+  },
+  "Account": {
+    "metaTitle": "My account",
+    "title": "My account",
+    "soon": "Customer accounts are coming soon. You can already shop without one."
+  },
+  "Cart": {
+    "metaTitle": "Cart",
+    "title": "Cart",
+    "empty": "Your cart is empty.",
+    "browse": "See all products"
+  },
+  "AllProducts": {
+    "title": "All products",
+    "empty": "There are no products yet."
+  },
+  "Featured": {
+    "title": "Featured",
+    "empty": "There are no featured products right now."
+  },
+  "Offers": {
+    "title": "Offers",
+    "empty": "There are no offers right now. Come back soon.",
+    "browse": "See all products"
+  },
+  "Error": {
+    "title": "Something went wrong",
+    "description": "We could not show this page. Please try again in a moment.",
+    "retry": "Try again",
+    "backHome": "Back to the home page"
   }
 }

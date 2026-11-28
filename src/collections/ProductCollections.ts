@@ -28,7 +28,7 @@ export const ProductCollections: CollectionConfig = {
   labels: { singular: "Colección", plural: "Colecciones" },
   admin: {
     useAsTitle: "name",
-    defaultColumns: ["name", "status", "visibleFrom", "visibleUntil"],
+    defaultColumns: ["name", "status", "showInMenu", "visibleFrom", "visibleUntil"],
   },
   fields: [
     visibilityDate("visibleFrom", "Visible desde", "Hora de Zúrich. Vacío = desde ya."),
@@ -38,6 +38,17 @@ export const ProductCollections: CollectionConfig = {
       "Hora de Zúrich, sin incluir. Vacío = sin fin.",
     ),
     ...taxonomyFields("product-collections"),
+    {
+      // F-020 D-2: which collections the shop menu lists.
+      name: "showInMenu",
+      type: "checkbox",
+      label: "Mostrar en el menú",
+      defaultValue: false,
+      admin: {
+        position: "sidebar",
+        description: "Aparece en el menú de la tienda mientras la colección esté visible.",
+      },
+    },
     {
       name: "products",
       type: "relationship",

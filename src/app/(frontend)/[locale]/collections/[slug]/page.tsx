@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
-import { SiteHeader } from "@/components/site-header";
+import { PageShell } from "@/components/shell/page-shell";
 import { TaxonomyPage } from "@/components/taxonomy-page";
 import { buildAlternates, type LocalizedPaths } from "@/i18n/alternates";
 import { isLocale, locales, type Locale } from "@/i18n/locales";
@@ -80,11 +80,10 @@ export default async function CollectionPage({
 }: PageProps<"/[locale]/collections/[slug]">) {
   const { locale, slug, head } = await load(params);
   return (
-    <>
-      <SiteHeader paths={collectionPaths(head.slugs)} />
+    <PageShell paths={collectionPaths(head.slugs)}>
       <Suspense fallback={<main id="main" tabIndex={-1} className="flex-1" />}>
         <CollectionBody locale={locale} slug={slug} />
       </Suspense>
-    </>
+    </PageShell>
   );
 }

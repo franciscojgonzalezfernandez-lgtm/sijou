@@ -15,12 +15,18 @@ describe("resolveSettings (F-018 CA-1, CA-2)", () => {
     expect(resolveSettings({})).toEqual(DEFAULT_SETTINGS);
   });
 
+  it("F-020 D-1: the featured collection, as an id or a document", () => {
+    expect(resolveSettings({ featuredCollection: { id: 3 } }).featuredCollection).toBe(3);
+    expect(resolveSettings({ featuredCollection: null }).featuredCollection).toBeNull();
+  });
+
   it("CA-1: keeps saved values, including 0", () => {
     expect(
       resolveSettings({
         storeName: " Tienda ",
         contactEmail: "hola@example.com",
         impressumAddress: "Calle 1\n8000 Zürich",
+        featuredCollection: 7,
         lowStockThreshold: 0,
         offerDaysBeforeExpiry: 0,
         expiryWarningDays: 14,
@@ -31,6 +37,7 @@ describe("resolveSettings (F-018 CA-1, CA-2)", () => {
       storeName: "Tienda",
       contactEmail: "hola@example.com",
       impressumAddress: "Calle 1\n8000 Zürich",
+      featuredCollection: 7,
       lowStockThreshold: 0,
       offerDaysBeforeExpiry: 0,
       expiryWarningDays: 14,

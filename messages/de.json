@@ -15,7 +15,8 @@
   "NotFound": {
     "title": "Seite nicht gefunden",
     "description": "Die gesuchte Seite existiert nicht oder wurde verschoben.",
-    "backHome": "Zur Startseite"
+    "backHome": "Zur Startseite",
+    "search": "Oder suchen Sie, was Sie brauchen:"
   },
   "Product": {
     "price": "Preis",
@@ -118,5 +119,65 @@
   "Collection": {
     "products": "Produkte",
     "empty": "Noch keine Produkte."
+  },
+  "Header": {
+    "nav": "Hauptmenü",
+    "menu": "Menü",
+    "closeMenu": "Menü schließen",
+    "search": "Suchen",
+    "account": "Mein Konto",
+    "cart": "Warenkorb, {count, plural, one {# Artikel} other {# Artikel}}",
+    "cartStatus": "Warenkorb: {count, plural, one {# Artikel} other {# Artikel}}",
+    "collections": "Kollektionen",
+    "allOf": "Alles in {name}"
+  },
+  "Menu": {
+    "products": "Alle Produkte",
+    "featured": "Highlights",
+    "offers": "Angebote"
+  },
+  "Footer": {
+    "contact": "Kontakt",
+    "copyright": "© {year} {name}"
+  },
+  "SearchForm": {
+    "label": "Im Shop suchen",
+    "submit": "Suchen"
+  },
+  "Search": {
+    "metaTitle": "Suche",
+    "title": "Suche",
+    "soon": "Die Suche kommt bald. Bis dahin können Sie nach Kategorien stöbern:",
+    "results": "Ergebnisse für «{query}»"
+  },
+  "Account": {
+    "metaTitle": "Mein Konto",
+    "title": "Mein Konto",
+    "soon": "Kundenkonten kommen bald. Sie können schon jetzt ohne Konto einkaufen."
+  },
+  "Cart": {
+    "metaTitle": "Warenkorb",
+    "title": "Warenkorb",
+    "empty": "Ihr Warenkorb ist leer.",
+    "browse": "Alle Produkte ansehen"
+  },
+  "AllProducts": {
+    "title": "Alle Produkte",
+    "empty": "Noch keine Produkte."
+  },
+  "Featured": {
+    "title": "Highlights",
+    "empty": "Im Moment gibt es keine Highlights."
+  },
+  "Offers": {
+    "title": "Angebote",
+    "empty": "Im Moment gibt es keine Angebote. Schauen Sie bald wieder vorbei.",
+    "browse": "Alle Produkte ansehen"
+  },
+  "Error": {
+    "title": "Etwas ist schiefgelaufen",
+    "description": "Wir konnten diese Seite nicht anzeigen. Bitte versuchen Sie es gleich noch einmal.",
+    "retry": "Erneut versuchen",
+    "backHome": "Zurück zur Startseite"
   }
 }

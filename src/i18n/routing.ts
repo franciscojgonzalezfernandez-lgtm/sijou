@@ -18,6 +18,16 @@ export const routing = defineRouting({
     "/": "/",
     // F-004 CA-9: internal component catalogue, noindex.
     "/catalog": { en: "/catalog", de: "/katalog", es: "/catalogo" },
+    // F-020 CA-5: throws on purpose, to test the error page.
+    "/catalog/error": { en: "/catalog/error", de: "/katalog/fehler", es: "/catalogo/error" },
+    // F-020 D-1: fixed menu links. F-021 turns them into full product grids.
+    "/products": { en: "/products", de: "/produkte", es: "/productos" },
+    "/featured": { en: "/featured", de: "/highlights", es: "/destacados" },
+    "/offers": { en: "/offers", de: "/angebote", es: "/ofertas" },
+    // F-020 D-4: placeholders until F-023 (search), F-007/F-034 (account) and F-030 (cart).
+    "/search": { en: "/search", de: "/suche", es: "/buscar" },
+    "/account": { en: "/account", de: "/konto", es: "/cuenta" },
+    "/cart": { en: "/cart", de: "/warenkorb", es: "/carrito" },
     // F-010 D-3: translated segment, translated slug from the database.
     "/products/[slug]": {
       en: "/products/[slug]",

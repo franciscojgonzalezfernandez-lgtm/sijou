@@ -2,8 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import createMiddleware from "next-intl/middleware";
 
 import messages from "../messages/en.json";
-import { defaultLocale, isLocale } from "./i18n/locales";
+import { reservedSegments } from "./domain/catalog/tree";
+import { defaultLocale, isLocale, locales, type Locale } from "./i18n/locales";
 import { routing } from "./i18n/routing";
+import { isCategoryPath } from "./lib/category-gate";
 
 // F-003 CA-2, CA-3, CA-9: negotiate cookie → Accept-Language → EN and redirect unprefixed paths.
 const intl = createMiddleware(routing);
@@ -21,11 +23,34 @@ function notFoundPage(): NextResponse {
   });
 }
 
-export default function proxy(request: NextRequest) {
-  const first = request.nextUrl.pathname.split("/")[1] ?? "";
+/** First segments of the shop's fixed pages, per language: never category paths. */
+const FIXED_SEGMENTS = Object.fromEntries(
+  locales.map((locale) => [locale, reservedSegments(routing.pathnames, locale).add("404")]),
+) as Record<Locale, Set<string>>;
+
+function decoded(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+export default async function proxy(request: NextRequest) {
+  const [first = "", ...rest] = request.nextUrl.pathname.split("/").filter(Boolean);
   // F-003: an unsupported language answers 404 at once. Redirected to `/en/fr`, it would reach the
   // category route (F-012), whose not-found page streams with a 200 on its first visit.
   if (LANGUAGE_PREFIX.test(first) && !isLocale(first)) return notFoundPage();
+  // F-020 D-5: anything else under a language is a category path; one that does not exist gets
+  // the shop's 404 page with a real 404 status, before the category page starts streaming.
+  if (
+    isLocale(first) &&
+    rest[0] !== undefined &&
+    !FIXED_SEGMENTS[first].has(rest[0]) &&
+    !(await isCategoryPath(first, rest.map(decoded)))
+  ) {
+    return NextResponse.rewrite(new URL(`/${first}/404`, request.url));
+  }
   return intl(request);
 }
 
