@@ -22,6 +22,7 @@ test.describe("language from the browser", () => {
   test("CA-4: the switcher goes to the same page in Spanish and remembers it", async ({ page }) => {
     await visit(page, "/de");
     await page
+      .getByRole("contentinfo")
       .getByRole("navigation", { name: "Sprache" })
       .getByRole("link", { name: "Español" })
       .click();

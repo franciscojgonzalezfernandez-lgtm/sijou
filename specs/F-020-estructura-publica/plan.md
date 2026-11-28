@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (28-11-2026), pendiente de aprobación (D-1…D-5) |
+| Estado | Implementado (29-11-2026). D-1…D-5 aprobadas el 28-11-2026 |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-020-estructura-publica` |
 
@@ -116,3 +116,12 @@ Ninguna.
 | `error.tsx` no se puede renderizar con datos de la base de datos | Usa solo mensajes y el logo; `global-error.tsx` lleva sus textos incluidos |
 | Lighthouse con más URLs tarda más | Se mide en el primer PR; si molesta, las páginas mínimas se auditan en un solo idioma |
 | El menú crece con muchas categorías | El panel móvil hace scroll; el catálogo previsto tiene decenas de categorías (F-012) |
+
+## Notas de implementación (29-11-2026)
+- **D-5, 404 real con Proxy:** comprobado al empezar: `/de/no-existe` respondía 200 + `noindex` en el primer acceso y 404 en el segundo. Con Cache Components la página envía su esqueleto (estado 200) antes de poder llamar a `notFound()`, así que la comprobación no cabe en `[...path]`: la documentación de Next pide hacerla en el Proxy. `src/lib/category-gate.ts` lee el árbol de categorías con una consulta pequeña (`pg`), lo guarda un minuto en memoria y lo vuelve a leer ante una ruta desconocida (como mucho cada 5 s), así que una categoría recién creada se encuentra. Si la ruta no es una categoría visible, el Proxy la reescribe a `/[locale]/404`, que llama a `notFound()` al prerenderizar y responde 404 con la página de la tienda. Si la base de datos falla, deja pasar la petición (decide la página). Única dependencia nueva: `pg` (ya estaba instalada a través de Payload).
+- **Presupuesto de JavaScript (CA-7): desviación.** Medido en el inicio: unos 210 kB gzip (180 kB Brotli) de JavaScript inicial, casi todo React y Next.js; las dos islas de F-020 añaden unos 7 kB. El límite de la constitución (100 kB gzip) ya no se cumplía antes de esta feature. La aserción `resource-summary:script:size` se añade con un techo de 200 kB (Brotli, solo en URLs desplegadas, porque `next start` sirve los chunks sin comprimir) para que no crezca. Pendiente: decidir si se ajusta el presupuesto de la constitución o se trabaja en reducir el framework.
+- **Cabecera de escritorio en dos filas:** con el buscador, la cuenta, el carrito y los idiomas, la barra del menú no cabía en la misma fila a 1024 px. La barra va en una segunda fila, después en el orden de tabulación.
+- **Móvil a 320 px:** el botón "Menú" muestra solo el icono por debajo de 360 px (el nombre accesible no cambia), para que no haya scroll horizontal.
+- **Lighthouse:** las páginas fijas del menú (productos, destacados, ofertas) se auditan siempre en los 3 idiomas; búsqueda, cuenta y carrito (`noindex`) solo en URLs desplegadas, como el catálogo. La 404 no entra: Lighthouse penaliza el estado 404 en SEO.
+- **Página de error:** la prop de Next 16 es `retry()` (vuelve a pedir el contenido), no `reset()`.
+

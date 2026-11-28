@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
 import { BRAND_NAME } from "@/components/brand/logo";
-import { SiteHeader } from "@/components/site-header";
+import { PageShell } from "@/components/shell/page-shell";
 import { buildAlternates, type LocalizedPaths } from "@/i18n/alternates";
 import { defaultLocale, isLocale, locales } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
@@ -25,8 +25,7 @@ export default async function Home({ params }: PageProps<"/[locale]">) {
     namespace: "Home",
   });
   return (
-    <>
-      <SiteHeader paths={homePaths()} />
+    <PageShell paths={homePaths()}>
       <main
         id="main"
         tabIndex={-1}
@@ -35,6 +34,6 @@ export default async function Home({ params }: PageProps<"/[locale]">) {
         <h1 className="type-display text-brand">{BRAND_NAME}</h1>
         <p className="type-body measure text-ink-muted">{t("tagline")}</p>
       </main>
-    </>
+    </PageShell>
   );
 }

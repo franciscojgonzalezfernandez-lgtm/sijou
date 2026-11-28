@@ -8,6 +8,8 @@ export interface Settings {
   /** Empty until the client fills it in before launch (D-1: the repository is public). */
   contactEmail: string | null;
   impressumAddress: string | null;
+  /** Id of the collection behind the menu's «Destacados» page (F-020 D-1). */
+  featuredCollection: number | null;
   lowStockThreshold: number;
   offerDaysBeforeExpiry: number;
   expiryWarningDays: number;
@@ -21,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   storeName: "Sijôu",
   contactEmail: null,
   impressumAddress: null,
+  featuredCollection: null,
   lowStockThreshold: 5,
   offerDaysBeforeExpiry: 30,
   expiryWarningDays: 30,
@@ -35,6 +38,8 @@ export interface RawSettings {
   storeName?: string | null;
   contactEmail?: string | null;
   impressumAddress?: string | null;
+  /** An id, or the document when read with depth. */
+  featuredCollection?: number | { id: number } | null;
   lowStockThreshold?: number | null;
   offerDaysBeforeExpiry?: number | null;
   expiryWarningDays?: number | null;
@@ -45,6 +50,11 @@ export interface RawSettings {
 function text(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
+}
+
+function relationId(value: RawSettings["featuredCollection"]): number | null {
+  const id = typeof value === "object" && value !== null ? value.id : value;
+  return typeof id === "number" ? id : null;
 }
 
 function count(value: number | null | undefined, fallback: number): number {
@@ -63,6 +73,7 @@ export function resolveSettings(raw: RawSettings | null | undefined): Settings {
     storeName: text(raw?.storeName) ?? DEFAULT_SETTINGS.storeName,
     contactEmail,
     impressumAddress: text(raw?.impressumAddress),
+    featuredCollection: relationId(raw?.featuredCollection),
     lowStockThreshold: count(raw?.lowStockThreshold, DEFAULT_SETTINGS.lowStockThreshold),
     offerDaysBeforeExpiry: count(
       raw?.offerDaysBeforeExpiry,

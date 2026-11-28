@@ -480,6 +480,10 @@ export interface ProductCollection {
     description?: string | null;
   };
   /**
+   * Aparece en el menú de la tienda mientras la colección esté visible.
+   */
+  showInMenu?: boolean | null;
+  /**
    * En este orden se muestran en la tienda.
    */
   products?: (number | Product)[] | null;
@@ -771,6 +775,7 @@ export interface ProductCollectionsSelect<T extends boolean = true> {
         title?: T;
         description?: T;
       };
+  showInMenu?: T;
   products?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -933,6 +938,10 @@ export interface Setting {
    */
   impressumAddress?: string | null;
   /**
+   * Sus productos salen en la página «Destacados» del menú. Vacía = la página dice que no hay destacados.
+   */
+  featuredCollection?: (number | null) | ProductCollection;
+  /**
    * Se avisa cuando una variante baja de estas unidades.
    */
   lowStockThreshold?: number | null;
@@ -968,6 +977,7 @@ export interface SettingsSelect<T extends boolean = true> {
   storeName?: T;
   contactEmail?: T;
   impressumAddress?: T;
+  featuredCollection?: T;
   lowStockThreshold?: T;
   offerDaysBeforeExpiry?: T;
   expiryWarningDays?: T;

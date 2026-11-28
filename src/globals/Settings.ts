@@ -70,6 +70,18 @@ export const Settings: GlobalConfig = {
               label: "Dirección para el Impressum",
               admin: { description: "Obligatoria antes del lanzamiento." },
             },
+            {
+              // F-020 D-1: the shop menu's «Destacados» page shows this collection.
+              name: "featuredCollection",
+              type: "relationship",
+              relationTo: "product-collections",
+              label: "Colección de Destacados",
+              admin: {
+                description:
+                  "Sus productos salen en la página «Destacados» del menú. Vacía = la página dice que no hay destacados.",
+                components: { Field: "/components/admin/NativeRelationship#NativeRelationship" },
+              },
+            },
           ],
         },
         {

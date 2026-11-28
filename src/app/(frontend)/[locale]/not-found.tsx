@@ -1,21 +1,25 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
+import { PageShell } from "@/components/shell/page-shell";
+import { SearchForm } from "@/components/shell/search-form";
+import { SimpleMain } from "@/components/shell/simple-main";
 import { Link } from "@/components/ui/link";
+import { fixedPaths } from "@/i18n/paths";
 
-// F-003 edge case: an unknown slug answers 404 in the page's language.
+// F-003 edge case and F-020 CA-5: an unknown page answers 404 in its language, inside the shop
+// frame, with a way home and a search form.
 export default async function NotFound() {
-  const t = await getTranslations("NotFound");
+  const locale = await getLocale();
+  const t = await getTranslations({ locale, namespace: "NotFound" });
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className="page-gutter mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-4 py-16"
-    >
-      <h1 className="type-title text-brand">{t("title")}</h1>
-      <p className="type-body measure text-ink-muted">{t("description")}</p>
-      <p>
-        <Link href="/">{t("backHome")}</Link>
-      </p>
-    </main>
+    <PageShell paths={fixedPaths("/")}>
+      <SimpleMain title={t("title")}>
+        <p className="type-body measure text-ink-muted">{t("description")}</p>
+        <p>
+          <Link href="/">{t("backHome")}</Link>
+        </p>
+        <SearchForm id="not-found-search" locale={locale} label={t("search")} />
+      </SimpleMain>
+    </PageShell>
   );
 }

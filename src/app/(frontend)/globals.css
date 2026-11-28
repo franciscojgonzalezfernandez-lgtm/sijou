@@ -150,3 +150,28 @@
     outline-color: Highlight;
   }
 }
+
+/* F-020: desktop menu dropdowns (Popover API). Under their button where anchor positioning
+   exists (the button that opens a popover is its implicit anchor); otherwise under the header. */
+@layer components {
+  .nav-popover {
+    margin: 0;
+    inset: auto;
+    top: 7rem;
+    left: 50%;
+    translate: -50% 0;
+  }
+  @supports (position-area: bottom) {
+    .nav-popover {
+      top: auto;
+      left: auto;
+      translate: none;
+      margin-top: 0.25rem;
+      position-area: bottom span-right;
+      position-try-fallbacks: flip-inline;
+    }
+  }
+  .nav-trigger:has(+ .nav-popover:popover-open) svg {
+    rotate: 180deg;
+  }
+}

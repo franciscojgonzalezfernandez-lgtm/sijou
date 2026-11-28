@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
-import { SiteHeader } from "@/components/site-header";
+import { PageShell } from "@/components/shell/page-shell";
 import { buildAlternates, type LocalizedPaths } from "@/i18n/alternates";
 import { formatPrice } from "@/i18n/formats";
 import { isLocale, locales, type Locale } from "@/i18n/locales";
@@ -67,8 +67,7 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
   const hasDetails = Object.values(details).some((value) => value?.trim());
 
   return (
-    <>
-      <SiteHeader paths={productPaths(product.slugs)} />
+    <PageShell paths={productPaths(product.slugs)}>
       <main
         id="main"
         tabIndex={-1}
@@ -119,6 +118,6 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
           </section>
         )}
       </main>
-    </>
+    </PageShell>
   );
 }

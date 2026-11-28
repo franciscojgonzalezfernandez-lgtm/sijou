@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobada (23-11-2026) |
+| Estado | Hecha (29-11-2026) |
 | Prioridad | P0 |
 | Requisitos PRD | RF-NAV, RF-I18N, RNF-02, RNF-03 |
 | Depende de | F-003, F-004 |

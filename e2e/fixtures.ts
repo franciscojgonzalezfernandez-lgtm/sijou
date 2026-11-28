@@ -67,6 +67,11 @@ export async function visit(
   expect(status >= 200 && status < 400, `GET ${url} returned ${status}`).toBe(true);
   await page.waitForLoadState("load");
   if (options.ready) await options.ready(page).waitFor();
+  await expectAccessible(page);
+}
+
+/** Fails on any axe violation in the page as it is now (an open menu, an error page…). */
+export async function expectAccessible(page: Page): Promise<void> {
   // Audit the settled page: mid-fade elements report false colour-contrast failures.
   // Infinite animations (skeleton pulse, spinners) never finish, so they are not awaited.
   await page.evaluate(() =>

@@ -1,0 +1,92 @@
+import { Pool } from "pg";
+
+import { withExplicitSslMode } from "@/db-url";
+import {
+  buildTree,
+  type CategoryNode,
+  type CategoryTree,
+  isCategoryVisible,
+  resolveCategoryPath,
+  type TaxonomyStatus,
+} from "@/domain/catalog/tree";
+import type { Locale } from "@/i18n/locales";
+
+/**
+ * F-020 D-5: lets the proxy answer a real 404 for a path that is no category. With Cache
+ * Components the category page sends its shell (status 200) before it can call `notFound()`, so
+ * the check has to run before rendering. The tree is read with one small query and kept in memory
+ * for a minute; an unknown path re-reads it (at most every few seconds), so a category created a
+ * moment ago is found. Any database problem lets the request through: the page still decides.
+ */
+const MAX_AGE_MS = 60_000;
+const MIN_REFRESH_MS = 5_000;
+
+let pool: Pool | null = null;
+let tree: CategoryTree | null = null;
+let loadedAt = 0;
+let loading: Promise<void> | null = null;
+
+interface Row {
+  id: number;
+  parent_id: number | null;
+  position: string | number;
+  status: TaxonomyStatus;
+  locale: Locale | null;
+  name: string | null;
+  slug: string | null;
+}
+
+async function load(): Promise<void> {
+  pool ??= new Pool({
+    connectionString: withExplicitSslMode(process.env.DATABASE_URL ?? ""),
+    max: 1,
+    idleTimeoutMillis: 10_000,
+  });
+  const { rows } = await pool.query<Row>(`
+    SELECT c.id, c.parent_id, c.position, c.status, l._locale AS locale, l.name, l.slug
+    FROM categories c LEFT JOIN categories_locales l ON l._parent_id = c.id`);
+  const nodes = new Map<number, CategoryNode>();
+  for (const row of rows) {
+    const node = nodes.get(row.id) ?? {
+      id: row.id,
+      parent: row.parent_id,
+      position: Number(row.position),
+      status: row.status,
+      names: {},
+      slugs: {},
+    };
+    if (row.locale) {
+      node.names[row.locale] = row.name;
+      node.slugs[row.locale] = row.slug;
+    }
+    nodes.set(row.id, node);
+  }
+  tree = buildTree([...nodes.values()]);
+  loadedAt = Date.now();
+}
+
+function refresh(): Promise<void> {
+  loading ??= load().finally(() => {
+    loading = null;
+  });
+  return loading;
+}
+
+function exists(locale: Locale, segments: string[]): boolean {
+  const node = tree && resolveCategoryPath(tree, locale, segments);
+  return Boolean(tree && node && isCategoryVisible(tree, node.id, locale));
+}
+
+/** True when `segments` is a visible category in `locale`, or when that cannot be told. */
+export async function isCategoryPath(locale: Locale, segments: string[]): Promise<boolean> {
+  try {
+    if (!tree || Date.now() - loadedAt > MAX_AGE_MS) await refresh();
+    if (exists(locale, segments)) return true;
+    if (Date.now() - loadedAt < MIN_REFRESH_MS) return false;
+    await refresh();
+    return exists(locale, segments);
+  } catch (error) {
+    console.error("category gate: could not read the categories", error);
+    return true;
+  }
+}

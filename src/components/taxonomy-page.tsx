@@ -16,6 +16,8 @@ interface Props {
   before?: ReactNode;
   /** Between the text and the products (subcategories). */
   children?: ReactNode;
+  /** The page title already names the list (F-020 «Todos los productos», «Destacados»). */
+  hideProductsHeading?: boolean;
 }
 
 /**
@@ -30,6 +32,7 @@ export function TaxonomyPage({
   labels,
   before,
   children,
+  hideProductsHeading = false,
 }: Props) {
   return (
     <main
@@ -59,10 +62,17 @@ export function TaxonomyPage({
         </div>
       )}
       {children}
-      <section aria-labelledby="products" className="flex flex-col gap-2">
-        <h2 id="products" className="type-subtitle text-brand">
-          {labels.products}
-        </h2>
+      <section
+        {...(hideProductsHeading
+          ? { "aria-label": labels.products }
+          : { "aria-labelledby": "products" })}
+        className="flex flex-col gap-2"
+      >
+        {!hideProductsHeading && (
+          <h2 id="products" className="type-subtitle text-brand">
+            {labels.products}
+          </h2>
+        )}
         {products.length === 0 ? (
           <p className="type-body">{labels.empty}</p>
         ) : (
