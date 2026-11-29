@@ -1,9 +1,12 @@
 import { sql } from "@payloadcms/db-postgres";
 import { drizzle } from "@payloadcms/db-postgres/drizzle/node-postgres";
 import type { Payload } from "payload";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { revalidateTag } from "next/cache";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { adjustLot, consume, lotsOf, receiveLot, StockError } from "./stock";
+
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));
 
 /**
  * F-013 against a real, migrated Postgres (plan D-5): row locks, constraints and the trigger
@@ -126,6 +129,7 @@ describe.runIf(url)("stock in Postgres (F-013)", () => {
         { lotId: soon.id, quantity: 2 },
         { lotId: late.id, quantity: 3 },
       ],
+      productId,
     });
     const { rows } = await db.execute<{ lot_code: string; delta: string; actor_email: null }>(sql`
       SELECT lot_code, delta, actor_email FROM stock_movements
@@ -223,5 +227,21 @@ describe.runIf(url)("stock in Postgres (F-013)", () => {
     const [lot] = await lotsOf(payload, variantId);
     expect(lot?.quantityAvailable).toBe(3);
     await expectCoherent(variantId);
+  });
+
+  it("F-021 D-3: every committed change expires its product's stock tag, a refused one does not", async () => {
+    const variantId = await newVariant();
+    const tag = `stock:${productId}`;
+    vi.mocked(revalidateTag).mockClear();
+    const { lot } = await receiveLot(payload, admin, { variantId, code: "TAG", quantity: 4 });
+    expect(revalidateTag).toHaveBeenLastCalledWith(tag, { expire: 0 });
+    await adjustLot(payload, admin, { lotId: lot.id, delta: -1, reason: "breakage" });
+    await consume(payload, { variantId, quantity: 1, reason: "sale", refType: "order" });
+    expect(revalidateTag).toHaveBeenCalledTimes(3);
+    await consume(payload, { variantId, quantity: 99, reason: "sale", refType: "order" });
+    await expect(
+      receiveLot(payload, admin, { variantId, code: "TAG", quantity: 1 }),
+    ).rejects.toBeInstanceOf(StockError);
+    expect(revalidateTag).toHaveBeenCalledTimes(3);
   });
 });

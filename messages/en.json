@@ -179,5 +179,31 @@
     "description": "We could not show this page. Please try again in a moment.",
     "retry": "Try again",
     "backHome": "Back to the home page"
+  },
+  "Listing": {
+    "price": "Price: {price}",
+    "priceFrom": "Price: from {price}",
+    "from": "From",
+    "sale": "Was {before}, now {price}",
+    "saleFrom": "Was {before}, now from {price}",
+    "unitPrice": "{price} / {per}",
+    "unitPriceLabel": "Price per {per}: {price}",
+    "soldOut": "Sold out",
+    "reservable": "Can be reserved",
+    "few": "Only {count} left",
+    "products": "Products",
+    "emptyCategory": "There are no products in this category yet.",
+    "emptyCollection": "There are no products in this collection yet.",
+    "emptyLinks": "You might like",
+    "allProducts": "See all products",
+    "home": "Back to the home page",
+    "parent": "Back to {name}",
+    "pageTitle": "{title} – Page {page}"
+  },
+  "Pagination": {
+    "nav": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page}"
   }
 }

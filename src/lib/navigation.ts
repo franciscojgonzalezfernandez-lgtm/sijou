@@ -6,7 +6,6 @@ import { cacheLife, cacheTag } from "next/cache";
 import { getPayload, type Payload } from "payload";
 
 import { CATALOG_TAG } from "@/collections/shared";
-import { SETTINGS_TAG } from "@/globals/Settings";
 import { serverEnv } from "@/env";
 import { buildMenu, type Menu } from "@/domain/catalog/menu";
 import { firstParagraph } from "@/domain/catalog/rich-text";
@@ -26,13 +25,6 @@ import { responsiveImage, type ResponsiveImage } from "@/domain/products/images"
 import { locales, type Locale } from "@/i18n/locales";
 import type { Media } from "@/payload-types";
 
-import { getSettings } from "./settings";
-
-export interface ProductLink {
-  name: string;
-  slug: string;
-}
-
 interface Taxonomy {
   name: string;
   description: SerializedEditorState | null;
@@ -40,10 +32,10 @@ interface Taxonomy {
   /** `seo.description`, else the first paragraph of the text, else nothing. */
   seoDescription: string | null;
   image: (ResponsiveImage & { alt: string }) | null;
-  products: ProductLink[];
 }
 
 export interface StoreCategory extends Taxonomy {
+  id: number;
   breadcrumbs: Crumb[];
   /** Slug path of the same category in each language (for hreflang and the switcher). */
   paths: Record<Locale, string[]>;
@@ -56,7 +48,7 @@ export interface StoreCollection extends Taxonomy {
 
 type Doc = Record<string, unknown>;
 
-async function categoryTree(payload: Payload): Promise<CategoryTree> {
+export async function categoryTree(payload: Payload): Promise<CategoryTree> {
   const { docs } = await payload.find({
     collection: "categories",
     locale: "all",
@@ -82,7 +74,7 @@ function headerImage(value: unknown): Taxonomy["image"] {
   return image && media ? { ...image, alt: media.alt ?? "" } : null;
 }
 
-function texts(doc: Doc): Omit<Taxonomy, "products"> {
+function texts(doc: Doc): Taxonomy {
   const description = (doc.description as SerializedEditorState | null | undefined) ?? null;
   const seo = (doc.seo ?? {}) as { title?: string | null; description?: string | null };
   return {
@@ -94,21 +86,9 @@ function texts(doc: Doc): Omit<Taxonomy, "products"> {
   };
 }
 
-function publishedLinks(products: unknown[]): ProductLink[] {
-  return products.flatMap((value) => {
-    const product = value as { name?: string | null; slug?: string | null; status?: string };
-    return typeof value === "object" &&
-      product.status === "published" &&
-      product.name &&
-      product.slug
-      ? [{ name: product.name, slug: product.slug }]
-      : [];
-  });
-}
-
 /**
- * A visible category by its slug path in one language (F-012 CA-1, CA-6), with breadcrumbs,
- * visible subcategories and the published products directly in it. Cached until the catalog
+ * A visible category by its slug path in one language (F-012 CA-1, CA-6), with breadcrumbs and
+ * visible subcategories. Its products come from `getCategoryListing` (F-021). Cached until the catalog
  * changes (category, product, variant and photo hooks expire the `catalog` tag).
  */
 export async function getCategoryByPath(
@@ -124,22 +104,11 @@ export async function getCategoryByPath(
   const node = resolveCategoryPath(tree, locale, segments);
   if (!node || !isCategoryVisible(tree, node.id, locale)) return null;
 
-  const [doc, products] = await Promise.all([
-    payload.findByID({ collection: "categories", id: node.id, locale, depth: 1 }),
-    payload.find({
-      collection: "products",
-      locale,
-      where: { and: [{ categories: { contains: node.id } }, { status: { equals: "published" } }] },
-      select: { name: true, slug: true, status: true },
-      sort: "name",
-      depth: 0,
-      pagination: false,
-    }),
-  ]);
+  const doc = await payload.findByID({ collection: "categories", id: node.id, locale, depth: 1 });
 
   return {
     ...texts(doc as unknown as Doc),
-    products: publishedLinks(products.docs),
+    id: node.id,
     breadcrumbs: buildBreadcrumbs(tree, node.id, locale),
     paths: Object.fromEntries(
       locales.map((l) => [l, buildBreadcrumbs(tree, node.id, l).at(-1)?.path ?? []]),
@@ -167,8 +136,8 @@ export async function getCategoryPaths(locale: Locale): Promise<string[][]> {
 }
 
 /**
- * A collection visible right now in one language (F-012 CA-4, CA-6), with its published products
- * in the hand-made order. A tag expiry does not fire when a visibility date arrives, so the cache
+ * A collection visible right now in one language (F-012 CA-4, CA-6). Its products come from
+ * `getCollectionListing` (F-021). A tag expiry does not fire when a visibility date arrives, so the cache
  * entry lives only until the next date that changes what the shop shows.
  */
 export async function getVisibleCollection(
@@ -208,7 +177,6 @@ export async function getVisibleCollection(
 
   return {
     ...texts(doc as unknown as Doc),
-    products: publishedLinks(doc.products ?? []),
     slugs: slugs as Record<Locale, string>,
   };
 }
@@ -312,48 +280,4 @@ export async function getMenu(locale: Locale): Promise<Menu> {
     cacheLife({ stale: seconds, revalidate: seconds, expire: seconds + 1 });
   }
   return buildMenu(tree, docs, locale, now);
-}
-
-/** Every published product in one language, by name (F-020 D-1, «Todos los productos»). */
-export async function getAllProducts(locale: Locale): Promise<ProductLink[]> {
-  "use cache";
-  cacheTag(CATALOG_TAG);
-  cacheLife("max");
-
-  const payload = await getPayload({ config });
-  const { docs } = await payload.find({
-    collection: "products",
-    locale,
-    where: { status: { equals: "published" } },
-    select: { name: true, slug: true, status: true },
-    sort: "name",
-    depth: 0,
-    pagination: false,
-  });
-  return publishedLinks(docs);
-}
-
-/**
- * The published products of the collection chosen in Configuración as «Destacados» (F-020 D-1),
- * in its hand-made order. Its visibility dates do not apply: the page is the menu's own.
- */
-export async function getFeaturedProducts(locale: Locale): Promise<ProductLink[]> {
-  "use cache";
-  cacheTag(CATALOG_TAG, SETTINGS_TAG);
-  cacheLife("max");
-
-  const { featuredCollection } = await getSettings();
-  if (featuredCollection === null) return [];
-  const payload = await getPayload({ config });
-  const { docs } = await payload.find({
-    collection: "product-collections",
-    locale,
-    where: {
-      and: [{ id: { equals: featuredCollection } }, { status: { equals: "published" } }],
-    },
-    depth: 1,
-    limit: 1,
-    pagination: false,
-  });
-  return publishedLinks(docs[0]?.products ?? []);
 }

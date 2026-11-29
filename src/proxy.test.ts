@@ -95,8 +95,23 @@ describe("proxy: unknown pages (F-020 D-5)", () => {
     expect(gate).toHaveBeenLastCalledWith("es", ["%E0%A4%A"]);
   });
 
+  it("F-021 D-2: a category page is checked as its category; an invalid page is a 404", async () => {
+    expect(rewrite(await proxy(request("/es/rostro/cremas/pagina/2")))).toBeNull();
+    expect(gate).toHaveBeenLastCalledWith("es", ["rostro", "cremas"]);
+    gate.mockClear();
+    const res = await proxy(request("/es/rostro/cremas/pagina/1"));
+    expect(new URL(rewrite(res) ?? "").pathname).toBe("/es/404");
+    expect(gate).not.toHaveBeenCalled();
+  });
+
   it("fixed pages and the home page never ask for categories", async () => {
-    for (const path of ["/es", "/es/productos/crema", "/de/warenkorb", "/en/404"]) {
+    for (const path of [
+      "/es",
+      "/es/productos/crema",
+      "/es/productos/pagina/2",
+      "/de/warenkorb",
+      "/en/404",
+    ]) {
       await proxy(request(path));
     }
     expect(gate).not.toHaveBeenCalled();

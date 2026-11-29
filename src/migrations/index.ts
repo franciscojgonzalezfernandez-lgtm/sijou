@@ -6,6 +6,7 @@ import * as migration_20261127_114944_settings_audit from './20261127_114944_set
 import * as migration_20261127_123512_categories_collections from './20261127_123512_categories_collections';
 import * as migration_20261128_113103_stock_lots from './20261128_113103_stock_lots';
 import * as migration_20261128_225502_public_structure from './20261128_225502_public_structure';
+import * as migration_20261129_124454_listings from './20261129_124454_listings';
 
 export const migrations = [
   {
@@ -46,6 +47,11 @@ export const migrations = [
   {
     up: migration_20261128_225502_public_structure.up,
     down: migration_20261128_225502_public_structure.down,
-    name: '20261128_225502_public_structure'
+    name: '20261128_225502_public_structure',
+  },
+  {
+    up: migration_20261129_124454_listings.up,
+    down: migration_20261129_124454_listings.down,
+    name: '20261129_124454_listings'
   },
 ];

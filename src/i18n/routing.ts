@@ -40,6 +40,23 @@ export const routing = defineRouting({
       de: "/kollektionen/[slug]",
       es: "/colecciones/[slug]",
     },
+    // F-021 CA-6, D-2: page 2, 3… of a listing; page 1 is the listing's own URL. Category pages
+    // end in the same segment inside "/[...path]" ("/es/rostro/pagina/2").
+    "/products/page/[page]": {
+      en: "/products/page/[page]",
+      de: "/produkte/seite/[page]",
+      es: "/productos/pagina/[page]",
+    },
+    "/featured/page/[page]": {
+      en: "/featured/page/[page]",
+      de: "/highlights/seite/[page]",
+      es: "/destacados/pagina/[page]",
+    },
+    "/collections/[slug]/page/[page]": {
+      en: "/collections/[slug]/page/[page]",
+      de: "/kollektionen/[slug]/seite/[page]",
+      es: "/colecciones/[slug]/pagina/[page]",
+    },
     // F-012/F-021 CA-1: category paths are the slugs of each level ("/es/rostro/cremas").
     "/[...path]": "/[...path]",
   },

@@ -13,6 +13,8 @@ import {
   reservedSlugLocales,
   validateParent,
 } from "@/domain/catalog/tree";
+import { isPageSegment } from "@/domain/catalog/listing";
+import { locales } from "@/i18n/locales";
 import { routing } from "@/i18n/routing";
 
 import { expireCatalog } from "./shared";
@@ -45,8 +47,17 @@ const validateTree: CollectionBeforeValidateHook = async ({ data, originalDoc, r
   const problem = validateParent(await loadCategoryTree(req), id ?? null, parent);
   if (problem) errors.push({ path: "parent", message: parentProblemMessages[problem] });
 
+  const { slug } = await mergedTexts(req, "categories", id, pending);
+  // F-021 D-2: a category called like the page segment would hide its parent's page 2, 3…
+  const paging = locales.filter((locale) => isPageSegment(slug[locale], locale));
+  if (paging.length > 0) {
+    errors.push({
+      path: "slug",
+      message: `Este slug se usa para las páginas de los listados (${paging.join(", ")}). Elige otro.`,
+    });
+  }
+
   if (parent === null) {
-    const { slug } = await mergedTexts(req, "categories", id, pending);
     const reserved = reservedSlugLocales(routing.pathnames, slug);
     if (reserved.length > 0) {
       errors.push({

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobada (23-11-2026) |
+| Estado | Hecha (29-11-2026) |
 | Prioridad | P0 |
 | Requisitos PRD | RF-NAV-02, 03, 04; RF-CAT-09 |
 | Depende de | F-012, F-020 |
@@ -18,7 +18,7 @@ Cada categoría y colección tiene su página, que lista sus productos con su es
 - **CA-1** URL: `/{locale}/{slug-categoría-traducido}` (con sus subniveles). Colecciones: `/{locale}/{coleccion}/{slug}`, con el segmento traducido.
 - **CA-2** La página muestra breadcrumbs, título, banner (si lo hay), texto descriptivo, enlaces a las subcategorías y la rejilla de productos.
 - **CA-3** Una categoría incluye los productos publicados de esa categoría y de todas sus subcategorías.
-- **CA-4** Tarjeta de producto: foto principal, nombre, precio "desde X" si las variantes tienen precios distintos, precio rebajado si hay promoción, y una etiqueta de estado: "Agotado", "Se puede reservar" (si está activa F-060) o "Solo quedan X" (≤ 5).
+- **CA-4** Tarjeta de producto: foto principal, nombre, precio "desde X" si las variantes tienen precios distintos, precio rebajado si hay promoción, precio por unidad (por 100 ml o 100 g, PAngV, L-05) y una etiqueta de estado: "Agotado" (ninguna variante con stock), "Se puede reservar" (si está activa F-060) o "Solo quedan X" (≤ 5, cuando una sola variante tiene stock; cada variante tiene el suyo).
 - **CA-5** Orden por defecto: novedades primero. En las colecciones, el orden manual.
 - **CA-5b** Listados fijos además de las categorías: **Todos los productos**, **Destacados** (colección gestionada desde el panel) y **Ofertas** (unidades en oferta por caducidad próxima, F-014, con su fecha de caducidad en la tarjeta).
 - **CA-6** Paginación con enlaces reales (no scroll infinito), indexable, de 24 productos por página.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useField } from "@payloadcms/ui";
+import { FieldDescription, useField } from "@payloadcms/ui";
 import type { DateFieldClientComponent } from "payload";
 import { useId } from "react";
 
@@ -11,7 +11,7 @@ const FORMAT = new Intl.DateTimeFormat("es-CH", {
 });
 
 /**
- * A date that nobody edits (audit log, F-018 CA-4) as plain text. Payload's date picker leaves
+ * A date that nobody edits (audit log, F-018 CA-4; first publication, F-021) as plain text. Payload's date picker leaves
  * its input and clear button unlabelled (constitution II), and there is nothing to pick here.
  */
 export const ReadOnlyDate: DateFieldClientComponent = ({ field, path }) => {
@@ -26,6 +26,9 @@ export const ReadOnlyDate: DateFieldClientComponent = ({ field, path }) => {
       <p aria-labelledby={labelId}>
         {value ? <time dateTime={value}>{FORMAT.format(new Date(value))}</time> : "—"}
       </p>
+      {field.admin?.description && (
+        <FieldDescription description={field.admin.description} path={path} />
+      )}
     </div>
   );
 };

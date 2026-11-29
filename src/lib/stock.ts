@@ -1,6 +1,7 @@
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
 
+import { expireProductStock } from "@/collections/shared";
 import { describeActor } from "@/domain/audit/diff";
 import {
   allocate,
@@ -101,11 +102,17 @@ async function insertMovement(tx: Tx, m: Movement): Promise<void> {
        ${m.actor.actorId}, ${m.actor.actorEmail})`);
 }
 
-async function variantSku(tx: Tx, variantId: number): Promise<string | null> {
-  const { rows } = await tx.execute<{ sku: string }>(
-    sql`SELECT sku FROM variants WHERE id = ${variantId}`,
+async function variantInfo(
+  tx: Tx,
+  variantId: number,
+): Promise<{ sku: string; productId: number | null } | null> {
+  const { rows } = await tx.execute<{ sku: string; product_id: number | null }>(
+    sql`SELECT sku, product_id FROM variants WHERE id = ${variantId}`,
   );
-  return rows[0]?.sku ?? null;
+  const row = rows[0];
+  return row
+    ? { sku: row.sku, productId: row.product_id === null ? null : Number(row.product_id) }
+    : null;
 }
 
 export interface LotEntry {
@@ -134,10 +141,11 @@ export async function receiveLot(
       : null;
   const receivedAt = entry.receivedAt ?? new Date().toISOString();
 
-  return payload.db.drizzle.transaction(async (tx) => {
-    const sku = await variantSku(tx, entry.variantId);
-    if (sku === null)
+  const result = await payload.db.drizzle.transaction(async (tx) => {
+    const variant = await variantInfo(tx, entry.variantId);
+    if (variant === null)
       throw new StockError([{ path: "variant", message: "La variante no existe." }]);
+    const sku = variant.sku;
     // D-2: unique per variant. The UNIQUE constraint backs this up under concurrency.
     const { rows: taken } = await tx.execute(
       sql`SELECT 1 FROM lots WHERE variant_id = ${entry.variantId} AND code = ${code}`,
@@ -164,8 +172,11 @@ export async function receiveLot(
       refId: String(lot.id),
       actor: describeActor(user),
     });
-    return { lot, expired };
+    return { lot, expired, productId: variant.productId };
   });
+  // F-021 D-3: after the commit, so a listing rebuilt at once already sees the new units.
+  expireProductStock(result.productId);
+  return { lot: result.lot, expired: result.expired };
 }
 
 export interface Adjustment {
@@ -181,7 +192,7 @@ export async function adjustLot(
   user: unknown,
   adjustment: Adjustment,
 ): Promise<StockLot> {
-  return payload.db.drizzle.transaction(async (tx) => {
+  const { after, productId } = await payload.db.drizzle.transaction(async (tx) => {
     const { rows } = await tx.execute<LotRow>(
       sql`SELECT ${LOT_COLUMNS} FROM lots WHERE id = ${adjustment.lotId} FOR UPDATE`,
     );
@@ -196,9 +207,10 @@ export async function adjustLot(
       WHERE id = ${lot.id} RETURNING ${LOT_COLUMNS}`);
     const after = toLot(updated[0] as LotRow);
     const comment = typeof adjustment.comment === "string" ? adjustment.comment.trim() : "";
+    const variant = await variantInfo(tx, lot.variantId);
     await insertMovement(tx, {
       variantId: lot.variantId,
-      variantSku: (await variantSku(tx, lot.variantId)) ?? "",
+      variantSku: variant?.sku ?? "",
       lotId: lot.id,
       lotCode: lot.code,
       delta,
@@ -208,8 +220,10 @@ export async function adjustLot(
       refType: "adjustment",
       actor: describeActor(user),
     });
-    return after;
+    return { after, productId: variant?.productId ?? null };
   });
+  expireProductStock(productId);
+  return after;
 }
 
 export interface Consumption {
@@ -220,13 +234,15 @@ export interface Consumption {
   refId?: string | null;
 }
 
-export type ConsumeResult = { ok: true; takes: Take[] } | { ok: false; missing: number };
+export type ConsumeResult =
+  { ok: true; takes: Take[]; productId: number | null } | { ok: false; missing: number };
 
 /**
  * CA-3, CA-5, CA-8: takes `quantity` units of a variant, earliest expiry first. All or nothing:
  * when there are not enough units, nothing changes. The lots are locked, so two sales of the
  * last unit never both succeed. Pass `tx` to join the caller's transaction (F-033 saves the
- * order in the same one); by the system, so no actor.
+ * order in the same one, and calls `expireProductStock(result.productId)` after committing);
+ * by the system, so no actor.
  */
 export async function consume(
   payload: Payload,
@@ -241,7 +257,8 @@ export async function consume(
     const lots = rows.map(toLot);
     const allocation = allocate(lots, consumption.quantity, zurichToday());
     if (!allocation.ok) return allocation;
-    const sku = (await variantSku(t, consumption.variantId)) ?? "";
+    const variant = await variantInfo(t, consumption.variantId);
+    const sku = variant?.sku ?? "";
     for (const take of allocation.takes) {
       const lot = lots.find((l) => l.id === take.lotId) as StockLot;
       const { rows: updated } = await t.execute<{ quantity_available: number }>(sql`
@@ -260,9 +277,13 @@ export async function consume(
         actor: { actorId: null, actorEmail: null },
       });
     }
-    return allocation;
+    return { ...allocation, productId: variant?.productId ?? null };
   };
-  return tx ? run(tx) : payload.db.drizzle.transaction(run);
+  // F-021 D-3: inside a caller's transaction the caller expires `stockTag` after its commit.
+  if (tx) return run(tx);
+  const result = await payload.db.drizzle.transaction(run);
+  if (result.ok) expireProductStock(result.productId);
+  return result;
 }
 
 /** CA-7: a variant's lots, in FEFO order. */
