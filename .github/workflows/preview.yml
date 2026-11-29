@@ -54,17 +54,22 @@ jobs:
             test-results/
           retention-days: 14
 
-  lighthouse:
+  # Constitution I: every locale, median of 3 runs. One job per locale (11 URLs × 3 runs, about
+  # 8 minutes) instead of 33 URLs in a row (about 23 minutes); `lighthouse` below is the required
+  # check and posts one PR comment for all three.
+  lighthouse-locale:
+    name: lighthouse (${{ matrix.locale }})
     if: github.event.deployment_status.state == 'success'
     runs-on: ubuntu-latest
-    # F-020: 33 URLs × 3 runs take about 23 minutes.
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      pull-requests: write
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        locale: [en, de, es]
     env:
       # Not LHCI_*: lhci reads LHCI_* variables as its own options (LHCI_URL would replace the URL list).
       LH_BASE_URL: ${{ github.event.deployment_status.target_url }}
+      LH_LOCALE: ${{ matrix.locale }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,26 +92,57 @@ jobs:
               -w "%{http_code} %{time_total}s ${url}\n" "$url" || echo "warm-up failed: $url"
           done
       - run: pnpm exec lhci autorun
-      - name: Comment report links on the PR
+      - name: Summarize the medians
         if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SHA: ${{ github.event.deployment.sha }}
         run: |
           [ -f .lighthouseci/links.json ] || exit 0
+          node -e '
+            const fs = require("fs");
+            const links = require("./.lighthouseci/links.json");
+            const lhrs = fs.readdirSync(".lighthouseci").filter(f => f.startsWith("lhr-") && f.endsWith(".json"))
+              .map(f => require("./.lighthouseci/" + f));
+            for (const [url, report] of Object.entries(links)) {
+              const runs = lhrs.filter(l => l.requestedUrl === url);
+              const med = k => { const v = runs.map(r => r.categories[k].score * 100).sort((a,b)=>a-b); return Math.round(v[Math.floor(v.length/2)]); };
+              console.log(`- Perf ${med("performance")} · A11y ${med("accessibility")} · BP ${med("best-practices")} · SEO ${med("seo")} — [report](${report})`);
+            }' > lh-lines.md
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lighthouse-${{ matrix.locale }}
+          path: lh-lines.md
+          if-no-files-found: ignore
+          retention-days: 7
+
+  lighthouse:
+    needs: lighthouse-locale
+    if: always() && github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: lighthouse-*
+      - name: Comment report links on the PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.deployment.sha }}
+        run: |
           PR=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/pulls" --jq '.[0].number // empty')
           [ -n "$PR" ] || exit 0
           {
             echo "### Lighthouse (mobile, median of 3 runs) — ${{ github.event.deployment.environment }}"
-            node -e '
-              const fs = require("fs");
-              const links = require("./.lighthouseci/links.json");
-              const lhrs = fs.readdirSync(".lighthouseci").filter(f => f.startsWith("lhr-") && f.endsWith(".json"))
-                .map(f => require("./.lighthouseci/" + f));
-              for (const [url, report] of Object.entries(links)) {
-                const runs = lhrs.filter(l => l.requestedUrl === url);
-                const med = k => { const v = runs.map(r => r.categories[k].score * 100).sort((a,b)=>a-b); return Math.round(v[Math.floor(v.length/2)]); };
-                console.log(`- Perf ${med("performance")} · A11y ${med("accessibility")} · BP ${med("best-practices")} · SEO ${med("seo")} — [report](${report})`);
-              }'
+            for locale in en de es; do
+              cat "lighthouse-$locale/lh-lines.md" 2>/dev/null || echo "- $locale: no results"
+            done
           } > lh-comment.md
           gh pr comment "$PR" --body-file lh-comment.md --edit-last --create-if-none
+      - name: Every locale passed
+        run: |
+          echo "Per-locale result: ${{ needs.lighthouse-locale.result }}"
+          [ "${{ needs.lighthouse-locale.result }}" = success ]
