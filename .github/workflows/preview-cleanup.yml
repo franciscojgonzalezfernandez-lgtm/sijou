@@ -3,34 +3,57 @@ name: Preview cleanup
 # F-002 CA-2: the Vercel–Neon integration creates a database branch per preview
 # (`preview/<git branch>`) but never deletes it. The free plan caps a project at 10 branches,
 # and once full every new preview fails with "Resource provisioning failed".
+#
+# - When a PR closes (merged or not), its branch is deleted.
+# - Every night, and on demand, a sweep deletes every `preview/*` branch whose git branch has no
+#   open PR, so a missed event never fills the project again.
+# Missing secrets fail the run on purpose: a silent skip is how the cap was hit before.
 on:
   pull_request:
     types: [closed]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
+
+concurrency:
+  group: preview-cleanup
+  cancel-in-progress: false
 
 jobs:
-  delete-neon-branch:
+  delete-neon-branches:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Delete the preview database branch
+      - name: Delete preview database branches without an open PR
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
-          BRANCH_NAME: preview/${{ github.event.pull_request.head.ref }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CLOSED_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           if [ -z "$NEON_API_KEY" ] || [ -z "$NEON_PROJECT_ID" ]; then
-            echo "::warning::NEON_API_KEY or NEON_PROJECT_ID is not set; skipping cleanup of $BRANCH_NAME"
-            exit 0
+            echo "::error::Set the NEON_API_KEY and NEON_PROJECT_ID repository secrets, or preview database branches pile up until Vercel previews fail."
+            exit 1
           fi
           api="https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches"
           auth="Authorization: Bearer $NEON_API_KEY"
-          id=$(curl -fsS -H "$auth" "$api" | jq -r --arg name "$BRANCH_NAME" '.branches[] | select(.name == $name) | .id')
-          if [ -z "$id" ]; then
-            echo "No Neon branch named $BRANCH_NAME"
-            exit 0
-          fi
-          curl -fsS -X DELETE -H "$auth" "$api/$id" > /dev/null
-          echo "Deleted Neon branch $BRANCH_NAME ($id)"
+
+          open_refs=$(gh pr list --state open --limit 200 --json headRefName --jq '.[].headRefName')
+          deleted=0
+          while IFS=$'\t' read -r id name; do
+            [ -z "$id" ] && continue
+            ref="${name#preview/}"
+            if [ "$ref" != "$CLOSED_REF" ] && grep -qxF "$ref" <<< "$open_refs"; then
+              echo "Keeping $name (open PR)"
+              continue
+            fi
+            curl -fsS -X DELETE -H "$auth" "$api/$id" > /dev/null
+            echo "Deleted Neon branch $name ($id)"
+            deleted=$((deleted + 1))
+          done < <(curl -fsS -H "$auth" "$api" | jq -r '.branches[] | select(.name | startswith("preview/")) | [.id, .name] | @tsv')
+          echo "Deleted $deleted preview branch(es)."
