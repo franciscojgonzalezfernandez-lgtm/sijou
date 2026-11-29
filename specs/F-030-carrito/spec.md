@@ -25,6 +25,7 @@ El carrito guarda lo que el cliente quiere comprar y calcula los totales en el s
 - **CA-7** El carrito no retiene stock.
 - **CA-8** Un carrito de invitado caduca a los 30 días.
 - **CA-9** Los cambios en el carrito se anuncian a los lectores de pantalla y funcionan con teclado.
+- **CA-10** Viene de F-022 CA-8 (D-3): al pulsar «Añadir al carrito» en la ficha, la línea se guarda, se anuncia una confirmación a los lectores de pantalla y se actualiza el número del carrito. Sustituye el último paso de la Server Action `addToCart` (`src/lib/cart-actions.ts`), que ya valida la variante y la cantidad.
 
 ## Estrategia de pruebas
 - Unitarias (100 % de ramas): cálculo de totales, fusión de carritos, límite por stock.

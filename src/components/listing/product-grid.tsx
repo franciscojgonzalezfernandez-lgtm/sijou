@@ -13,9 +13,10 @@ const SIZES = "(min-width: 72rem) 17rem, (min-width: 64rem) 25vw, (min-width: 48
 /** The first row on the widest layout loads at once; the rest when scrolled to. */
 const FIRST_ROW = 4;
 
-type T = Awaited<ReturnType<typeof getTranslations<"Listing">>>;
+export type ListingT = Awaited<ReturnType<typeof getTranslations<"Listing">>>;
+type T = ListingT;
 
-function priceLabels(price: CardPrice, locale: Locale, t: T): PriceLabels {
+export function priceLabels(price: CardPrice, locale: Locale, t: T): PriceLabels {
   const amount = formatPrice(price.amount, locale);
   const before = price.compareAt === null ? null : formatPrice(price.compareAt, locale);
   const unit = price.unit && {

@@ -2,6 +2,7 @@ import { Pool } from "pg";
 
 import { withExplicitSslMode } from "@/db-url";
 import {
+  buildBreadcrumbs,
   buildTree,
   type CategoryNode,
   type CategoryTree,
@@ -37,6 +38,8 @@ interface Row {
 }
 
 async function load(): Promise<void> {
+  // The copy is as fresh as the moment its query started, not when it ended.
+  const startedAt = Date.now();
   pool ??= new Pool({
     connectionString: withExplicitSslMode(process.env.DATABASE_URL ?? ""),
     max: 1,
@@ -62,7 +65,7 @@ async function load(): Promise<void> {
     nodes.set(row.id, node);
   }
   tree = buildTree([...nodes.values()]);
-  loadedAt = Date.now();
+  loadedAt = startedAt;
 }
 
 function refresh(): Promise<void> {
@@ -88,5 +91,32 @@ export async function isCategoryPath(locale: Locale, segments: string[]): Promis
   } catch (error) {
     console.error("category gate: could not read the categories", error);
     return true;
+  }
+}
+
+/**
+ * F-022 D-4: the slug path of the first of `ids` that is a visible category in `locale`, for the
+ * redirect of an archived product. Null when none is, or when that cannot be told.
+ */
+export async function firstVisibleCategoryPath(
+  locale: Locale,
+  ids: readonly number[],
+): Promise<string[] | null> {
+  try {
+    if (!tree || Date.now() - loadedAt > MAX_AGE_MS) await refresh();
+    const found = () => {
+      const current = tree as CategoryTree;
+      const id = ids.find((candidate) => isCategoryVisible(current, candidate, locale));
+      return id === undefined ? null : (buildBreadcrumbs(current, id, locale).at(-1)?.path ?? null);
+    };
+    // A category made visible a moment ago: re-read, as `isCategoryPath` does.
+    if (found() !== null || ids.length === 0 || Date.now() - loadedAt < MIN_REFRESH_MS) {
+      return found();
+    }
+    await refresh();
+    return found();
+  } catch (error) {
+    console.error("category gate: could not read the categories", error);
+    return null;
   }
 }

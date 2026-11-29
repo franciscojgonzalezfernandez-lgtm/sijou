@@ -2,10 +2,13 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isCategoryPath } from "./lib/category-gate";
+import { productRoute } from "./lib/product-gate";
 import proxy from "./proxy";
 
 vi.mock("./lib/category-gate", () => ({ isCategoryPath: vi.fn() }));
+vi.mock("./lib/product-gate", () => ({ productRoute: vi.fn() }));
 const gate = vi.mocked(isCategoryPath);
+const products = vi.mocked(productRoute);
 
 function request(path: string, headers: Record<string, string> = {}) {
   return new NextRequest(new URL(path, "https://shop.test"), {
@@ -105,6 +108,7 @@ describe("proxy: unknown pages (F-020 D-5)", () => {
   });
 
   it("fixed pages and the home page never ask for categories", async () => {
+    products.mockResolvedValue({ kind: "show" });
     for (const path of [
       "/es",
       "/es/productos/crema",
@@ -115,5 +119,60 @@ describe("proxy: unknown pages (F-020 D-5)", () => {
       await proxy(request(path));
     }
     expect(gate).not.toHaveBeenCalled();
+  });
+});
+
+describe("proxy: product pages (F-022 D-4)", () => {
+  beforeEach(() => {
+    products.mockReset();
+    products.mockImplementation((_locale, slug) =>
+      Promise.resolve(
+        slug === "crema"
+          ? { kind: "show" }
+          : slug === "vieja"
+            ? { kind: "moved", category: ["rostro", "otoño"] }
+            : slug === "sola"
+              ? { kind: "moved", category: null }
+              : { kind: "missing" },
+      ),
+    );
+  });
+
+  const rewrite = (res: Response) => res.headers.get("x-middleware-rewrite");
+
+  it("a published product goes through, with its slug decoded", async () => {
+    // next-intl rewrites the translated path to the route's own.
+    expect(new URL(rewrite(await proxy(request("/es/productos/crema"))) ?? "").pathname).toBe(
+      "/es/products/crema",
+    );
+    expect(products).toHaveBeenLastCalledWith("es", "crema");
+    await proxy(request("/de/produkte/cr%C3%A8me"));
+    expect(products).toHaveBeenLastCalledWith("de", "crème");
+  });
+
+  it("an unknown or hidden product is rewritten to the 404 page", async () => {
+    const res = await proxy(request("/en/products/hidden"));
+    expect(new URL(rewrite(res) ?? "").pathname).toBe("/en/404");
+  });
+
+  it("an archived product moves (301) to its main category, or to all products", async () => {
+    const moved = await proxy(request("/es/productos/vieja"));
+    expect(moved.status).toBe(301);
+    expect(redirectTarget(moved)).toBe("/es/rostro/oto%C3%B1o");
+    const alone = await proxy(request("/de/produkte/sola"));
+    expect(alone.status).toBe(301);
+    expect(redirectTarget(alone)).toBe("/de/produkte");
+  });
+
+  it("listing pages and other paths never ask for products", async () => {
+    for (const path of [
+      "/es/productos",
+      "/es/productos/pagina",
+      "/es/productos/pagina/2",
+      "/es/rostro",
+    ]) {
+      await proxy(request(path));
+    }
+    expect(products).not.toHaveBeenCalled();
   });
 });
