@@ -21,6 +21,7 @@
     "migrate:create": "payload migrate:create",
     "generate": "payload generate:types && payload generate:importmap",
     "seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
+    "demo": "tsx --env-file-if-exists=.env.local scripts/demo.ts",
     "vercel-build": "sh scripts/vercel-build.sh"
   },
   "dependencies": {

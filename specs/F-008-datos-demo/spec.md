@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobada (29-11-2026) |
+| Estado | Hecha (30-11-2026) |
 | Prioridad | P0 |
 | Requisitos PRD | — (necesidad del proyecto antes del lanzamiento) |
 | Depende de | F-002, F-012, F-013 |

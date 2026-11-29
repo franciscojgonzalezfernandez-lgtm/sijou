@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto |
+| Estado | Implementado (30-11-2026) |
 | Spec | [spec.md](./spec.md) (aprobada el 29-11-2026) |
 
 ## Resumen técnico
@@ -92,3 +92,12 @@ Ninguna (`sharp` ya está, vía Payload).
 - **Tiempo de build:** la primera carga sube 6 fotos (unos segundos). Las siguientes solo leen y comparan.
 - **Previews:** también cargan la demostración, para que el E2E la cubra. El producto de muestra de F-010 sigue igual, porque lo usan otras pruebas.
 - **El registro de auditoría** anota las restauraciones como hechas por «Sistema». Es correcto y solo pasa cuando alguien cambió un dato de demostración.
+
+## Notas de la implementación
+- **Carga:** `seedDemo()` (`src/lib/demo.ts`) recorre fotos, categorías (padres primero), productos (textos → variantes → lotes → galería → estado) y colecciones. Compara por entidad y escribe solo si algo difiere. La segunda ejecución devuelve `{ created: [], updated: [], stock: 0 }` (probado en integración).
+- **Regla de publicación:** las escrituras de textos usan el contexto `skipPublishCheck`, que ya existía, porque un producto publicado queda incompleto entre idioma e idioma. El cambio de estado final se hace sin él, así que la regla de publicación sigue validando el resultado.
+- **Atributos:** se escribe primero el español (el código del valor sale de su etiqueta, F-011). Después se reescriben inglés y alemán con los `id` de las filas guardadas, para no perder las etiquetas de los otros idiomas.
+- **Colección futura:** «Visible desde» solo se mueve cuando queda a menos de 300 días. Si no, cada despliegue lo reescribiría.
+- **Fotos:** se dibujan con `sharp` desde SVG, con la palabra DEMO trazada a mano (no depende de fuentes en la máquina de build). Ocupan unos 7 kB cada una.
+- **Variable:** `DEMO_DATA=on` dada de alta en Vercel (Production y Preview) el 30-11-2026.
+- **E2E** (`e2e/demo.spec.ts`): en los previews el catálogo tiene que existir. En producción y en local se salta si no existe. Así la comprobación de después del merge confirma CA-1 en producción.

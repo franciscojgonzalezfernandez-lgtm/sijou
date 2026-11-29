@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type CollectionConfig, ValidationError } from "payload";
 
-import { expireCatalog } from "./shared";
+import { demoKeyField, expireCatalog } from "./shared";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -38,6 +38,7 @@ export const Media: CollectionConfig = {
     adminThumbnail: "w480",
   },
   fields: [
+    demoKeyField,
     {
       name: "uploadProgress",
       type: "ui",
