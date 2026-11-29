@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import createMiddleware from "next-intl/middleware";
 
 import messages from "../messages/en.json";
+import { splitCategoryPage } from "./domain/catalog/listing";
 import { reservedSegments } from "./domain/catalog/tree";
 import { defaultLocale, isLocale, locales, type Locale } from "./i18n/locales";
 import { routing } from "./i18n/routing";
@@ -43,13 +44,12 @@ export default async function proxy(request: NextRequest) {
   if (LANGUAGE_PREFIX.test(first) && !isLocale(first)) return notFoundPage();
   // F-020 D-5: anything else under a language is a category path; one that does not exist gets
   // the shop's 404 page with a real 404 status, before the category page starts streaming.
-  if (
-    isLocale(first) &&
-    rest[0] !== undefined &&
-    !FIXED_SEGMENTS[first].has(rest[0]) &&
-    !(await isCategoryPath(first, rest.map(decoded)))
-  ) {
-    return NextResponse.rewrite(new URL(`/${first}/404`, request.url));
+  // F-021 D-2: a category page ends in the page segment ("/es/rostro/pagina/2").
+  if (isLocale(first) && rest[0] !== undefined && !FIXED_SEGMENTS[first].has(rest[0])) {
+    const split = splitCategoryPage(rest.map(decoded), first);
+    if (!split || !(await isCategoryPath(first, split.path))) {
+      return NextResponse.rewrite(new URL(`/${first}/404`, request.url));
+    }
   }
   return intl(request);
 }

@@ -1,6 +1,7 @@
 import { AuditHistoryLink as AuditHistoryLink_cd03e06987cda93c73ac2e58245879af } from '../../../components/admin/AuditHistoryLink'
 import { PublishChecklist as PublishChecklist_ba5ff3d977a9fa1ad0fa1587bd352b2e } from '../../../components/admin/PublishChecklist'
 import { NativeSelect as NativeSelect_e18b50096e9c292d23b5266baafb4162 } from '../../../components/admin/NativeSelect'
+import { ReadOnlyDate as ReadOnlyDate_a3baf17fbacfb8ff71207da87b56abf6 } from '../../../components/admin/ReadOnlyDate'
 import { CheckboxRelationship as CheckboxRelationship_8cc9f63a70ba7bce9fb15f10fd943503 } from '../../../components/admin/CheckboxRelationship'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -30,7 +31,6 @@ import { GenerateVariants as GenerateVariants_1404c89798160485600360d7c7bdb8f6 }
 import { ProductReference as ProductReference_c4ff8ac14a7ea0fddd5adb86f9795082 } from '../../../components/admin/ProductReference'
 import { VariantValueSelect as VariantValueSelect_905ca4022f8a41e2e8250787b5b1bdba } from '../../../components/admin/VariantValueSelect'
 import { StockPanel as StockPanel_75c753e6ff40ec490beedc39f4ee815a } from '../../../components/admin/StockPanel'
-import { ReadOnlyDate as ReadOnlyDate_a3baf17fbacfb8ff71207da87b56abf6 } from '../../../components/admin/ReadOnlyDate'
 import { ZurichDay as ZurichDay_7e4aeb6908e4c6dea5fd76e92f0a420c } from '../../../components/admin/ZurichDay'
 import { DeleteImpact as DeleteImpact_0ee5050373c51326073e1af284aa9d47 } from '../../../components/admin/DeleteImpact'
 import { NativeRelationship as NativeRelationship_592b3c2c7828e2d987ebafd25a98a545 } from '../../../components/admin/NativeRelationship'
@@ -47,6 +47,7 @@ export const importMap = {
   "/components/admin/AuditHistoryLink#AuditHistoryLink": AuditHistoryLink_cd03e06987cda93c73ac2e58245879af,
   "/components/admin/PublishChecklist#PublishChecklist": PublishChecklist_ba5ff3d977a9fa1ad0fa1587bd352b2e,
   "/components/admin/NativeSelect#NativeSelect": NativeSelect_e18b50096e9c292d23b5266baafb4162,
+  "/components/admin/ReadOnlyDate#ReadOnlyDate": ReadOnlyDate_a3baf17fbacfb8ff71207da87b56abf6,
   "/components/admin/CheckboxRelationship#CheckboxRelationship": CheckboxRelationship_8cc9f63a70ba7bce9fb15f10fd943503,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,
@@ -76,7 +77,6 @@ export const importMap = {
   "/components/admin/ProductReference#ProductReference": ProductReference_c4ff8ac14a7ea0fddd5adb86f9795082,
   "/components/admin/VariantValueSelect#VariantValueSelect": VariantValueSelect_905ca4022f8a41e2e8250787b5b1bdba,
   "/components/admin/StockPanel#StockPanel": StockPanel_75c753e6ff40ec490beedc39f4ee815a,
-  "/components/admin/ReadOnlyDate#ReadOnlyDate": ReadOnlyDate_a3baf17fbacfb8ff71207da87b56abf6,
   "/components/admin/ZurichDay#ZurichDay": ZurichDay_7e4aeb6908e4c6dea5fd76e92f0a420c,
   "/components/admin/DeleteImpact#DeleteImpact": DeleteImpact_0ee5050373c51326073e1af284aa9d47,
   "/components/admin/NativeRelationship#NativeRelationship": NativeRelationship_592b3c2c7828e2d987ebafd25a98a545,

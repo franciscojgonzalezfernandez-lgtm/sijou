@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (29-11-2026), pendiente de aprobar D-1…D-5 |
+| Estado | Implementado (29-11-2026). Aprobado el 29-11-2026, con D-3 ajustada: stock por variante |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-021-listados` |
 
@@ -34,7 +34,7 @@ Una tarjeta por producto, como `<li>` de una lista (`<ul>` con nombre accesible)
 - **Nombre** (`h3`, enlace a la ficha).
 - **Precio (`cardPrice`, ver D-4):** el precio más bajo de las variantes activas. Si las variantes tienen precios distintos, "Desde 24,90 CHF". Si esa variante tiene precio de referencia "antes" (F-011), se muestra tachado con texto accesible ("antes 29,90 CHF, ahora 24,90 CHF"). F-017 sustituye ese precio por el de la promoción en la misma función.
 - **Precio por unidad** (L-05, PAngV): "2,49 CHF / 100 ml" de esa misma variante, si tiene cantidad neta (ver D-4).
-- **Etiqueta de stock (`stockBadge`, ver D-3):** "Agotado" si no queda nada disponible; "Solo quedan X" si quedan entre 1 y 5; nada si hay más. "Se puede reservar" llega con F-060: la función ya recibe si el producto se puede reservar, y hasta entonces siempre es que no. La etiqueta es texto (no solo color) y forma parte del nombre accesible de la tarjeta a través del contenido.
+- **Etiqueta de stock (`stockBadge`, ver D-3):** cada variante tiene su propio stock. "Agotado" si ninguna variante activa tiene unidades disponibles. "Solo quedan X" si **una sola** variante tiene stock y le quedan entre 1 y 5 (X es el stock de esa variante). Si dos o más variantes tienen stock, la tarjeta no lleva etiqueta: el detalle por variante está en la ficha (F-022). "Se puede reservar" llega con F-060: la función ya recibe si el producto se puede reservar, y hasta entonces siempre es que no. La etiqueta es texto (no solo color) y forma parte del nombre accesible de la tarjeta a través del contenido.
 
 Rejilla: 2 columnas en móvil, 3 desde 768 px y 4 desde 1024 px, con CSS grid y los tokens de F-004.
 
@@ -52,8 +52,8 @@ Orden: breadcrumbs (solo categorías), título, banner si lo hay, texto descript
 - `generateStaticParams` prerenderiza todas las páginas de cada listado en el build; las que aparecen después se generan en el primer acceso y quedan en caché.
 
 ## Caché y revalidación (CA-8, ver D-3)
-- Los listados se leen con `"use cache"` y las etiquetas `catalog` (producto, variante, categoría, colección, foto: ya la expiran sus hooks, F-012) y **`stock`** (nueva).
-- `src/lib/stock.ts` expira `stock` después de cada transacción que cambia unidades (`receiveLot`, `adjustLot`, `consume`). Así "Agotado" y "Solo quedan X" se actualizan en el siguiente acceso tras una venta o una entrada de stock.
+- Los listados se leen con `"use cache"` y las etiquetas `catalog` (producto, variante, categoría, colección, foto: ya la expiran sus hooks, F-012) y **`stock:{id del producto}`** (nueva), una por cada producto que muestra la página.
+- El stock cambia por variante, pero se limpia la caché del producto entero: `src/lib/stock.ts` expira `stock:{producto}` de la variante después de cada transacción que cambia unidades (`receiveLot`, `adjustLot`, `consume`). Solo se regeneran los listados que muestran ese producto, y "Agotado" y "Solo quedan X" se actualizan en el siguiente acceso. La ficha (F-022) usará la misma etiqueta.
 - Un lote caduca a medianoche sin que nadie escriba nada. Por eso los listados viven como mucho una hora (`cacheLife("hours")`): una unidad caducada puede seguir contando hasta una hora. No se puede vender igualmente, porque el carrito y el checkout recalculan el stock en el servidor (constitución IV). F-014 añade el cron de medianoche, que expirará `stock` en el momento.
 - Ninguna consulta de datos en el navegador (constitución IX).
 
@@ -72,15 +72,15 @@ Todos Server Components; **ninguno de cliente** (constitución IX):
 ## Pruebas
 - **Unitarias (100 % en `src/domain/catalog/listing.ts`):**
   - `cardPrice`: una variante, varias con el mismo precio (sin "desde"), varias con precios distintos ("desde" el mínimo), precio de referencia en la más barata, cantidad neta para el precio por unidad, ninguna variante activa.
-  - `stockBadge`: 0 → Agotado; 1 y 5 → Solo quedan X; 6 → nada; reservable con 0 → Se puede reservar.
+  - `stockBadge`: todas a 0 → Agotado; una sola con 1 o 5 → Solo quedan X; una sola con 6 → nada; dos con stock (aunque cada una ≤ 5) → nada; variante sin lotes = 0; reservable sin stock → Se puede reservar.
   - `categoryScope`: padre con hija y nieta, rama oculta, subcategoría sin traducción.
   - `parsePage`/`pageCount`: sin página, `pagina/2`, `pagina/1` y `pagina/0` inválidas, texto no numérico, fuera de rango, total 0.
   - `publishedAt`: se pone en la primera publicación y no cambia en la segunda.
-- **Integración:** `stock` se expira tras `receiveLot`, `adjustLot` y `consume`.
+- **Unitarias:** `stockTag(productId)` y la expiración tras `receiveLot`, `adjustLot` y `consume` (con `revalidateTag` simulado).
 - **E2E (`e2e/listing.spec.ts`, móvil y escritorio, axe en cada página):**
   - CA-1/CA-3: la categoría padre muestra el producto de una subcategoría; ruta traducida en los 3 idiomas.
   - CA-2: breadcrumbs, título, banner, texto, enlaces a subcategorías y rejilla.
-  - CA-4: tarjeta con "Desde", precio tachado, precio por unidad, "Agotado" (variante sin lotes) y "Solo quedan 3" (lote de 3).
+  - CA-4: tarjeta con "Desde", precio tachado, precio por unidad, "Agotado" (variantes sin lotes) y "Solo quedan 3" (lote de 3 en una sola variante).
   - CA-5: novedades primero en la categoría y en Todos los productos; orden manual en una colección.
   - CA-6: con 25 productos, la página 1 tiene 24, enlace a la 2, la 2 tiene 1, canonical propio; `/pagina/1` y `/pagina/3` → 404.
   - CA-7: categoría vacía con mensaje, enlaces y `noindex`.
@@ -101,17 +101,28 @@ Ninguna. JavaScript que se añade al navegador: 0 kB.
 - [x] **IX. Servidor primero:** ningún componente de cliente ni consulta desde el navegador.
 
 ## Dudas
-- **D-1 (propuesta: fecha `publishedAt` de la primera publicación):** "novedades primero" ordena por la fecha en que el producto se publicó por primera vez, que se guarda sola. Alternativa: la fecha de creación (`createdAt`), sin campo nuevo, pero un producto preparado en borrador durante semanas saldría como antiguo.
-- **D-2 (propuesta: página en la ruta, `/es/rostro/pagina/2`):** la página entera se prerenderiza, metadatos incluidos, y las URLs se traducen. Obliga a reservar `pagina`/`page`/`seite` como slug. Alternativa: `?page=2`, sin reservar nada, pero leer `searchParams` hace la página dinámica: la rejilla y los metadatos (título, canonical) se enviarían por streaming en cada visita.
-- **D-3 (propuesta: etiqueta por producto con la suma de sus variantes, y caché de una hora + etiqueta `stock`):** "Agotado" cuando ninguna variante activa tiene unidades; "Solo quedan X" con la suma de todas. El detalle por variante es de la ficha (F-022). Alternativa al cálculo: mostrar la etiqueta de la variante más barata. Alternativa a la caché: el componente dinámico de stock de ADR-11, que consulta la base de datos en cada visita y se envía por streaming.
-- **D-4 (propuesta: precio de la variante más barata, con su precio "antes" y su precio por unidad):** el precio por unidad no está en CA-4, pero la PAngV (L-05) lo exige en Alemania junto a cada precio, también en los listados. Se añade a CA-4 al aprobar el plan. Alternativa: dejarlo solo en la ficha (F-022), con riesgo legal en la tienda en alemán.
-- **D-5 (propuesta: Ofertas se completa en F-014):** sin F-014 no hay unidades en oferta. F-021 deja la tarjeta lista para mostrar la fecha de caducidad y la página con su mensaje de vacío; F-014 rellena el listado y prueba esa parte de CA-5b. Alternativa: hacer ahora una consulta provisional de lotes próximos a caducar, que F-014 tendría que rehacer con su regla.
+- **D-1 (aprobada: fecha `publishedAt` de la primera publicación):** "novedades primero" ordena por la fecha en que el producto se publicó por primera vez, que se guarda sola. Alternativa: la fecha de creación (`createdAt`), sin campo nuevo, pero un producto preparado en borrador durante semanas saldría como antiguo.
+- **D-2 (aprobada: página en la ruta, `/es/rostro/pagina/2`):** la página entera se prerenderiza, metadatos incluidos, y las URLs se traducen. Obliga a reservar `pagina`/`page`/`seite` como slug. Alternativa: `?page=2`, sin reservar nada, pero leer `searchParams` hace la página dinámica: la rejilla y los metadatos (título, canonical) se enviarían por streaming en cada visita.
+- **D-3 (aprobada con ajuste el 29-11-2026: stock por variante, caché por producto):** cada variante tiene su stock y se puede dar de alta stock solo de algunas. "Agotado" cuando ninguna variante activa tiene unidades; "Solo quedan X" solo cuando una única variante tiene stock (X es el suyo, ≤ 5); con varias variantes con stock, sin etiqueta. Un cambio de stock de una variante expira `stock:{producto}`, que lleva cada listado donde sale ese producto, más la caché de una hora por la caducidad a medianoche. Se descartó sumar las variantes: "Solo quedan 3" con 2 + 1 unidades de tamaños distintos engaña.
+- **D-4 (aprobada: precio de la variante más barata, con su precio "antes" y su precio por unidad):** el precio por unidad no está en CA-4, pero la PAngV (L-05) lo exige en Alemania junto a cada precio, también en los listados. Se añade a CA-4 al aprobar el plan. Alternativa: dejarlo solo en la ficha (F-022), con riesgo legal en la tienda en alemán.
+- **D-5 (aprobada: Ofertas se completa en F-014):** sin F-014 no hay unidades en oferta. F-021 deja la tarjeta lista para mostrar la fecha de caducidad y la página con su mensaje de vacío; F-014 rellena el listado y prueba esa parte de CA-5b. Alternativa: hacer ahora una consulta provisional de lotes próximos a caducar, que F-014 tendría que rehacer con su regla.
 
 ## Riesgos y alternativas
 | Riesgo | Mitigación |
 |---|---|
-| Cada venta expira `stock` y vuelve a generar todos los listados | Son pocos (decenas de categorías) y se generan en el siguiente acceso, no todos a la vez. Si pesa, la etiqueta pasa a ser por producto (`stock:{id}`) |
+| Cada venta vuelve a generar los listados del producto | La etiqueta es por producto (`stock:{id}`): solo los listados donde sale, en el siguiente acceso. Una página lleva como mucho 24 + 2 etiquetas (límite de Next: 128) |
 | Una unidad caducada cuenta hasta una hora | Solo afecta a la etiqueta; el carrito y el checkout recalculan. F-014 expira `stock` a medianoche |
 | Una categoría con slug `pagina` ya existe | La migración comprueba que no hay ninguno (hoy no hay datos reales); la validación lo impide desde entonces |
 | Primer acceso a una página fuera de rango sin caché responde 200 | Se prerenderizan todas las páginas válidas; una fuera de rango no la enlaza nadie, lleva `noindex` y desde el segundo acceso es 404 |
 | Muchas fotos por página bajan el rendimiento | Solo la primera fila sin `lazy`; tamaños WebP de Payload según la columna; se mide en Lighthouse con 24 productos con foto |
+
+## Notas de implementación (29-11-2026)
+- **Paginación en memoria, no en Postgres:** cada listado lee primero una lista ligera (id, nombre, fecha) de sus productos publicados, quita los que no tienen variante activa, ordena y corta la página; después lee fotos, variantes y lotes solo de los 24 de esa página. Así el total y el número de páginas cuentan solo productos que se pueden comprar, y el orden manual de las colecciones funciona igual. Con el catálogo previsto (cientos de productos) es una consulta pequeña y está en caché.
+- **Slug reservado solo en categorías:** `pagina`/`page`/`seite` no puede ser slug de una categoría en ningún nivel. En productos no hace falta: `/es/productos/pagina` sigue siendo la ficha de un producto con ese slug, porque la página 2 lleva un segmento más.
+- **Las entradas de lote ya no expiran todo el catálogo:** los endpoints de recibir y ajustar lote (F-013) llamaban a `expireCatalog()`. Ahora solo se expira `stock:{producto}`. Editar un lote en el panel (código o caducidad) sigue expirando el catálogo.
+- **"Solo quedan X" en español:** "Solo 3 disponibles" / "Solo 1 disponible", porque el plural de ICU con texto delante no pasa la comprobación de mensajes (F-003 CA-7). En inglés "Only 3 left", en alemán "Nur noch 3".
+- **Fuera de rango:** como ya se preveía, el primer acceso sin caché a una página que no existe (`/pagina/7`) responde 200 + `noindex` y desde el segundo, 404. `/pagina/1` y `/pagina/x` responden 404 siempre (el proxy y la ruta los rechazan antes de renderizar).
+- **Mensajes en el navegador (constitución IX):** el layout pasaba todos los mensajes de next-intl al cliente en cada página. Ahora solo pasa los espacios de nombres que usan las islas de cliente (`Common`, `Error`, `SearchForm`, `Header`).
+- **Error previo corregido (F-011):** un producto con atributos (tamaños) no se podía publicar con un guardado que solo cambia el estado: la lectura de `readinessOf` en todos los idiomas dejaba `req.locale` en `"all"` y las etiquetas se daban por vacías. Ahora el idioma se lee antes y se restaura después.
+- **Lighthouse:** los listados (categoría, colección, todos los productos y destacados) ya estaban en Lighthouse CI desde F-012 y F-020, en los 3 idiomas. Una página 2 no se audita: los datos de ejemplo tienen un solo producto.
+

@@ -265,9 +265,10 @@ test.describe("F-020 minimal pages (D-1, D-4)", () => {
     test.skip(!hasSampleData, "needs the seeded sample data (previews and local only)");
 
     test("«Todos los productos» lists the published products", async ({ page }) => {
+      // F-021: newest first, 24 per page; products made by other specs can push it to a later page.
       await visit(page, "/es/productos");
       await expect(
-        page.getByRole("main").getByRole("link", { name: seedProduct.name.es }),
+        page.getByRole("list", { name: "Todos los productos" }).getByRole("listitem").first(),
       ).toBeVisible();
     });
   });
