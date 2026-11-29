@@ -38,3 +38,6 @@ Google debe entender cada página en cada idioma y mostrar resultados enriquecid
 
 ## Dudas
 - Ninguna.
+
+## Notas de otras features
+- **F-008 (30-11-2026):** una categoría sin texto descriptivo ni descripción SEO no tiene meta descripción, y Lighthouse le baja el SEO por debajo de 90 (lo detectó la auditoría de la categoría de demostración). Los metadatos automáticos de esta feature deben poner una descripción por defecto (p. ej. a partir del nombre y los productos).

@@ -186,6 +186,9 @@ class DemoWriter {
     } else if (
       textsDiffer(stored!, "name", category.name) ||
       textsDiffer(stored!, "slug", category.slug) ||
+      contentLocales.some(
+        (l) => plainText(local(stored!.description, l)) !== category.description[l],
+      ) ||
       idOf(stored!.parent) !== parent
     ) {
       await this.payload.update({
@@ -202,6 +205,7 @@ class DemoWriter {
     await writeLocales(this.payload, "categories", id, (locale) => ({
       name: category.name[locale],
       slug: category.slug[locale],
+      description: paragraph(category.description[locale]),
     }));
     await this.payload.update({
       collection: "categories",

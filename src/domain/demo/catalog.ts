@@ -79,6 +79,8 @@ export interface DemoCategory {
   status: TaxonomyStatus;
   name: Texts;
   slug: Texts;
+  /** Also the meta description (F-012): without it the page fails Lighthouse SEO. */
+  description: Texts;
 }
 
 export interface DemoCollection {
@@ -254,6 +256,12 @@ const images: DemoImage[] = [
   },
 ];
 
+const categoryText = texts(
+  "Categoría de demostración para revisar la tienda.",
+  "Demo category to review the shop.",
+  "Demo-Kategorie zum Prüfen des Shops.",
+);
+
 const categories: DemoCategory[] = [
   {
     key: "care",
@@ -261,6 +269,7 @@ const categories: DemoCategory[] = [
     status: "published",
     name: demo("Cuidado", "Care", "Pflege"),
     slug: slugs("cuidado", "care", "pflege"),
+    description: categoryText,
   },
   {
     key: "face",
@@ -268,6 +277,7 @@ const categories: DemoCategory[] = [
     status: "published",
     name: demo("Rostro", "Face", "Gesicht"),
     slug: slugs("rostro", "face", "gesicht"),
+    description: categoryText,
   },
   {
     key: "serums",
@@ -275,6 +285,7 @@ const categories: DemoCategory[] = [
     status: "published",
     name: demo("Sérums", "Serums", "Seren"),
     slug: slugs("serums", "serums", "seren"),
+    description: categoryText,
   },
   {
     key: "home",
@@ -282,6 +293,7 @@ const categories: DemoCategory[] = [
     status: "published",
     name: demo("Hogar", "Home", "Zuhause"),
     slug: slugs("hogar", "home", "zuhause"),
+    description: categoryText,
   },
   {
     key: "hidden",
@@ -289,6 +301,7 @@ const categories: DemoCategory[] = [
     status: "hidden",
     name: demo("Categoría oculta", "Hidden category", "Versteckte Kategorie"),
     slug: slugs("oculta", "hidden", "versteckt"),
+    description: categoryText,
   },
 ];
 
