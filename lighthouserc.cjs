@@ -47,13 +47,18 @@ const NOINDEX_PATHS = [
 // F-004 CA-9: the component catalogue is noindex, so it is only audited where is-crawlable is
 // skipped (deployed URLs, below).
 const CATALOG_PATHS = ["/en/catalog", "/de/katalog", "/es/catalogo"];
+// CI audits one locale per job, in parallel (LH_LOCALE); locally every locale runs.
+const only = process.env.LH_LOCALE;
+const inLocale = (path) => !only || path === `/${only}` || path.startsWith(`/${only}/`);
 const urlsFor = (base) =>
   [
     ...LOCALES.map((l) => `/${l}`),
     ...FIXED_PATHS,
     ...(withProducts ? [...PRODUCT_PATHS, ...TAXONOMY_PATHS] : []),
     ...(url ? [...CATALOG_PATHS, ...NOINDEX_PATHS] : []),
-  ].map((path) => new URL(path, base).toString());
+  ]
+    .filter(inLocale)
+    .map((path) => new URL(path, base).toString());
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 
 module.exports = {
