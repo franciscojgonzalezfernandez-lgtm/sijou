@@ -5,7 +5,7 @@ Reglas que **ninguna feature puede saltarse**. Cada `plan.md` debe declarar que 
 ## I. Calidad web: Lighthouse ≥ 90 × 4
 - **Rendimiento, Accesibilidad, Buenas prácticas y SEO ≥ 90** en Lighthouse (el objetivo es 100), con el perfil móvil, en todas las plantillas públicas y en los 3 idiomas.
 - Lo verifica **Lighthouse CI** sobre el deploy de preview de cada PR. Si una puntuación baja de 90, el PR no se puede fusionar. Si una página baja de 100, el PR explica por qué.
-- Presupuestos (p75, móvil): LCP < 2,5 s, INP < 200 ms, CLS < 0,1. JavaScript inicial por ruta pública < 100 kB gzip.
+- Presupuestos (p75, móvil): LCP < 2,5 s, INP < 200 ms, CLS < 0,1. JavaScript inicial por ruta pública ≤ 200 kB transferidos (comprimido), comprobado en Lighthouse CI con `resource-summary:script:size`. React y Next.js ya ocupan unos 180 kB; el resto del presupuesto es para la tienda y se gasta con cuidado (ver IX. Servidor primero).
 - **Ninguna librería de terceros en la parte pública** sin justificarlo en el plan y medirlo antes y después.
 
 ## II. Accesibilidad
@@ -42,3 +42,9 @@ Reglas que **ninguna feature puede saltarse**. Cada `plan.md` debe declarar que 
 - Código, commits y PRs: inglés.
 - Specs y documentación funcional: español.
 - Panel: español. Tienda pública: es, en, de.
+
+## IX. Servidor primero
+- **Por defecto, todo es un Server Component** y la página llega al navegador como HTML completo. Al navegador se manda el mínimo de JavaScript.
+- Un componente de cliente (`"use client"`) solo existe cuando hace falta una interacción que el HTML y el CSS nativos no resuelven (`<dialog>`, Popover API, `<details>`, formularios `GET` o con Server Actions). Cada uno se justifica en el plan, con lo que pesa, y es una isla pequeña: nunca una página o un layout entero.
+- La parte pública no pide datos desde el navegador: los datos se leen en el servidor y se cachean.
+- Una librería que solo se usa en el cliente cuenta contra el presupuesto de JavaScript (I) y se mide antes y después.

@@ -125,6 +125,11 @@
 - **Accesibilidad:** axe-core en Playwright.
 - **Lighthouse ≥ 90:** Lighthouse CI en cada preview, perfil móvil. Bloquea el merge si Rendimiento, Accesibilidad, Buenas prácticas o SEO bajan de 90 en las plantillas públicas. El objetivo sigue siendo 100 (ver la constitución, `specs/constitution.md`).
 
+### ADR-14 — Servidor primero y poco JavaScript (29-11-2026)
+- **Contexto:** F-020 midió unos 210 kB gzip (181 kB Brotli) de JavaScript inicial en el inicio. Casi todo es React y Next.js; las islas de la tienda suman unos 7 kB. El límite de 100 kB gzip de la constitución no se podía cumplir.
+- **Decisión:** el límite pasa a **200 kB transferidos por ruta pública**, comprobado en Lighthouse CI. Y como norma de arquitectura, las páginas se renderizan en el servidor (Server Components, caché por etiqueta) y solo se hidrata en el cliente lo imprescindible, en islas pequeñas justificadas en cada plan (constitución IX).
+- **Consecuencias:** cada plan lista sus componentes de cliente y lo que pesan. Las interacciones se resuelven primero con HTML y CSS nativos. Lighthouse CI tarda más con más URLs: su tiempo máximo en CI es de 30 minutos.
+
 ## 4. Stack resumido
 
 | Capa | Elección |
