@@ -2,11 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import createMiddleware from "next-intl/middleware";
 
 import messages from "../messages/en.json";
-import { splitCategoryPage } from "./domain/catalog/listing";
+import { PAGE_SEGMENT, splitCategoryPage } from "./domain/catalog/listing";
 import { reservedSegments } from "./domain/catalog/tree";
 import { defaultLocale, isLocale, locales, type Locale } from "./i18n/locales";
 import { routing } from "./i18n/routing";
 import { isCategoryPath } from "./lib/category-gate";
+import { productRoute } from "./lib/product-gate";
 
 // F-003 CA-2, CA-3, CA-9: negotiate cookie → Accept-Language → EN and redirect unprefixed paths.
 const intl = createMiddleware(routing);
@@ -29,6 +30,11 @@ const FIXED_SEGMENTS = Object.fromEntries(
   locales.map((locale) => [locale, reservedSegments(routing.pathnames, locale).add("404")]),
 ) as Record<Locale, Set<string>>;
 
+/** First segment of product pages, per language ("/es/productos/{slug}"). */
+const PRODUCTS = Object.fromEntries(
+  locales.map((locale) => [locale, routing.pathnames["/products"][locale].slice(1)]),
+) as Record<Locale, string>;
+
 function decoded(segment: string): string {
   try {
     return decodeURIComponent(segment);
@@ -49,6 +55,23 @@ export default async function proxy(request: NextRequest) {
     const split = splitCategoryPage(rest.map(decoded), first);
     if (!split || !(await isCategoryPath(first, split.path))) {
       return NextResponse.rewrite(new URL(`/${first}/404`, request.url));
+    }
+  }
+  // F-022 D-4: an unknown or hidden product is a real 404; an archived one moves (301) to its
+  // main category, or to «Todos los productos».
+  if (isLocale(first) && rest.length === 2 && rest[0] === PRODUCTS[first]) {
+    const slug = decoded(rest[1] as string);
+    if (slug !== PAGE_SEGMENT[first]) {
+      const route = await productRoute(first, slug);
+      if (route.kind === "missing") {
+        return NextResponse.rewrite(new URL(`/${first}/404`, request.url));
+      }
+      if (route.kind === "moved") {
+        const target = route.category
+          ? `/${first}/${route.category.map(encodeURIComponent).join("/")}`
+          : `/${first}/${PRODUCTS[first]}`;
+        return NextResponse.redirect(new URL(target, request.url), 301);
+      }
     }
   }
   return intl(request);

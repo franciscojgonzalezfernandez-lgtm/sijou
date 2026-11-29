@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (29-11-2026), pendiente de aprobar D-1…D-6 |
+| Estado | Implementado (29-11-2026) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-022-ficha-producto` |
 
@@ -114,3 +114,13 @@ Ninguna. JavaScript nuevo en el navegador: la isla `VariantPicker` (≤ 4 kB, co
 | La variante de `?v=` se aplica tras hidratar (parpadeo) | La URL compartida es la canónica sin `?v=`; con `?v=` el cambio ocurre antes de que el usuario interactúe y no mueve el diseño (mismos tamaños) |
 | Cada venta regenera la ficha | Solo la de ese producto (`stock:{id}`), en el siguiente acceso |
 | El filtro de productos añade una consulta al proxy | En memoria 60 s, como el de categorías; si falla, deja pasar y la página decide |
+
+## Notas de implementación (29-11-2026)
+- **La isla no reescribe textos:** el servidor pinta, además del bloque de la variante por defecto, un bloque oculto y desactivado (`<fieldset hidden disabled>`) por cada otra variante con su precio, stock, SKU y botón. `VariantPicker` solo muestra el bloque de la variante elegida, oculta las fotos que no son suyas, marca los valores agotados, ajusta el máximo de la cantidad, escribe `?v=` y anuncia el cambio (texto que también trae el servidor). Así la isla no lleva mensajes ni formatos de precio y se queda en unas decenas de líneas.
+- **Combinaciones que no existen:** en lugar de desactivar valores (con varios atributos el cliente podía quedarse sin salida), elegir un valor sin variante con los demás valores salta a la primera variante con ese valor (`variantFor`). Los valores que llevan a una variante sin stock dicen "(agotado)".
+- **La acción del botón** está en `src/lib/cart-actions.ts`: `addToCart` (la llama la isla y anuncia la respuesta) y `submitToCart` (el formulario sin JavaScript). Resuelve la variante con los valores de los atributos enviados, no con un id oculto, para que funcione igual sin JavaScript.
+- **Filtro de productos:** `src/lib/product-gate.ts` (una consulta a `products`, `products_locales` y `products_rels`); la categoría principal del archivado la resuelve `firstVisibleCategoryPath` del filtro de categorías.
+- **Zoom:** el cierre es un `<form method="dialog">`, que funciona en cualquier navegador; solo la apertura usa *Invoker Commands*, con respaldo en la isla. `closedby="any"` cierra al pulsar fuera.
+- **Peso de la isla:** 2,6 kB minificada, 1,3 kB con gzip (sin React ni la referencia a la Server Action, que Next ya carga).
+- **Filtro de productos, 10 s:** la copia en memoria vive 10 s (no 60 s como la de categorías): un producto recién archivado u oculto sale de la tienda en ese tiempo; uno recién publicado aparece en unos 5 s.
+- **F-030** recibe CA-8 como su CA-10.
