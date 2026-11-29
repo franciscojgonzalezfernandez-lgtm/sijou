@@ -5,20 +5,47 @@ import type { SerializedEditorState } from "@payloadcms/richtext-lexical/lexical
 import { cacheLife, cacheTag } from "next/cache";
 import { getPayload } from "payload";
 
-import { CATALOG_TAG } from "@/collections/shared";
+import { CATALOG_TAG, stockTag } from "@/collections/shared";
 import { serverEnv } from "@/env";
-import { mainImage } from "@/domain/products/gallery";
+import { type CardPrice, cardPrice } from "@/domain/catalog/listing";
+import { buildBreadcrumbs, type Crumb, isCategoryVisible } from "@/domain/catalog/tree";
 import { responsiveImage, type ResponsiveImage } from "@/domain/products/images";
+import { type PageOption, type PageVariant, sortByOptions } from "@/domain/products/product-page";
 import { contentLocales } from "@/domain/products/readiness";
+import type { RestockType } from "@/domain/products/status";
+import { valuesOf } from "@/domain/products/variant-options";
+import { availableStock, zurichToday } from "@/domain/stock/lots";
 import type { Locale } from "@/i18n/locales";
+import type { Product } from "@/payload-types";
+
+import { categoryTree } from "./navigation";
+import { lotsByVariant } from "./stock";
+
+export interface ProductPageVariant extends PageVariant {
+  /** This variant's own price, «before» price and unit price (F-021 D-4). */
+  price: CardPrice;
+}
+
+export interface ProductPhoto {
+  image: ResponsiveImage & { alt: string };
+  /** Variants this photo shows; empty = the whole product (F-011 CA-5). */
+  variants: number[];
+}
 
 export interface StoreProduct {
+  id: number;
   name: string;
   shortDescription: string | null;
   description: SerializedEditorState | null;
   slugs: Record<Locale, string>;
-  price: number | null;
-  image: (ResponsiveImage & { alt: string }) | null;
+  restockType: RestockType;
+  /** Attributes with their values' labels in this language, in the admin's order. */
+  options: PageOption[];
+  /** Active variants in option order; the page opens on `defaultVariant` (D-6). */
+  variants: ProductPageVariant[];
+  photos: ProductPhoto[];
+  /** The main (first visible) category, from the root, for the breadcrumbs. */
+  breadcrumbs: Crumb[];
   details: {
     inci: string | null;
     usage: string | null;
@@ -29,9 +56,26 @@ export interface StoreProduct {
   };
 }
 
+const idOf = (value: unknown): number | null =>
+  typeof value === "number"
+    ? value
+    : typeof value === "object" && value !== null && "id" in value
+      ? Number(value.id)
+      : null;
+
+function pageOptions(options: Product["options"]): PageOption[] {
+  return (options ?? []).flatMap((option) => {
+    const values = (option.values ?? []).flatMap((value) =>
+      value.code && value.label ? [{ code: value.code, label: value.label }] : [],
+    );
+    return values.length ? [{ attribute: option.attribute, values }] : [];
+  });
+}
+
 /**
- * A published product in one language, for the storefront (F-010). Cached until the catalog
- * changes: product, variant, category and photo hooks expire the `catalog` tag.
+ * A published product in one language, for its page (F-022). Cached until the catalog changes or
+ * one of its variants' stock does (`stock:{product}`, F-021 D-3); a lot expiring at midnight
+ * changes no tag, so the page lives at most an hour.
  */
 export async function getPublishedProduct(
   locale: Locale,
@@ -39,7 +83,7 @@ export async function getPublishedProduct(
 ): Promise<StoreProduct | null> {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("max");
+  cacheLife("hours");
 
   const payload = await getPayload({ config });
   const { docs } = await payload.find({
@@ -52,8 +96,9 @@ export async function getPublishedProduct(
   });
   const product = docs[0];
   if (!product?.slug) return null;
+  cacheTag(stockTag(product.id));
 
-  const [all, variants] = await Promise.all([
+  const [all, { docs: variantDocs }, tree] = await Promise.all([
     payload.findByID({
       collection: "products",
       id: product.id,
@@ -64,27 +109,59 @@ export async function getPublishedProduct(
     payload.find({
       collection: "variants",
       where: { and: [{ product: { equals: product.id } }, { active: { equals: true } }] },
-      sort: "price",
       depth: 0,
-      limit: 1,
       pagination: false,
     }),
+    categoryTree(payload),
   ]);
 
   const slugs = (all.slug ?? {}) as unknown as Partial<Record<Locale, string>>;
   if (contentLocales.some((l) => !slugs[l])) return null;
 
-  const first = mainImage(product.gallery);
-  const media = typeof first === "object" ? first : null;
-  const image = responsiveImage(media, serverEnv().NEXT_PUBLIC_SITE_URL);
+  const lots = await lotsByVariant(
+    payload,
+    variantDocs.map((doc) => doc.id),
+  );
+  const today = zurichToday();
+  const options = pageOptions(product.options);
+  const variants = sortByOptions(
+    variantDocs.map((doc): ProductPageVariant => {
+      const available = availableStock(lots.get(doc.id) ?? [], today);
+      return {
+        id: doc.id,
+        sku: doc.sku,
+        values: valuesOf(doc),
+        available,
+        price: cardPrice([{ ...doc, available }]) as CardPrice,
+      };
+    }),
+    options,
+  );
+
+  const origin = serverEnv().NEXT_PUBLIC_SITE_URL;
+  const photos = (product.gallery ?? []).flatMap((row): ProductPhoto[] => {
+    const media = typeof row.image === "object" ? row.image : null;
+    const image = responsiveImage(media, origin);
+    if (!image || !media) return [];
+    const ids = (row.variants ?? []).map(idOf).filter((id) => id !== null);
+    return [{ image: { ...image, alt: media.alt ?? "" }, variants: ids }];
+  });
+
+  const main = (product.categories ?? [])
+    .map(idOf)
+    .find((id) => id !== null && isCategoryVisible(tree, id, locale));
 
   return {
+    id: product.id,
     name: product.name,
     shortDescription: product.shortDescription ?? null,
     description: (product.description as SerializedEditorState | null | undefined) ?? null,
     slugs: slugs as Record<Locale, string>,
-    price: variants.docs[0]?.price ?? null,
-    image: image && media ? { ...image, alt: media.alt ?? "" } : null,
+    restockType: product.restockType,
+    options,
+    variants,
+    photos,
+    breadcrumbs: main === undefined || main === null ? [] : buildBreadcrumbs(tree, main, locale),
     details: {
       inci: product.inci ?? null,
       usage: product.usage ?? null,

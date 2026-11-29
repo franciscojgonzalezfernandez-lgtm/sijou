@@ -3,9 +3,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
+import { ProductGallery } from "@/components/product/product-gallery";
+import { PurchaseForm } from "@/components/product/purchase-form";
+import { VariantPicker } from "@/components/product/variant-picker";
 import { PageShell } from "@/components/shell/page-shell";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { defaultVariant, photosShown } from "@/domain/products/product-page";
 import { buildAlternates, type LocalizedPaths } from "@/i18n/alternates";
-import { formatPrice } from "@/i18n/formats";
 import { isLocale, locales, type Locale } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
 import { getPublishedProduct, getPublishedSlugs, type StoreProduct } from "@/lib/catalog";
@@ -49,74 +53,106 @@ export async function generateMetadata({
   };
 }
 
-function Detail({ label, value }: { label: string; value: string | null }) {
-  if (!value?.trim()) return null;
+/** CA-3: only the sections with text, each one folded; INCI and allergens first (HU-3). */
+async function ProductDetails({
+  locale,
+  details,
+}: {
+  locale: Locale;
+  details: StoreProduct["details"];
+}) {
+  const t = await getTranslations({ locale, namespace: "Product" });
+  const sections = (["inci", "allergens", "usage", "warnings", "pao", "certifications"] as const)
+    .map((key) => ({ key, text: details[key]?.trim() }))
+    .filter((section) => section.text);
+  if (sections.length === 0) return null;
   return (
-    <div>
-      <dt className="type-heading">{label}</dt>
-      <dd className="mt-1 whitespace-pre-line">{value}</dd>
-    </div>
+    <section aria-labelledby="details" className="flex flex-col gap-2">
+      <h2 id="details" className="type-subtitle text-brand">
+        {t("details")}
+      </h2>
+      {sections.map(({ key, text }) => (
+        <details key={key} className="border-line group border-b">
+          <summary className="text-ink flex min-h-11 cursor-pointer items-center font-semibold">
+            {t(key)}
+          </summary>
+          <p className="type-body measure pb-4 whitespace-pre-line">{text}</p>
+        </details>
+      ))}
+    </section>
   );
 }
 
-/** Minimal product page (F-010). Final design arrives with F-004 and F-022. */
+const ROOT_ID = "product";
+
+/** The product page (F-022): gallery, variants, price, stock, purchase block and details. */
 export default async function ProductPage({ params }: PageProps<"/[locale]/products/[slug]">) {
   const { locale, product } = await load(params);
-  const t = await getTranslations({ locale: locale satisfies Locale, namespace: "Product" });
-  const { details } = product;
-  const hasDetails = Object.values(details).some((value) => value?.trim());
+  const c = await getTranslations({ locale: locale satisfies Locale, namespace: "Category" });
+  const current = defaultVariant(product.variants);
+  const shown = current
+    ? photosShown(
+        product.photos.map((photo) => photo.variants),
+        current.id,
+      )
+    : product.photos.map(() => true);
 
   return (
     <PageShell paths={productPaths(product.slugs)}>
       <main
         id="main"
         tabIndex={-1}
-        className="page-gutter mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 py-10"
+        className="page-gutter mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 py-8"
       >
-        {product.image && (
-          // F-010 D-2: Payload already generates WebP sizes; Vercel image optimization would use quota.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={product.image.src}
-            srcSet={product.image.srcSet}
-            sizes="(min-width: 42rem) 40rem, calc(100vw - 2rem)"
-            width={product.image.width}
-            height={product.image.height}
-            alt={product.image.alt}
-            fetchPriority="high"
-            className="bg-surface h-auto w-full rounded-md"
-          />
-        )}
-        <h1 className="type-title text-brand">{product.name}</h1>
-        {product.price !== null && (
-          <p className="type-heading tabular">
-            <span className="sr-only">{t("price")}: </span>
-            {formatPrice(product.price, locale)}
-          </p>
-        )}
-        {product.shortDescription && (
-          <p className="type-body measure">{product.shortDescription}</p>
-        )}
-        {product.description && (
-          <div className="type-body measure flex flex-col gap-4">
-            <RichText data={product.description} />
+        <Breadcrumbs
+          label={c("breadcrumbs")}
+          items={[
+            { label: c("home"), href: "/" },
+            ...product.breadcrumbs.map((crumb) => ({
+              label: crumb.name,
+              href: { pathname: "/[...path]" as const, params: { path: crumb.path } },
+            })),
+            { label: product.name },
+          ]}
+        />
+        <article id={ROOT_ID} className="grid items-start gap-8 lg:grid-cols-2 lg:gap-12">
+          {product.photos.length > 0 && (
+            <ProductGallery
+              locale={locale}
+              name={product.name}
+              photos={product.photos}
+              shown={shown}
+            />
+          )}
+          <div className="flex min-w-0 flex-col gap-6">
+            <h1 className="type-title text-brand">{product.name}</h1>
+            {product.shortDescription && (
+              <p className="type-body measure">{product.shortDescription}</p>
+            )}
+            {current && <PurchaseForm locale={locale} product={product} current={current} />}
+            {product.description && (
+              <div className="type-body measure flex flex-col gap-4">
+                <RichText data={product.description} />
+              </div>
+            )}
+            <ProductDetails locale={locale} details={product.details} />
           </div>
-        )}
-        {hasDetails && (
-          <section aria-labelledby="details" className="flex flex-col gap-4">
-            <h2 id="details" className="type-subtitle text-brand">
-              {t("details")}
-            </h2>
-            <dl className="flex flex-col gap-4">
-              <Detail label={t("inci")} value={details.inci} />
-              <Detail label={t("usage")} value={details.usage} />
-              <Detail label={t("warnings")} value={details.warnings} />
-              <Detail label={t("allergens")} value={details.allergens} />
-              <Detail label={t("certifications")} value={details.certifications} />
-              <Detail label={t("pao")} value={details.pao} />
-            </dl>
-          </section>
-        )}
+          {current && (
+            <VariantPicker
+              rootId={ROOT_ID}
+              variants={product.variants.map(({ id, sku, values, available }) => ({
+                id,
+                sku,
+                values,
+                available,
+              }))}
+              options={product.options.map(({ attribute, values }) => ({
+                attribute,
+                values: values.map(({ code }) => ({ code })),
+              }))}
+            />
+          )}
+        </article>
       </main>
     </PageShell>
   );
