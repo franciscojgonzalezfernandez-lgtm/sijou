@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Cormorant_Garamond, Montserrat } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
-import { getTranslations } from "next-intl/server";
+import { getMessages, getTranslations } from "next-intl/server";
 
 import { SkipLink } from "@/components/ui/skip-link";
 import { serverEnv } from "@/env";
@@ -25,6 +25,12 @@ const montserrat = Montserrat({
   display: "swap",
   variable: "--font-montserrat",
 });
+
+/**
+ * Constitution IX: the browser only gets the messages its client islands use (error page, cart
+ * link). Everything else is translated on the server and arrives as HTML.
+ */
+const CLIENT_NAMESPACES = ["Common", "Error", "SearchForm", "Header"] as const;
 
 // F-003: one static tree per language.
 export function generateStaticParams() {
@@ -49,7 +55,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function LocaleLayout({ children }: LayoutProps<"/[locale]">) {
   const locale = await currentLocale();
-  const t = await getTranslations({ locale, namespace: "Common" });
+  const [t, messages] = await Promise.all([
+    getTranslations({ locale, namespace: "Common" }),
+    getMessages({ locale }),
+  ]);
+  const clientMessages = Object.fromEntries(
+    CLIENT_NAMESPACES.map((namespace) => [namespace, messages[namespace]]),
+  );
   return (
     // CA-6: the document language matches the page language.
     <html
@@ -59,7 +71,7 @@ export default async function LocaleLayout({ children }: LayoutProps<"/[locale]"
       <body className="flex min-h-full flex-col">
         {/* F-004: first focusable element; every page's <main> has id="main". */}
         <SkipLink label={t("skipToContent")} />
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider messages={clientMessages}>{children}</NextIntlClientProvider>
       </body>
     </html>
   );

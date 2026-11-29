@@ -24,3 +24,16 @@ export const restockTypeLabels: Record<RestockType, string> = {
 export function isVisibleInStore(status: string | null | undefined): boolean {
   return status === "published";
 }
+
+/**
+ * F-021 D-1: the date a product first reached the shop, for «newest first». Set on its first
+ * publication and kept when it is hidden and published again.
+ */
+export function firstPublishedAt(
+  status: string | null | undefined,
+  previous: string | null | undefined,
+  now: Date,
+): string | null {
+  if (previous) return previous;
+  return isVisibleInStore(status) ? now.toISOString() : null;
+}

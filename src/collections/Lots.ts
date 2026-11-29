@@ -118,7 +118,7 @@ export const Lots: CollectionConfig = {
             quantity: data.quantity,
             expiresAt: data.expiresAt,
           });
-          expireCatalog();
+          // F-021 D-3: receiveLot already expired this product's stock tag.
           return Response.json(result, { status: 201 });
         } catch (error) {
           return refused(error);
@@ -141,7 +141,7 @@ export const Lots: CollectionConfig = {
             reason: data.reason,
             comment: data.comment,
           });
-          expireCatalog();
+          // F-021 D-3: adjustLot already expired this product's stock tag.
           return Response.json({ lot });
         } catch (error) {
           return refused(error);

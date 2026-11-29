@@ -30,6 +30,7 @@ import {
   withCodes,
 } from "@/domain/products/variant-options";
 import {
+  firstPublishedAt,
   productStatusLabels,
   productStatuses,
   restockTypeLabels,
@@ -73,6 +74,9 @@ async function readinessOf(
   id: number | string | undefined,
   pending: ProductData = {},
 ): Promise<Readiness> {
+  // Read before the `locale: "all"` lookup below, which sets `req.locale` to "all": the labels
+  // being saved would then be taken as already localized (a product with sizes never published).
+  const locale = typeof req.locale === "string" ? req.locale : undefined;
   const stored: ProductData = id
     ? ((await req.payload.findByID({
         collection: "products",
@@ -82,8 +86,9 @@ async function readinessOf(
         req,
       })) as unknown as ProductData)
     : {};
+  // The rest of the save goes on in the language being edited.
+  if (locale !== undefined) req.locale = locale;
 
-  const locale = typeof req.locale === "string" ? req.locale : undefined;
   const all: Record<string, Localized> = {};
   for (const field of LOCALIZED_FIELDS) {
     const merged: Localized = { ...((stored[field] as Localized | undefined) ?? {}) };
@@ -209,6 +214,17 @@ const normalizeOptions: CollectionBeforeChangeHook = ({ data, req }) => {
 };
 
 /** CA-2/CA-4: saving with status `published` is refused with the list of what is missing. */
+/** F-021 D-1: the date of the first publication, for «newest first» in the listings. */
+const stampFirstPublication: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
+  const product = data as ProductData;
+  const previous = (originalDoc as ProductData | undefined)?.publishedAt as
+    string | null | undefined;
+  const status =
+    "status" in product ? product.status : (originalDoc as ProductData | undefined)?.status;
+  product.publishedAt = firstPublishedAt(status as string | undefined, previous, new Date());
+  return product;
+};
+
 const enforcePublishReadiness: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
   const product = data as ProductData;
   // Housekeeping updates (a deleted variant leaving the gallery) never block on content.
@@ -398,6 +414,18 @@ export const Products: CollectionConfig = {
       },
     },
     {
+      name: "publishedAt",
+      type: "date",
+      label: "Publicado el",
+      index: true,
+      admin: {
+        position: "sidebar",
+        readOnly: true,
+        description: "Primera publicación. Ordena «novedades primero» en la tienda.",
+        components: { Field: "/components/admin/ReadOnlyDate#ReadOnlyDate" },
+      },
+    },
+    {
       name: "restockType",
       type: "select",
       label: "Tipo de reposición",
@@ -544,7 +572,7 @@ export const Products: CollectionConfig = {
   ],
   hooks: {
     beforeValidate: [limitPhotos],
-    beforeChange: [normalizeOptions, enforcePublishReadiness],
+    beforeChange: [normalizeOptions, enforcePublishReadiness, stampFirstPublication],
     // CA-8: a product's variants go with it. F-033 blocks this once orders reference them.
     beforeDelete: [
       async ({ id, req }) => {

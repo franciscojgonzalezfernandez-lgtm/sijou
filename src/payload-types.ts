@@ -151,6 +151,10 @@ export interface Product {
    * Solo los publicados se ven en la tienda.
    */
   status: 'draft' | 'published' | 'hidden' | 'archived';
+  /**
+   * Primera publicación. Ordena «novedades primero» en la tienda.
+   */
+  publishedAt?: string | null;
   restockType: 'replenishable' | 'limited';
   categories?: (number | Category)[] | null;
   name: string;
@@ -645,6 +649,7 @@ export interface PayloadMigration {
  */
 export interface ProductsSelect<T extends boolean = true> {
   status?: T;
+  publishedAt?: T;
   restockType?: T;
   categories?: T;
   name?: T;

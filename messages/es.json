@@ -179,5 +179,31 @@
     "description": "No hemos podido mostrar esta página. Vuelve a intentarlo en un momento.",
     "retry": "Intentar de nuevo",
     "backHome": "Volver a la página de inicio"
+  },
+  "Listing": {
+    "price": "Precio: {price}",
+    "priceFrom": "Precio: desde {price}",
+    "from": "Desde",
+    "sale": "Antes {before}, ahora {price}",
+    "saleFrom": "Antes {before}, ahora desde {price}",
+    "unitPrice": "{price} / {per}",
+    "unitPriceLabel": "Precio por {per}: {price}",
+    "soldOut": "Agotado",
+    "reservable": "Se puede reservar",
+    "few": "Solo {count, plural, one {# disponible} other {# disponibles}}",
+    "products": "Productos",
+    "emptyCategory": "Todavía no hay productos en esta categoría.",
+    "emptyCollection": "Todavía no hay productos en esta colección.",
+    "emptyLinks": "Te puede interesar",
+    "allProducts": "Ver todos los productos",
+    "home": "Volver al inicio",
+    "parent": "Volver a {name}",
+    "pageTitle": "{title} – Página {page}"
+  },
+  "Pagination": {
+    "nav": "Páginas",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "page": "Página {page}"
   }
 }

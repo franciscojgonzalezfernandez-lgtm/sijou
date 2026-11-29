@@ -19,6 +19,25 @@ export function expireCatalog(): void {
 }
 
 /**
+ * F-021 D-3: cache tag of one product's stock. Stock changes per variant, but every listing
+ * (and the product page) that shows the product carries its tag, so the whole product is
+ * refreshed and only where it appears.
+ */
+export function stockTag(productId: number): string {
+  return `stock:${productId}`;
+}
+
+/** Expire one product's stock tag after a committed stock change. */
+export function expireProductStock(productId: number | null): void {
+  if (productId === null) return;
+  try {
+    revalidateTag(stockTag(productId), { expire: 0 });
+  } catch {
+    // Not running inside Next.js (scripts, integration tests without the mock).
+  }
+}
+
+/**
  * Localized slug (F-010 CA-6): generated from `name` in the language being edited when empty,
  * editable, URL-safe and unique per language within the collection.
  */

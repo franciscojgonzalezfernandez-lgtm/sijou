@@ -179,5 +179,31 @@
     "description": "Wir konnten diese Seite nicht anzeigen. Bitte versuchen Sie es gleich noch einmal.",
     "retry": "Erneut versuchen",
     "backHome": "Zurück zur Startseite"
+  },
+  "Listing": {
+    "price": "Preis: {price}",
+    "priceFrom": "Preis: ab {price}",
+    "from": "Ab",
+    "sale": "Vorher {before}, jetzt {price}",
+    "saleFrom": "Vorher {before}, jetzt ab {price}",
+    "unitPrice": "{price} / {per}",
+    "unitPriceLabel": "Grundpreis pro {per}: {price}",
+    "soldOut": "Ausverkauft",
+    "reservable": "Vorbestellbar",
+    "few": "Nur noch {count}",
+    "products": "Produkte",
+    "emptyCategory": "In dieser Kategorie gibt es noch keine Produkte.",
+    "emptyCollection": "In dieser Kollektion gibt es noch keine Produkte.",
+    "emptyLinks": "Das könnte Sie interessieren",
+    "allProducts": "Alle Produkte ansehen",
+    "home": "Zur Startseite",
+    "parent": "Zurück zu {name}",
+    "pageTitle": "{title} – Seite {page}"
+  },
+  "Pagination": {
+    "nav": "Seiten",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "page": "Seite {page}"
   }
 }
