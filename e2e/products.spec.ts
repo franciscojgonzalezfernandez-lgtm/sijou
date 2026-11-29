@@ -248,12 +248,17 @@ test.describe("F-010 product lifecycle in the admin", () => {
 
     await test.step("CA-5/CA-9: visible in the shop in the three languages", async () => {
       for (const [locale, url] of Object.entries(storeUrls()) as ["es" | "en" | "de", string][]) {
-        await visit(page, url);
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText(names[locale]);
+        // F-022 D-4: the product filter may take a few seconds to see a product just published.
+        await expect(async () => {
+          await visit(page, url);
+          await expect(page.getByRole("heading", { level: 1 })).toHaveText(names[locale]);
+        }).toPass({ timeout: 30_000, intervals: [1_000, 2_000, 5_000] });
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
       }
       await expect(page.getByText("Aqua, Glycerin")).toHaveCount(0);
       await visit(page, storeUrls().en);
+      // F-022 CA-3: each detail is folded in its own <details>.
+      await page.getByText("Ingredients (INCI)", { exact: true }).click();
       await expect(page.getByText("Aqua, Glycerin")).toBeVisible();
     });
 
@@ -282,7 +287,11 @@ test.describe("F-010 product lifecycle in the admin", () => {
 
     await test.step("CA-5: archived products leave the shop and the default admin list", async () => {
       await api(page.request, "patch", `/api/products/${id}?locale=es`, { status: "archived" });
-      await expectNotInStore(page, storeUrls().en);
+      // F-022 D-4: an archived product moves (301) to its main category or to all products.
+      await expect(async () => {
+        const response = await page.request.get(storeUrls().en, { maxRedirects: 0 });
+        expect(response.status()).toBe(301);
+      }).toPass({ timeout: 30_000, intervals: [1_000, 2_000, 5_000] });
       await visit(page, "/admin/collections/products?locale=es", {
         ready: (p) => p.getByRole("heading", { name: "Productos", level: 1 }),
       });
