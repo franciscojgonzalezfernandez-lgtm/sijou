@@ -1,4 +1,5 @@
 diff --git a/dist/elements/DocumentHeader/Tabs/index.js b/dist/elements/DocumentHeader/Tabs/index.js
+index 4eb368d327db038d8a35addc4b9c917b15be06d0..14ee04f762fec78130a69f58c41abacc51df6454 100644
 --- a/dist/elements/DocumentHeader/Tabs/index.js
 +++ b/dist/elements/DocumentHeader/Tabs/index.js
 @@ -24,7 +24,8 @@ export const DocumentTabs = ({
@@ -11,3 +12,47 @@ diff --git a/dist/elements/DocumentHeader/Tabs/index.js b/dist/elements/Document
            className: `${baseClass}__tabs`,
            children: tabs?.map(({
              tab: tabConfig,
+diff --git a/dist/views/Login/LoginForm/index.js b/dist/views/Login/LoginForm/index.js
+index a2375f346c6248d9aacba04dd1d958e5237a747e..c2cdf7990459f89616e01b1be7f3ba6be77fa403 100644
+--- a/dist/views/Login/LoginForm/index.js
++++ b/dist/views/Login/LoginForm/index.js
+@@ -105,17 +105,17 @@ export const LoginForm = t0 => {
+         value: prefillEmail ?? undefined
+       };
+     }
+-    let t9;
+-    if ($[21] !== setUser) {
+-      t9 = data => {
+-        setUser(data);
+-      };
+-      $[21] = setUser;
+-      $[22] = t9;
+-    } else {
+-      t9 = $[22];
+-    }
+-    const handleLogin = t9;
++    // Patched (Sijou): leave the login page with a full page load. With cacheComponents the client
++    // router keeps the logged-out render of the admin (a redirect to this page) for minutes, so the
++    // form's soft router.push() bounced between /admin and /admin/login forever.
++    const redirectTo = getSafeRedirect({
++      fallbackTo: adminRoute,
++      redirectTo: searchParams?.redirect
++    });
++    const handleLogin = data => {
++      setUser(data);
++      window.location.assign(redirectTo);
++    };
+     t8 = _jsxs(Form, {
+       action: formatAdminURL({
+         apiRoute,
+@@ -126,10 +126,6 @@ export const LoginForm = t0 => {
+       initialState,
+       method: "POST",
+       onSuccess: handleLogin,
+-      redirect: getSafeRedirect({
+-        fallbackTo: adminRoute,
+-        redirectTo: searchParams?.redirect
+-      }),
+       waitForAutocomplete: true,
+       children: [_jsxs("div", {
+         className: `${baseClass}__inputWrap`,

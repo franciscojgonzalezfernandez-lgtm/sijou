@@ -1,6 +1,14 @@
+import { randomUUID } from "node:crypto";
+
 import type { Page } from "@playwright/test";
 
+import { adminSession } from "./admin-session";
 import { expect, test, visit } from "./fixtures";
+
+// Production has no test admin (F-002 CA-7): previews and local only.
+const hasTestAdmin =
+  process.env.DEPLOY_ENV !== "Production" &&
+  Boolean(process.env.SEED_ADMIN_EMAIL && process.env.SEED_ADMIN_PASSWORD);
 
 test.describe("admin panel", () => {
   const loginButton = (page: Page) => page.getByRole("button", { name: "Iniciar sesión" });
@@ -17,6 +25,47 @@ test.describe("admin panel", () => {
     expect(response.headers()["x-robots-tag"]).toContain("noindex");
     await visit(page, "/admin", { ready: loginButton });
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  });
+
+  test("signing in from the login form opens the dashboard once, with no redirect loop", async ({
+    page,
+    browser,
+  }) => {
+    test.skip(!hasTestAdmin, "needs the seeded test admin (previews and local only)");
+    // A user of its own: a form login of the shared test admin would replace the session the
+    // other specs reuse (admin-session.ts).
+    const adminContext = await browser.newContext();
+    const token = await adminSession(await adminContext.newPage());
+    await adminContext.close();
+    const headers = { Authorization: `JWT ${token}` };
+    const email = `e2e-login-${randomUUID()}@example.test`;
+    const password = randomUUID();
+    const created = await page.request.post("/api/users", {
+      headers,
+      data: { email, password },
+    });
+    expect(created.ok(), await created.text()).toBe(true);
+    const { doc } = (await created.json()) as { doc: { id: number } };
+    try {
+      // The logged-out visit to /admin redirects to the login page; the client router used to
+      // reuse that redirect after signing in and bounce between the two pages for minutes.
+      await visit(page, "/admin", { ready: loginButton });
+      await page.getByLabel("Correo electrónico").fill(email);
+      await page.getByLabel("Contraseña").fill(password);
+      let loginPageRequests = 0;
+      page.on("request", (request) => {
+        if (new URL(request.url()).pathname === "/admin/login") loginPageRequests += 1;
+      });
+      await loginButton(page).click();
+      await expect(page).toHaveURL(/\/admin$/);
+      await expect(page.getByRole("link", { name: "Cerrar sesión" })).toBeVisible();
+      // Long enough for a loop to show up: it fired dozens of requests per second.
+      await page.waitForTimeout(2_000);
+      expect(loginPageRequests).toBe(0);
+      await expect(page).toHaveURL(/\/admin$/);
+    } finally {
+      await page.request.delete(`/api/users/${doc.id}`, { headers });
+    }
   });
 });
 
