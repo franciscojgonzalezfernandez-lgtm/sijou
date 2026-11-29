@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (26-11-2026), pendiente de aprobación |
+| Estado | Aprobado (29-11-2026) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-018-configuracion-auditoria` |
 
@@ -158,10 +158,10 @@ Ninguna.
 - [x] **VII. Simplicidad:** global y colección de Payload, hooks reutilizables, sin dependencias, sin cola, sin purga. Solo dos componentes propios del panel (filtros y tabla de cambios), justificados por accesibilidad y legibilidad.
 
 ## Dudas
-- **D-1 (propuesta: sin valor por defecto):** `contactEmail` e `impressumAddress` no pueden tener un valor por defecto real porque el repositorio es público. Propuesta: vacíos, con la descripción "Obligatorio antes del lanzamiento", y F-053 / F-072 comprueban que estén rellenos. Alternativa: hacerlos obligatorios ya (el primer guardado de la configuración exigiría tenerlos).
-- **D-2 (propuesta: 30 días):** días de antelación para pasar a oferta (F-014 CA-1). Propuesta: 30, igual que el aviso de caducidad. La clienta lo puede cambiar en cuanto esté desplegado.
-- **D-3 (propuesta: vacío = sin envío gratis):** el umbral real depende de N-08 / TA-01, que sigue abierta. Propuesta: vacío hasta que la clienta lo decida, y F-031 trata el vacío como "no hay envío gratis". Alternativa: un valor provisional (p. ej. 80 CHF).
-- **D-4 (propuesta: solo las entidades que ya existen):** se auditan `products`, `variants` y `settings`; categorías, fotos y usuarios no los pide CA-3 y quedan fuera. Alternativa: auditarlos también (es una línea por colección).
+- **D-1 (resuelta, aprobada la propuesta: sin valor por defecto):** `contactEmail` e `impressumAddress` no pueden tener un valor por defecto real porque el repositorio es público. Propuesta: vacíos, con la descripción "Obligatorio antes del lanzamiento", y F-053 / F-072 comprueban que estén rellenos. Alternativa: hacerlos obligatorios ya (el primer guardado de la configuración exigiría tenerlos).
+- **D-2 (resuelta, aprobada la propuesta: 30 días):** días de antelación para pasar a oferta (F-014 CA-1). Propuesta: 30, igual que el aviso de caducidad. La clienta lo puede cambiar en cuanto esté desplegado.
+- **D-3 (resuelta, aprobada la propuesta: vacío = sin envío gratis):** el umbral real depende de N-08 / TA-01, que sigue abierta. Propuesta: vacío hasta que la clienta lo decida, y F-031 trata el vacío como "no hay envío gratis". Alternativa: un valor provisional (p. ej. 80 CHF).
+- **D-4 (resuelta, aprobada la propuesta: solo las entidades que ya existen):** se auditan `products`, `variants` y `settings`; categorías, fotos y usuarios no los pide CA-3 y quedan fuera. Alternativa: auditarlos también (es una línea por colección).
 
 ## Riesgos y alternativas
 | Riesgo | Mitigación |

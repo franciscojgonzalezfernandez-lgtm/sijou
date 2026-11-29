@@ -1,8 +1,8 @@
 # F-018 — Tareas
 
-Rama `feat/F-018-configuracion-auditoria`. Pendiente de aprobar el plan.
+Rama `feat/F-018-configuracion-auditoria`. Plan aprobado el 29-11-2026.
 
-- [ ] T0 Plan aprobado (D-1…D-4 resueltas).
+- [x] T0 Plan aprobado (D-1…D-4 como se propusieron).
 - [ ] T1 [P] Dominio de configuración en `src/domain/settings/`: `DEFAULT_SETTINGS`, `resolveSettings` y validadores (enteros ≥ 0, emails, umbral en CHF), con pruebas al 100 %. (CA-1, CA-2)
 - [ ] T2 [P] Dominio de auditoría en `src/domain/audit/`: `diffDocs`, `SENSITIVE_KEYS`/`redact`, `actionFor`, `describeActor`, con pruebas al 100 %. (CA-3, CA-5)
 - [ ] T3 Global `settings` con pestañas, etiquetas y errores en español, validación en el servidor, y `getSettings()` cacheado con invalidación al guardar. (CA-1, CA-2)
