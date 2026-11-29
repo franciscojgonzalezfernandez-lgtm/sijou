@@ -82,3 +82,15 @@ export function slugField(collection: CollectionSlug): TextField {
     validate,
   };
 }
+
+/**
+ * F-008 D-1: marks demo data and identifies it across runs (`lavender-cream`, `lavender-cream/50ml`).
+ * Hidden in the admin and closed to the API: only the demo script writes it (Local API).
+ */
+export const demoKeyField: TextField = {
+  name: "demoKey",
+  type: "text",
+  unique: true,
+  admin: { hidden: true },
+  access: { create: () => false, update: () => false },
+};

@@ -40,7 +40,7 @@ import {
 import { suggestSku } from "@/domain/products/sku";
 
 import { auditHooks } from "./audit";
-import { expireCatalog, slugField } from "./shared";
+import { demoKeyField, expireCatalog, slugField } from "./shared";
 
 // Accessible replacements for Payload's react-select widgets (constitution II).
 const NATIVE_SELECT = "/components/admin/NativeSelect#NativeSelect";
@@ -382,6 +382,7 @@ export const Products: CollectionConfig = {
     },
   ],
   fields: [
+    demoKeyField,
     {
       name: "auditHistory",
       type: "ui",

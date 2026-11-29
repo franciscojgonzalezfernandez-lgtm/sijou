@@ -2,7 +2,7 @@ import { ValidationError, type CollectionConfig, type DateField } from "payload"
 
 import { isValidVisibilityRange } from "@/domain/catalog/taxonomy";
 
-import { expireCatalog } from "./shared";
+import { demoKeyField, expireCatalog } from "./shared";
 import { enforceTaxonomyPublish, taxonomyFields } from "./taxonomy";
 
 type Data = Record<string, unknown>;
@@ -31,6 +31,7 @@ export const ProductCollections: CollectionConfig = {
     defaultColumns: ["name", "status", "showInMenu", "visibleFrom", "visibleUntil"],
   },
   fields: [
+    demoKeyField,
     visibilityDate("visibleFrom", "Visible desde", "Hora de Zúrich. Vacío = desde ya."),
     visibilityDate(
       "visibleUntil",

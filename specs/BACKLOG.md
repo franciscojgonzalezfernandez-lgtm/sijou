@@ -42,6 +42,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | [F-005](./F-005-observabilidad/spec.md) | **Observabilidad**: Sentry (UE), Vercel Analytics y Speed Insights | ADR-12 | F-002 | P0 | 📝 |
 | [F-006](./F-006-emails/spec.md) | **Emails transaccionales**: Resend, dominio autenticado (SPF, DKIM, DMARC), cola de envíos con reintentos (cron), plantillas React Email en 3 idiomas | RNF-13, ADR-07 | F-002, N-01 | P0 | 📝 |
 | [F-007](./F-007-autenticacion/spec.md) | **Autenticación**: Better Auth (Google, Apple, email y contraseña, verificación, recuperación), roles cliente y admin, acceso al panel | RF-CLI-02, RF-ADM-01 | F-002, F-006 | P0 | 📝 |
+| [F-008](./F-008-datos-demo/spec.md) | **Datos de demostración en producción**: catálogo con todos los estados de producto y de stock, restaurado en cada despliegue, retirado al lanzar (F-072) | — | F-002, F-012, F-013 | P0 | ✅ |
 
 ## Fase 1 — Catálogo y stock (panel)
 

@@ -80,6 +80,14 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # F-008 D-7: audit the demo catalogue only where it exists (its product page answers 200).
+      - name: Look for the demo catalogue
+        run: |
+          probe=$(LH_DEMO=1 node -e 'console.log(require("./lighthouserc.cjs").ci.collect.url.find((u) => /\/(products|produkte|productos)\/demo-/.test(u)))')
+          code=$(curl -sS -o /dev/null --max-time 20 -w "%{http_code}" \
+            -H "x-vercel-protection-bypass: ${VERCEL_AUTOMATION_BYPASS_SECRET}" "$probe" || echo 000)
+          echo "Demo product $probe: $code"
+          if [ "$code" = 200 ]; then echo "LH_DEMO=1" >> "$GITHUB_ENV"; fi
       # A fresh deployment serves its first requests from a cold edge cache and cold functions;
       # request every audited URL (and robots.txt) once so Lighthouse measures the warm site.
       # Fail-safe: the audit itself decides pass or fail.

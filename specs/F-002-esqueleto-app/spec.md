@@ -21,7 +21,7 @@ Una única aplicación Next.js que contiene la tienda, el panel (Payload) y la A
 - **CA-4** `/admin` muestra el panel en español y pide iniciar sesión.
 - **CA-5** Las migraciones de base de datos se aplican en el despliegue, de forma versionada y reproducible.
 - **CA-6** Hay un `.env.example` con todas las variables necesarias y sin valores reales. La app no arranca si falta una variable obligatoria, y el error dice cuál falta.
-- **CA-7** Un script carga datos de prueba (productos, categorías, usuarios de prueba) en local y en los previews.
+- **CA-7** Un script carga datos de prueba (productos, categorías, usuarios de prueba) en local y en los previews. *En producción, hasta el lanzamiento, hay datos de demostración (sin usuarios): ver [F-008](../F-008-datos-demo/spec.md).*
 - **CA-8** El panel no aparece en ningún índice de buscadores (`noindex` y excluido en `robots.txt`).
 
 ## Estrategia de pruebas

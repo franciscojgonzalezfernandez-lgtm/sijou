@@ -37,3 +37,4 @@ El paso a producción del 1 de febrero de 2027.
 
 ## Notas de otras features
 - **F-018 (27-11-2026):** el registro de auditoría se conserva 10 años, pero el PITR de Neon solo cubre unos días. La puesta en producción incluye una exportación periódica de `audit_log` fuera de Neon. Además, `contactEmail` e `impressumAddress` de la Configuración tienen que estar rellenos antes del lanzamiento.
+- **F-008 (29-11-2026):** para cumplir CA-6 se apaga `DEMO_DATA` en el entorno Production de Vercel y se despliega: el build retira el catálogo de demostración (los productos con historial de stock quedan archivados y sus categorías ocultas; plan de F-008, D-5). Se comprueba que no queda ningún producto «Demo ·» visible. Si no se quiere dejar ni ese rastro, se restaura la rama `main` de Neon a un punto anterior a F-008.

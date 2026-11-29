@@ -20,6 +20,20 @@ const TAXONOMY_PATHS = [
   "/es/colecciones/favoritos",
 ];
 const withProducts = process.env.DEPLOY_ENV !== "Production";
+// F-008 D-7: while the demo catalogue exists (the workflow probes its product page and sets
+// LH_DEMO), a demo product, category and collection are audited too, in production as well.
+const DEMO_PATHS = [
+  "/en/products/demo-lavender-cream",
+  "/de/produkte/demo-lavendelcreme",
+  "/es/productos/demo-crema-de-lavanda",
+  "/en/demo-care",
+  "/de/demo-pflege",
+  "/es/demo-cuidado",
+  "/en/collections/demo-favourites",
+  "/de/kollektionen/demo-lieblinge",
+  "/es/colecciones/demo-favoritos",
+];
+const withDemo = process.env.LH_DEMO === "1";
 // F-020: the fixed menu pages (no sample data needed) and the noindex placeholders (search,
 // account, cart), which like the catalogue are only audited where is-crawlable is skipped.
 const FIXED_PATHS = [
@@ -55,6 +69,7 @@ const urlsFor = (base) =>
     ...LOCALES.map((l) => `/${l}`),
     ...FIXED_PATHS,
     ...(withProducts ? [...PRODUCT_PATHS, ...TAXONOMY_PATHS] : []),
+    ...(withDemo ? DEMO_PATHS : []),
     ...(url ? [...CATALOG_PATHS, ...NOINDEX_PATHS] : []),
   ]
     .filter(inLocale)

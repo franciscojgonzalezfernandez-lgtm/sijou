@@ -147,6 +147,7 @@ export interface UserAuthOperations {
  */
 export interface Product {
   id: number;
+  demoKey?: string | null;
   /**
    * Solo los publicados se ven en la tienda.
    */
@@ -235,6 +236,7 @@ export interface Product {
  */
 export interface Category {
   id: number;
+  demoKey?: string | null;
   /**
    * Vacía = categoría principal. Máximo 3 niveles.
    */
@@ -291,6 +293,7 @@ export interface Category {
  */
 export interface Media {
   id: number;
+  demoKey?: string | null;
   /**
    * Describe la foto para quien no puede verla. Obligatorio en los 3 idiomas para publicar.
    */
@@ -349,6 +352,7 @@ export interface Media {
  */
 export interface Variant {
   id: number;
+  demoKey?: string | null;
   product: number | Product;
   size?: string | null;
   scent?: string | null;
@@ -437,6 +441,7 @@ export interface StockMovement {
  */
 export interface ProductCollection {
   id: number;
+  demoKey?: string | null;
   /**
    * Hora de Zúrich. Vacío = desde ya.
    */
@@ -648,6 +653,7 @@ export interface PayloadMigration {
  * via the `definition` "products_select".
  */
 export interface ProductsSelect<T extends boolean = true> {
+  demoKey?: T;
   status?: T;
   publishedAt?: T;
   restockType?: T;
@@ -691,6 +697,7 @@ export interface ProductsSelect<T extends boolean = true> {
  * via the `definition` "variants_select".
  */
 export interface VariantsSelect<T extends boolean = true> {
+  demoKey?: T;
   product?: T;
   size?: T;
   scent?: T;
@@ -745,6 +752,7 @@ export interface StockMovementsSelect<T extends boolean = true> {
  * via the `definition` "categories_select".
  */
 export interface CategoriesSelect<T extends boolean = true> {
+  demoKey?: T;
   parent?: T;
   position?: T;
   status?: T;
@@ -767,6 +775,7 @@ export interface CategoriesSelect<T extends boolean = true> {
  * via the `definition` "product-collections_select".
  */
 export interface ProductCollectionsSelect<T extends boolean = true> {
+  demoKey?: T;
   visibleFrom?: T;
   visibleUntil?: T;
   status?: T;
@@ -790,6 +799,7 @@ export interface ProductCollectionsSelect<T extends boolean = true> {
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
+  demoKey?: T;
   alt?: T;
   prefix?: T;
   _objectKey?: T;

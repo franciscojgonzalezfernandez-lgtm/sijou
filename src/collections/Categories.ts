@@ -17,7 +17,7 @@ import { isPageSegment } from "@/domain/catalog/listing";
 import { locales } from "@/i18n/locales";
 import { routing } from "@/i18n/routing";
 
-import { expireCatalog } from "./shared";
+import { demoKeyField, expireCatalog } from "./shared";
 import {
   enforceTaxonomyPublish,
   forgetCategoryTree,
@@ -118,6 +118,7 @@ export const Categories: CollectionConfig = {
     },
   ],
   fields: [
+    demoKeyField,
     {
       name: "deleteImpact",
       type: "ui",

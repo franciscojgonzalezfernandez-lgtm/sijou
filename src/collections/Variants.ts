@@ -23,7 +23,7 @@ import { availableStock, zurichToday } from "@/domain/stock/lots";
 import { hasMovements, lotsByVariant } from "@/lib/stock";
 
 import { auditHooks } from "./audit";
-import { expireCatalog } from "./shared";
+import { demoKeyField, expireCatalog } from "./shared";
 
 export const HAS_STOCK_HISTORY = "Tiene historial de stock: desactívala en vez de borrarla.";
 
@@ -139,6 +139,7 @@ export const Variants: CollectionConfig = {
     ],
   },
   fields: [
+    demoKeyField,
     {
       name: "auditHistory",
       type: "ui",
