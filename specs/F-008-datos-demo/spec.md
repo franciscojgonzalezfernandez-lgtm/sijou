@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | En revisión |
+| Estado | Aprobada (29-11-2026) |
 | Prioridad | P0 |
 | Requisitos PRD | — (necesidad del proyecto antes del lanzamiento) |
 | Depende de | F-002, F-012, F-013 |
@@ -29,7 +29,7 @@ Esta feature carga en producción un catálogo de demostración que cubre **todo
   - con varias variantes, donde solo una tiene stock;
   - con un lote que caduca pronto y otro lejano (para F-014).
 - **CA-5** Hay variedad de **datos de producto**: uno sin variantes y otros con tamaño, aroma y color (F-011); uno con fotos asignadas a variantes; uno con todos los apartados opcionales (INCI, alérgenos, modo de uso, advertencias, PAO, certificaciones) y otro sin ninguno; uno con cantidad neta (precio por unidad).
-- **CA-6** Hay categorías de demostración en varios niveles, incluida una oculta y una con fechas de visibilidad, y al menos una colección (F-012). El producto archivado tiene una categoría visible, para que redirija (F-022).
+- **CA-6** Hay categorías de demostración en 3 niveles, incluida una oculta, una colección visible y otra con «Visible desde» en el futuro (F-012; en F-012 las fechas de visibilidad son de las colecciones, ver plan D-8). El producto archivado tiene una categoría visible, para que redirija (F-022).
 - **CA-7** Todos los textos de demostración están completos en es, en y de, y los nombres dejan claro que son de demostración (p. ej. «Demo · Crema de lavanda»). No imitan productos ni marcas reales.
 - **CA-8** Las unidades de stock entran con lotes y movimientos de stock, como cualquier entrada real (constitución: stock solo en transacción y con `stock_movement`).
 - **CA-9** La carga solo toca datos marcados como de demostración: nunca cambia ni borra productos, categorías o lotes reales.
@@ -52,7 +52,7 @@ Esta feature carga en producción un catálogo de demostración que cubre **todo
 - Precios de promoción de demostración: los añade F-017 a esta carga cuando existan las promociones. Igual con packs (F-015) y packaging (F-016): cada feature añade sus casos.
 - Pedidos y clientes de demostración (F-033, F-034).
 
-## Decisiones propuestas (se confirman al aprobar la spec)
+## Decisiones (aprobadas con la spec)
 - **D-a** El interruptor se apaga en F-072 (puesta en producción), y su retirada (CA-10) se añade a la lista de F-072.
 - **D-b** «Siempre» significa que cada despliegue restaura los productos de demostración a su estado definido, aunque se hayan editado en el panel. Para probar cambios a mano sin que se pierdan, se crea un producto normal.
 
