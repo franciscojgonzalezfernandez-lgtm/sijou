@@ -16,7 +16,7 @@ import { ATTRIBUTES } from "@/domain/products/variant-options";
 import { zurichToday } from "@/domain/stock/lots";
 import { adjustLot, hasMovements, lotsOf, receiveLot } from "@/lib/stock";
 
-import { renderDemoImage } from "./demo-images";
+import { demoImageName, renderDemoImage } from "./demo-images";
 
 /**
  * F-008: writes the demo catalogue and keeps it as defined (D-3), or removes it (D-5). Only rows
@@ -127,6 +127,13 @@ async function writeLocales(
 const textsDiffer = (stored: Doc, field: string, texts: Texts) =>
   contentLocales.some((locale) => (local(stored[field], locale) ?? "") !== texts[locale]);
 
+/**
+ * Whether a stored file name is the one `name` asks for. Payload adds "-1", "-2"… when the name
+ * is taken, so only the start has to match.
+ */
+export const sameFile = (stored: unknown, name: string) =>
+  typeof stored === "string" && stored.startsWith(name.replace(/\.webp$/, ""));
+
 class DemoWriter {
   readonly report: DemoReport = { created: [], updated: [], stock: 0 };
   private readonly media = new Map<string, number>();
@@ -141,18 +148,33 @@ class DemoWriter {
 
   async image(image: DemoImage) {
     const stored = await findDemo(this.payload, "media", image.key);
+    const name = demoImageName(image);
+    const file = async () => {
+      const data = await renderDemoImage(image);
+      return { data, mimetype: "image/webp", name, size: data.length };
+    };
     let id = stored?.id;
     if (!id) {
-      const data = await renderDemoImage(image);
       const created = await this.payload.create({
         collection: "media",
         locale: "es",
         data: { alt: image.alt.es, demoKey: image.key },
-        file: { data, mimetype: "image/webp", name: `demo-${image.key}.webp`, size: data.length },
+        file: await file(),
         overrideAccess: true,
       });
       id = created.id;
       this.report.created.push(`media ${image.key}`);
+    } else if (!sameFile(stored!.filename, name)) {
+      // The drawing changed since this photo was uploaded: replace the file, keep the row (and
+      // every gallery that points to it).
+      await this.payload.update({
+        collection: "media",
+        id,
+        data: {},
+        file: await file(),
+        overrideAccess: true,
+      });
+      this.report.updated.push(`media ${image.key}`);
     } else if (!textsDiffer(stored!, "alt", image.alt)) {
       this.media.set(image.key, id);
       return;

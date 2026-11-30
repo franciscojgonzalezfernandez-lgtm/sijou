@@ -15,3 +15,4 @@
 - [x] T13 Pruebas E2E (Playwright) de cada estado en la tienda y en el panel, con axe (CA-3…CA-6)
 - [ ] T14 Lighthouse ≥ 90 × 4 y axe en el preview; comprobar después del merge que producción tiene el catálogo (CA-1, CA-12)
 - [x] T15 F-072: añadir a su spec apagar `DEMO_DATA` y comprobar la retirada (D-a)
+- [x] T16 Fotos de demostración con el estilo de marca y reemplazo al cambiar el dibujo (D-6, revisión del 30-11-2026; CA-2, CA-5)
