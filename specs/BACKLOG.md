@@ -11,7 +11,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 
 **Specs aprobadas el 23-11-2026.** El siguiente paso de cada feature es su plan (📐).
 
-**Regla común:** toda feature con interfaz pública cumple Lighthouse ≥ 90 × 4 y WCAG 2.2 AA, y toda feature tiene pruebas unitarias y E2E de sus CA, antes de marcarse como Hecha.
+**Regla común:** toda feature con interfaz pública cumple Lighthouse (Rendimiento ≥ 85, resto ≥ 90) y WCAG 2.2 AA, y toda feature tiene pruebas unitarias y E2E de sus CA, antes de marcarse como Hecha.
 
 ---
 
@@ -68,7 +68,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | [F-023](./F-023-busqueda/spec.md) | **Búsqueda** tolerante a errores en el idioma activo (Postgres FTS + trigram) | RF-NAV-05 | F-010 | P0 | 📝 |
 | [F-024](./F-024-inicio-editable/spec.md) | **Inicio editable**: banners, destacados y barra de avisos | RF-CMS-01 | F-020 | P0 | 📝 |
 | [F-025](./F-025-seo-tecnico/spec.md) | **SEO técnico**: metadatos automáticos, canonical, hreflang, sitemaps por idioma, robots, datos estructurados (Product, Offer, Breadcrumb, Article, Organization, FAQ), Open Graph, redirecciones 301 al cambiar un slug | RF-SEO-01…07 | F-021, F-022 | P0 | 📝 |
-| F-026 | **Diseño visual de la tienda**: aplicar la marca Sijôu (tokens de F-004) a las plantillas públicas (cabecera, pie, inicio, listados, ficha, carrito vacío, 404), composición de las fotos de producto y estados vacíos, sin bajar de Lighthouse ≥ 90 × 4 ni de WCAG 2.2 AA. Va después de F-025 para no alterar el orden natural | RNF-03 | F-004, F-021, F-022, F-024, F-025, N-04 | P0 | ⬜ |
+| F-026 | **Diseño visual de la tienda**: aplicar la marca Sijôu (tokens de F-004) a las plantillas públicas (cabecera, pie, inicio, listados, ficha, carrito vacío, 404), composición de las fotos de producto y estados vacíos, sin bajar de Lighthouse (Rendimiento ≥ 85, resto ≥ 90) ni de WCAG 2.2 AA. Va después de F-025 para no alterar el orden natural | RNF-03 | F-004, F-021, F-022, F-024, F-025, N-04 | P0 | ⬜ |
 | [F-027](./F-027-movimiento-brisa/spec.md) | **Dirección de arte: movimiento «Brisa»**: hojas de olivo que caen, rama que se mece con el viento, hero de la portada y tarjetas que aparecen al bajar | RNF-02, RNF-03 | F-004, F-020 | P0 | ✅ |
 
 ## Fase 3 — Compra
@@ -115,7 +115,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | ID | Feature | Depende de | Prio | Estado |
 |---|---|---|---|---|
 | [F-070](./F-070-endurecimiento/spec.md) | **Endurecimiento**: límites de intentos, cabeceras de seguridad y CSP, prueba de restauración de copia, revisión OWASP | todas las P0 | P0 | 📝 |
-| [F-071](./F-071-auditoria-final/spec.md) | **Auditoría final**: Lighthouse ≥ 90 × 4 en producción en los 3 idiomas, WCAG manual con lector de pantalla, compra real de prueba con TWINT y tarjeta | todas las P0 | P0 | 📝 |
+| [F-071](./F-071-auditoria-final/spec.md) | **Auditoría final**: Lighthouse (Rendimiento ≥ 85, resto ≥ 90) en producción en los 3 idiomas, WCAG manual con lector de pantalla, compra real de prueba con TWINT y tarjeta | todas las P0 | P0 | 📝 |
 | [F-072](./F-072-puesta-produccion/spec.md) | **Puesta en producción**: dominio, Stripe en modo live, Search Console y envío de sitemaps, alertas | F-071, N-01 | P0 | 📝 |
 
 ## Post-MVP

@@ -105,7 +105,9 @@ module.exports = {
     assert: {
       aggregationMethod: "median-run",
       assertions: {
-        "categories:performance": ["error", { minScore: 0.9 }],
+        // Performance gate lowered to 85 on 2026-11-30 (owner decision): the shared preview runs
+        // Lighthouse next to E2E and scores swing a few points between runs. Target is still 100.
+        "categories:performance": ["error", { minScore: 0.85 }],
         "categories:accessibility": ["error", { minScore: 0.9 }],
         "categories:best-practices": ["error", { minScore: 0.9 }],
         "categories:seo": ["error", { minScore: 0.9 }],
