@@ -11,6 +11,7 @@ import {
   type TaxonomyStatus,
 } from "@/domain/catalog/tree";
 import type { Locale } from "@/i18n/locales";
+import { serverEnv } from "@/env";
 
 /**
  * F-020 D-5: lets the proxy answer a real 404 for a path that is no category. With Cache
@@ -41,7 +42,7 @@ async function load(): Promise<void> {
   // The copy is as fresh as the moment its query started, not when it ended.
   const startedAt = Date.now();
   pool ??= new Pool({
-    connectionString: withExplicitSslMode(process.env.DATABASE_URL ?? ""),
+    connectionString: withExplicitSslMode(serverEnv().DATABASE_URL),
     max: 1,
     idleTimeoutMillis: 10_000,
   });

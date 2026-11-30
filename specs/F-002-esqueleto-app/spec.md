@@ -16,7 +16,7 @@ Una única aplicación Next.js que contiene la tienda, el panel (Payload) y la A
 
 ## Criterios de aceptación
 - **CA-1** Hacer push a `main` despliega en producción. Abrir un PR crea un deploy de preview con su URL.
-- **CA-2** Cada preview usa una rama de base de datos propia, creada a partir de producción (o de datos de prueba) y borrada al cerrar el PR.
+- **CA-2** Los previews no usan nunca la base de datos de producción. *Cambio del 30-11-2026 (ADR-15): todos comparten la rama `preview` de Neon, en lugar de una rama por PR. Las ramas por PR llenaban el límite de 10 del plan gratuito.*
 - **CA-3** Las funciones se ejecutan en `fra1` y la base de datos está en `aws-eu-central-1`.
 - **CA-4** `/admin` muestra el panel en español y pide iniciar sesión.
 - **CA-5** Las migraciones de base de datos se aplican en el despliegue, de forma versionada y reproducible.

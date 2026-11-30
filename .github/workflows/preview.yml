@@ -22,6 +22,11 @@ jobs:
   e2e:
     if: github.event.deployment_status.state == 'success'
     runs-on: ubuntu-latest
+    # F-002 CA-2: every preview shares one database and one test admin, so preview E2E runs take
+    # turns (parallel logins of the same admin end each other's sessions). Production runs alone.
+    concurrency:
+      group: ${{ github.event.deployment.environment == 'Production' && format('e2e-production-{0}', github.run_id) || 'e2e-preview-db' }}
+      cancel-in-progress: false
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

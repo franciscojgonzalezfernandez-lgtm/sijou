@@ -121,7 +121,7 @@
 - TypeScript estricto, ESLint y Prettier.
 - **Pruebas:** Vitest para la lógica de dominio (stock, FEFO, reservas, promociones, envío) y Playwright para los flujos completos (compra, reserva, webhook con Stripe CLI, publicación multilingüe).
 - **CI con GitHub Actions:** lint, comprobación de tipos y pruebas.
-- **Previews de Vercel con una rama de Neon por PR.** Stripe en modo test en preview y en local.
+- **Previews de Vercel con una base de datos compartida** (la rama `preview` de Neon, ADR-15). Stripe en modo test en preview y en local.
 - **Accesibilidad:** axe-core en Playwright.
 - **Lighthouse ≥ 90:** Lighthouse CI en cada preview, perfil móvil. Bloquea el merge si Rendimiento, Accesibilidad, Buenas prácticas o SEO bajan de 90 en las plantillas públicas. El objetivo sigue siendo 100 (ver la constitución, `specs/constitution.md`).
 
@@ -129,6 +129,18 @@
 - **Contexto:** F-020 midió unos 210 kB gzip (181 kB Brotli) de JavaScript inicial en el inicio. Casi todo es React y Next.js; las islas de la tienda suman unos 7 kB. El límite de 100 kB gzip de la constitución no se podía cumplir.
 - **Decisión:** el límite pasa a **200 kB transferidos por ruta pública**, comprobado en Lighthouse CI. Y como norma de arquitectura, las páginas se renderizan en el servidor (Server Components, caché por etiqueta) y solo se hidrata en el cliente lo imprescindible, en islas pequeñas justificadas en cada plan (constitución IX).
 - **Consecuencias:** cada plan lista sus componentes de cliente y lo que pesan. Las interacciones se resuelven primero con HTML y CSS nativos. Lighthouse CI tarda más con más URLs: su tiempo máximo en CI es de 30 minutos.
+
+### ADR-15 — Una base de datos de preview compartida (30-11-2026)
+- **Contexto:** la integración Vercel–Neon creaba una rama por preview y no la borraba. El plan gratuito admite 10 ramas, así que los previews fallaban cada pocos PRs («Resource provisioning failed») y había que borrar ramas a mano.
+- **ACEPTADA:** dos bases de datos fijas.
+  - **Producción** es la rama `main`.
+  - **Todos los previews** usan la rama `preview`, a través de `PREVIEW_DATABASE_URL` y `PREVIEW_DATABASE_URL_UNPOOLED`.
+  - En un preview, la app ignora `DATABASE_URL`. Sin `PREVIEW_DATABASE_URL`, un preview no arranca en vez de tocar producción (`src/env.ts`).
+  - Los pasos de base de datos del build (migrar, datos de prueba, demostración) se ejecutan bajo un bloqueo de Postgres (`scripts/db-lock.ts`), y los E2E de los previews se ejecutan uno detrás de otro.
+- **Consecuencias:**
+  - Un PR con migración la aplica en la base compartida, y los demás previews la ven.
+  - Los datos de prueba se acumulan. Si molestan, se restaura la rama `preview` desde `main` (Neon, «Reset from parent»).
+  - Ya no hace falta borrar ramas al cerrar un PR.
 
 ## 4. Stack resumido
 

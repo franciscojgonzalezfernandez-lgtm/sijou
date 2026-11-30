@@ -67,6 +67,7 @@ describe("parseServerEnv", () => {
       parseServerEnv({
         ...rest,
         VERCEL_ENV: "preview",
+        PREVIEW_DATABASE_URL: rest.DATABASE_URL,
         VERCEL_URL: "sijou-git-x.vercel.app",
         VERCEL_PROJECT_PRODUCTION_URL: "sijou-nu.vercel.app",
       }).NEXT_PUBLIC_SITE_URL,
@@ -77,6 +78,27 @@ describe("parseServerEnv", () => {
     expect(parseServerEnv({ ...valid, VERCEL_URL: "other.vercel.app" }).NEXT_PUBLIC_SITE_URL).toBe(
       valid.NEXT_PUBLIC_SITE_URL,
     );
+  });
+});
+
+describe("preview database (F-002 CA-2)", () => {
+  const preview = { ...valid, VERCEL_ENV: "preview" };
+  const shared = "postgresql://user:pass@preview.example:5432/sijou";
+
+  it("a preview uses PREVIEW_DATABASE_URL, never DATABASE_URL", () => {
+    expect(parseServerEnv({ ...preview, PREVIEW_DATABASE_URL: shared }).DATABASE_URL).toBe(shared);
+  });
+
+  it("a preview without PREVIEW_DATABASE_URL fails and names it", () => {
+    expect(() => parseServerEnv(preview)).toThrow("- PREVIEW_DATABASE_URL: missing");
+  });
+
+  it("production and local runs keep DATABASE_URL", () => {
+    const env = { ...valid, PREVIEW_DATABASE_URL: shared };
+    expect(parseServerEnv({ ...env, VERCEL_ENV: "production" }).DATABASE_URL).toBe(
+      valid.DATABASE_URL,
+    );
+    expect(parseServerEnv(env).DATABASE_URL).toBe(valid.DATABASE_URL);
   });
 });
 
