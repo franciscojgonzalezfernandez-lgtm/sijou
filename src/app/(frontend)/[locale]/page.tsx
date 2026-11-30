@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
 
-import { BRAND_NAME } from "@/components/brand/logo";
+import { Hero } from "@/components/home/hero";
 import { PageShell } from "@/components/shell/page-shell";
 import { buildAlternates, type LocalizedPaths } from "@/i18n/alternates";
 import { defaultLocale, isLocale, locales } from "@/i18n/locales";
@@ -20,19 +19,10 @@ export async function generateMetadata({ params }: PageProps<"/[locale]">): Prom
 
 export default async function Home({ params }: PageProps<"/[locale]">) {
   const { locale } = await params;
-  const t = await getTranslations({
-    locale: isLocale(locale) ? locale : defaultLocale,
-    namespace: "Home",
-  });
   return (
     <PageShell paths={homePaths()}>
-      <main
-        id="main"
-        tabIndex={-1}
-        className="page-gutter mx-auto flex w-full max-w-(--content-max) flex-1 flex-col justify-center gap-4 py-16"
-      >
-        <h1 className="type-display text-brand">{BRAND_NAME}</h1>
-        <p className="type-body measure text-ink-muted">{t("tagline")}</p>
+      <main id="main" tabIndex={-1} className="flex w-full flex-1 flex-col">
+        <Hero locale={isLocale(locale) ? locale : defaultLocale} />
       </main>
     </PageShell>
   );
