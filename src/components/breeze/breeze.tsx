@@ -1,0 +1,79 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+import { shouldAnimate } from "@/domain/breeze/breeze";
+
+/** Runs `callback` once the page has loaded and the browser is idle (CA-6). */
+function whenIdle(callback: () => void): () => void {
+  const hasIdle = "requestIdleCallback" in window;
+  let handle = 0;
+  const schedule = () => {
+    handle = hasIdle
+      ? window.requestIdleCallback(callback, { timeout: 3000 })
+      : window.setTimeout(callback, 1200);
+  };
+  if (document.readyState === "complete") schedule();
+  else window.addEventListener("load", schedule, { once: true });
+  return () => {
+    window.removeEventListener("load", schedule);
+    if (hasIdle) window.cancelIdleCallback(handle);
+    else window.clearTimeout(handle);
+  };
+}
+
+/**
+ * F-026 "Brisa": olive leaves falling behind the page (CA-1). The island only mounts the canvas;
+ * the engine is a separate chunk loaded when the browser is idle, and never with reduced motion
+ * or data saving (CA-5). Decorative: hidden from screen readers and from the pointer.
+ */
+export function Breeze() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const saveData = Boolean(
+      (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
+    );
+    let stop: (() => void) | undefined;
+    let cancelIdle: (() => void) | undefined;
+    let live = true;
+
+    const start = () => {
+      if (!shouldAnimate({ reducedMotion: motion.matches, saveData })) return;
+      cancelIdle = whenIdle(() => {
+        void import("./engine").then(({ startBreeze }) => {
+          if (live && !stop && !motion.matches) stop = startBreeze(el);
+        });
+      });
+    };
+    // CA-5: a change of preference applies at once.
+    const onChange = () => {
+      cancelIdle?.();
+      stop?.();
+      stop = undefined;
+      start();
+    };
+
+    start();
+    motion.addEventListener("change", onChange);
+    return () => {
+      live = false;
+      motion.removeEventListener("change", onChange);
+      cancelIdle?.();
+      stop?.();
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvas}
+      aria-hidden="true"
+      data-breeze=""
+      data-state="off"
+      className="pointer-events-none fixed inset-0 -z-10 h-full w-full"
+    />
+  );
+}

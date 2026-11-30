@@ -68,6 +68,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | [F-023](./F-023-busqueda/spec.md) | **Búsqueda** tolerante a errores en el idioma activo (Postgres FTS + trigram) | RF-NAV-05 | F-010 | P0 | 📝 |
 | [F-024](./F-024-inicio-editable/spec.md) | **Inicio editable**: banners, destacados y barra de avisos | RF-CMS-01 | F-020 | P0 | 📝 |
 | [F-025](./F-025-seo-tecnico/spec.md) | **SEO técnico**: metadatos automáticos, canonical, hreflang, sitemaps por idioma, robots, datos estructurados (Product, Offer, Breadcrumb, Article, Organization, FAQ), Open Graph, redirecciones 301 al cambiar un slug | RF-SEO-01…07 | F-021, F-022 | P0 | 📝 |
+| [F-026](./F-026-movimiento-brisa/spec.md) | **Dirección de arte: movimiento «Brisa»**: hojas de olivo que caen, rama que se mece con el viento, hero de la portada y tarjetas que aparecen al bajar | RNF-02, RNF-03 | F-004, F-020 | P0 | ✅ |
 
 ## Fase 3 — Compra
 
