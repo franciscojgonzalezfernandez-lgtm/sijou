@@ -10,71 +10,82 @@ import { serverEnv } from "@/env";
 /**
  * F-022 D-4: the product page's real 404 and 301, decided before rendering. With Cache
  * Components the page sends its shell (status 200) before it can call `notFound()`, and a
- * redirect from it is no real 301 on a first visit. Like the category gate (F-020 D-5), one small
- * query is kept in memory and re-read (at most every few seconds) when a slug is not published,
- * so a product published a moment ago shows. Products change status more often than categories:
- * the copy lives 10 seconds, so a product just archived or hidden leaves within that time. Any
+ * redirect from it is no real 301 on a first visit. Each requested slug is looked up on its own
+ * (one row: an index lookup on the slug) and the answer kept in memory for a few seconds, so a
+ * product published, archived or hidden a moment ago shows or leaves within that time. Reading
+ * one slug instead of the whole table keeps database transfer flat as the catalogue grows. Any
  * database problem lets the request through: the page still decides.
  */
-const MAX_AGE_MS = 10_000;
-const MIN_REFRESH_MS = 5_000;
+/** How long a found product's answer is kept. */
+const FOUND_MAX_AGE_MS = 10_000;
+/** How long «no such product» is kept: a product published a moment ago shows soon. */
+const MISSING_MAX_AGE_MS = 5_000;
+/** Bound on remembered slugs, so a crawler asking for random URLs cannot grow memory. */
+const MAX_ENTRIES = 1_000;
 
 interface Entry {
   status: ProductStatus;
   categories: number[];
 }
 
+interface Cached {
+  entry: Entry | undefined;
+  at: number;
+}
+
 let pool: Pool | null = null;
-let products: Map<string, Entry> | null = null;
-let loadedAt = 0;
-let loading: Promise<void> | null = null;
+const cache = new Map<string, Cached>();
+const pending = new Map<string, Promise<Entry | undefined>>();
 
 interface Row {
   status: ProductStatus;
-  locale: Locale;
-  slug: string;
   categories: (number | string)[] | null;
 }
 
 const key = (locale: Locale, slug: string) => `${locale}/${slug}`;
 
-async function load(): Promise<void> {
-  const startedAt = Date.now();
+async function load(locale: Locale, slug: string): Promise<Entry | undefined> {
   pool ??= new Pool({
     connectionString: withExplicitSslMode(serverEnv().DATABASE_URL),
     max: 1,
     idleTimeoutMillis: 10_000,
   });
-  const { rows } = await pool.query<Row>(`
-    SELECT p.status, l._locale AS locale, l.slug,
+  const { rows } = await pool.query<Row>(
+    `SELECT p.status,
       (SELECT array_agg(r.categories_id ORDER BY r."order")
        FROM products_rels r
        WHERE r.parent_id = p.id AND r.path = 'categories' AND r.categories_id IS NOT NULL
       ) AS categories
     FROM products p JOIN products_locales l ON l._parent_id = p.id
-    WHERE l.slug IS NOT NULL`);
-  products = new Map(
-    rows.map((row) => [
-      key(row.locale, row.slug),
-      { status: row.status, categories: (row.categories ?? []).map(Number) },
-    ]),
+    WHERE l._locale = $1 AND l.slug = $2
+    LIMIT 1`,
+    [locale, slug],
   );
-  loadedAt = startedAt;
-}
-
-function refresh(): Promise<void> {
-  loading ??= load().finally(() => {
-    loading = null;
-  });
-  return loading;
+  const row = rows[0];
+  return row && { status: row.status, categories: (row.categories ?? []).map(Number) };
 }
 
 async function entryFor(locale: Locale, slug: string): Promise<Entry | undefined> {
-  if (!products || Date.now() - loadedAt > MAX_AGE_MS) await refresh();
-  const entry = products?.get(key(locale, slug));
-  if (entry?.status === "published" || Date.now() - loadedAt < MIN_REFRESH_MS) return entry;
-  await refresh();
-  return products?.get(key(locale, slug));
+  const id = key(locale, slug);
+  const cached = cache.get(id);
+  if (cached) {
+    const maxAge = cached.entry ? FOUND_MAX_AGE_MS : MISSING_MAX_AGE_MS;
+    if (Date.now() - cached.at < maxAge) return cached.entry;
+  }
+  let loading = pending.get(id);
+  if (!loading) {
+    // The answer is as fresh as the moment its query started, not when it ended.
+    const startedAt = Date.now();
+    loading = load(locale, slug)
+      .then((entry) => {
+        if (cache.size >= MAX_ENTRIES) cache.clear();
+        cache.set(id, { entry, at: startedAt });
+        return entry;
+      })
+      .finally(() => pending.delete(id));
+    pending.set(id, loading);
+  }
+  return loading;
 }
 
 export type ProductRoute =

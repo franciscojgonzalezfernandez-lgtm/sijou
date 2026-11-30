@@ -15,6 +15,8 @@ const baseURL = process.env.BASE_URL ?? `http://localhost:${PORT}`;
 export default defineConfig({
   testDir: "./e2e",
   globalSetup: "./e2e/admin-session.ts",
+  // Removes what the specs created, so the shared preview database does not grow (ADR-15).
+  globalTeardown: "./e2e/cleanup.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

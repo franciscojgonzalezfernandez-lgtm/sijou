@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { isCategoryPath } from "./category-gate";
 
@@ -46,5 +46,17 @@ describe("category gate (F-020 D-5)", () => {
     expect(await isCategoryPath("es", ["no-existe"])).toBe(false);
     expect(await isCategoryPath("es", [`${tag}-root-en`])).toBe(false);
     expect(await isCategoryPath("en", [`${tag}-hidden-en`, `${tag}-under-hidden-en`])).toBe(false);
+  });
+
+  it("finds a category created after a miss once the tree may be re-read", async () => {
+    expect(await isCategoryPath("es", [`${tag}-late-es`])).toBe(false);
+    await category(null, "published", `${tag}-late`);
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 6_000 });
+    try {
+      expect(await isCategoryPath("es", ["no-existe"])).toBe(false);
+      expect(await isCategoryPath("es", [`${tag}-late-es`])).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

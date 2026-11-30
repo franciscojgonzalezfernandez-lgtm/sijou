@@ -3,6 +3,8 @@ import path from "node:path";
 
 import { request, type FullConfig, type Page } from "@playwright/test";
 
+import { markRunStart } from "./cleanup";
+
 /**
  * One admin login for the whole run. Payload keeps a user's sessions in a list on the user row;
  * parallel logins of the same admin overwrite each other's session there, so a test could find
@@ -37,6 +39,8 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
   await context.dispose();
   await mkdir(path.dirname(SESSION_FILE), { recursive: true });
   await writeFile(SESSION_FILE, JSON.stringify({ token, cookies } satisfies Session));
+  // The global teardown (cleanup.ts) removes what the specs create from this moment on.
+  await markRunStart();
 }
 
 /** Signs the page's browser in as the test admin and returns the token for API calls. */
