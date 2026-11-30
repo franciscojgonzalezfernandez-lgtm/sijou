@@ -117,6 +117,30 @@ describe.runIf(url)("demo data in Postgres (F-008)", () => {
     expect(docs[0]?.comment).toBe(DEMO_ADJUSTMENT);
   }, 120_000);
 
+  it("D-6: a photo drawn by an older version is replaced in place on the next run", async () => {
+    const { docs } = await payload.find({
+      collection: "media",
+      where: { demoKey: { equals: "jar" } },
+      depth: 0,
+      limit: 1,
+    });
+    const photo = docs[0]!;
+    // Pretend the stored file came from an earlier drawing.
+    await payload.db.updateOne({
+      collection: "media",
+      id: photo.id,
+      data: { filename: "demo-jar.webp" },
+    });
+
+    const report = await seedDemo(payload, demoCatalog);
+
+    expect(report.created).toEqual([]);
+    expect(report.updated).toEqual(["media jar"]);
+    const replaced = await payload.findByID({ collection: "media", id: photo.id, depth: 0 });
+    expect(replaced.filename).toMatch(/^demo-jar-[0-9a-f]{8}/);
+    expect(await seedDemo(payload, demoCatalog)).toEqual({ created: [], updated: [], stock: 0 });
+  }, 120_000);
+
   it("CA-10, D-5: removal empties lots, archives what has history and deletes the rest", async () => {
     const before = await movements();
     const report = await removeDemo(payload);
