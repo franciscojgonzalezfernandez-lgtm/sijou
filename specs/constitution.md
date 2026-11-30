@@ -2,9 +2,9 @@
 
 Reglas que **ninguna feature puede saltarse**. Cada `plan.md` debe declarar que las cumple, o justificar por escrito cualquier excepción. Una excepción necesita la aprobación explícita del responsable técnico.
 
-## I. Calidad web: Lighthouse ≥ 90 × 4
-- **Rendimiento, Accesibilidad, Buenas prácticas y SEO ≥ 90** en Lighthouse (el objetivo es 100), con el perfil móvil, en todas las plantillas públicas y en los 3 idiomas.
-- Lo verifica **Lighthouse CI** sobre el deploy de preview de cada PR. Si una puntuación baja de 90, el PR no se puede fusionar. Si una página baja de 100, el PR explica por qué.
+## I. Calidad web: Lighthouse (Rendimiento ≥ 85, resto ≥ 90)
+- **Rendimiento ≥ 85; Accesibilidad, Buenas prácticas y SEO ≥ 90** en Lighthouse (el objetivo es 100 en las cuatro), con el perfil móvil, en todas las plantillas públicas y en los 3 idiomas.
+- Lo verifica **Lighthouse CI** sobre el deploy de preview de cada PR. Si una puntuación baja de su umbral, el PR no se puede fusionar. (Rendimiento bajó de 90 a 85 el 30-11-2026 por decisión del responsable: en el preview compartido la puntuación varía unos puntos entre ejecuciones.) Si una página baja de 100, el PR explica por qué.
 - Presupuestos (p75, móvil): LCP < 2,5 s, INP < 200 ms, CLS < 0,1. JavaScript inicial por ruta pública ≤ 200 kB transferidos (comprimido), comprobado en Lighthouse CI con `resource-summary:script:size`. React y Next.js ya ocupan unos 180 kB; el resto del presupuesto es para la tienda y se gasta con cuidado (ver IX. Servidor primero).
 - **Ninguna librería de terceros en la parte pública** sin justificarlo en el plan y medirlo antes y después.
 

@@ -32,7 +32,12 @@ Resumen de la presentación de marca que entregó la clienta (24-11-2026) y de l
 - **Formas** sobrias: esquinas apenas redondeadas (2–4 px), bordes finos, casi sin sombras. Nada de botones píldora.
 - **Color** con moderación: el lino domina, el oliva marca las acciones y los titulares, el marrón tierra aparece en pocos detalles (promociones, etiquetas, foco).
 - **Iconos** de trazo fino (1,5 px), sin relleno.
-- **Movimiento** mínimo: fundidos cortos (150–200 ms). Nada se mueve con `prefers-reduced-motion`.
+- **Movimiento «Brisa»** (elegido por la clienta el 30-11-2026 entre Sereno, Brisa e Inmersivo; [F-027](../../specs/F-027-movimiento-brisa/spec.md)): la naturaleza en movimiento, con calma.
+  - Hojas de olivo, en los colores de la marca, caen detrás del contenido con un viento suave y alguna ráfaga. Pocas: 9 en el móvil y 16 en pantallas grandes.
+  - En la portada, la rama del logotipo se dibuja al cargar y luego se mece con el mismo viento; detrás, sombras de hojas difuminadas, como luz de tarde entre ramas.
+  - Las tarjetas de producto suben a su sitio al entrar en pantalla.
+  - Los controles siguen con fundidos cortos (150–200 ms). El texto nunca se funde: solo se desplaza o se descubre.
+  - Nada se mueve con `prefers-reduced-motion` ni con el ahorro de datos activado.
 - **Logotipo** «Rama», elegido por la clienta el 25-11-2026 entre cuatro propuestas (Firma, Hoja, Rama y Arco): una rama de olivo de trazo fino junto al nombre en Cormorant Garamond, verde bosque `#33421E`. Versiones horizontal (cabecera), apilada (espacios grandes) y la rama sola (favicon e icono de app). En la web vive en `src/components/brand/`.
 
 ## Paleta elegida: oliva, lino y marrón tierra

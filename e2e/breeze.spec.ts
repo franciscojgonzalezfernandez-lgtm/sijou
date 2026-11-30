@@ -1,0 +1,115 @@
+import type { Page } from "@playwright/test";
+
+import { expect, test, visit } from "./fixtures";
+
+// F-027: "Brisa" motion — falling olive leaves, the hero sprig in the wind, cards that rise in.
+const HOME = {
+  es: { path: "/es", title: "La calma de lo hecho a mano.", cta: "Descubrir la colección" },
+  en: { path: "/en", title: "The calm of things made by hand.", cta: "Discover the collection" },
+  de: { path: "/de", title: "Die Ruhe des Handgemachten.", cta: "Kollektion entdecken" },
+} as const;
+
+const leaves = (page: Page) => page.locator("canvas[data-breeze]");
+
+test.describe("Brisa motion", () => {
+  for (const [locale, home] of Object.entries(HOME)) {
+    test(`CA-3: ${home.path} opens with the hero in its language and leads to the products`, async ({
+      page,
+    }) => {
+      await visit(page, home.path);
+      await expect(page.locator("html")).toHaveAttribute("lang", locale);
+      const main = page.getByRole("main");
+      await expect(main.getByRole("heading", { level: 1, name: home.title })).toBeVisible();
+      await main.getByRole("link", { name: home.cta }).click();
+      await expect(page).toHaveURL(/\/(products|produkte|productos)$/);
+    });
+  }
+
+  test("CA-1/CA-6: the leaves start after load, stay within the cap and never get in the way", async ({
+    page,
+  }) => {
+    await visit(page, HOME.en.path);
+    const canvas = leaves(page);
+    await expect(canvas).toHaveAttribute("aria-hidden", "true");
+    await expect(canvas).toHaveAttribute("data-state", "running", { timeout: 10_000 });
+    const narrow = (page.viewportSize()?.width ?? 0) < 700;
+    const count = Number(await canvas.getAttribute("data-leaves"));
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThanOrEqual(narrow ? 9 : 16);
+    // Behind the content and transparent to the pointer: the button is what gets the click.
+    const style = await canvas.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { position: s.position, pointer: s.pointerEvents, z: Number(s.zIndex) };
+    });
+    expect(style).toEqual({ position: "fixed", pointer: "none", z: expect.any(Number) });
+    expect(style.z).toBeLessThan(0);
+    const cta = page.getByRole("main").getByRole("link", { name: HOME.en.cta });
+    await cta.scrollIntoViewIfNeeded();
+    const box = (await cta.boundingBox())!;
+    const hit = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.closest("a")?.textContent,
+      { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+    );
+    expect(hit).toBe(HOME.en.cta);
+  });
+
+  test("CA-2: the hero sprig sways with the wind", async ({ page }) => {
+    await visit(page, HOME.es.path);
+    await expect(leaves(page)).toHaveAttribute("data-state", "running", { timeout: 10_000 });
+    const sprig = page.locator("[data-breeze-sway]");
+    const first = await sprig.getAttribute("transform");
+    expect(first).toMatch(/^rotate\(/);
+    await expect.poll(() => sprig.getAttribute("transform")).not.toBe(first);
+  });
+
+  test("CA-6: the animation pauses while the tab is hidden", async ({ page }) => {
+    await visit(page, HOME.de.path);
+    const canvas = leaves(page);
+    await expect(canvas).toHaveAttribute("data-state", "running", { timeout: 10_000 });
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(canvas).toHaveAttribute("data-state", "paused");
+  });
+
+  test("CA-5: nothing moves with reduced motion, and a change applies at once", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await visit(page, HOME.en.path);
+    const canvas = leaves(page);
+    // Give the idle callback time to run: it must not start anything.
+    await page.waitForTimeout(3500);
+    await expect(canvas).toHaveAttribute("data-state", "off");
+    await expect(page.locator("[data-breeze-sway]")).not.toHaveAttribute("transform", /.*/);
+    const running = await page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter((a) => a.playState === "running" && a.timeline instanceof DocumentTimeline)
+          .length,
+    );
+    expect(running).toBe(0);
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(canvas).toHaveAttribute("data-state", "running", { timeout: 10_000 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(canvas).toHaveAttribute("data-state", "off");
+  });
+
+  test("CA-4: listing cards sit in place without motion, with no horizontal scroll", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await visit(page, "/en/products");
+    const card = page.locator("main li.reveal").first();
+    await expect(card).toBeVisible();
+    expect(await card.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+});

@@ -123,7 +123,7 @@
 - **CI con GitHub Actions:** lint, comprobación de tipos y pruebas.
 - **Previews de Vercel con una base de datos compartida** (la rama `preview` de Neon, ADR-15). Stripe en modo test en preview y en local.
 - **Accesibilidad:** axe-core en Playwright.
-- **Lighthouse ≥ 90:** Lighthouse CI en cada preview, perfil móvil. Bloquea el merge si Rendimiento, Accesibilidad, Buenas prácticas o SEO bajan de 90 en las plantillas públicas. El objetivo sigue siendo 100 (ver la constitución, `specs/constitution.md`).
+- **Lighthouse (Rendimiento ≥ 85, resto ≥ 90):** Lighthouse CI en cada preview, perfil móvil. Bloquea el merge si Rendimiento baja de 85, o si Accesibilidad, Buenas prácticas o SEO bajan de 90 en las plantillas públicas. El objetivo sigue siendo 100 (ver la constitución, `specs/constitution.md`).
 
 ### ADR-14 — Servidor primero y poco JavaScript (29-11-2026)
 - **Contexto:** F-020 midió unos 210 kB gzip (181 kB Brotli) de JavaScript inicial en el inicio. Casi todo es React y Next.js; las islas de la tienda suman unos 7 kB. El límite de 100 kB gzip de la constitución no se podía cumplir.

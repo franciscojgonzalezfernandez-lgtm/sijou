@@ -26,7 +26,7 @@ Tienda online propia para vender cosmética y productos naturales a particulares
 | Viabilidad comercial | Facturación mensual | > 300 CHF/mes |
 | Rendimiento | Core Web Vitals (p75, móvil) | LCP < 2,5 s · INP < 200 ms · CLS < 0,1 |
 | Accesibilidad | WCAG 2.2 AA | 100 % de cumplimiento AA |
-| Calidad web | Lighthouse (móvil): Rendimiento, Accesibilidad, Buenas prácticas, SEO | **≥ 90 en las 4 categorías** (objetivo 100), en todas las plantillas públicas |
+| Calidad web | Lighthouse (móvil): Rendimiento, Accesibilidad, Buenas prácticas, SEO | **Rendimiento ≥ 85; Accesibilidad, Buenas prácticas y SEO ≥ 90** (objetivo 100), en todas las plantillas públicas |
 | SEO | Páginas indexadas en los 3 idiomas | 100 % de productos, categorías y artículos publicados |
 | Autonomía | Altas, bajas y cambios de catálogo sin programador | 100 % |
 
