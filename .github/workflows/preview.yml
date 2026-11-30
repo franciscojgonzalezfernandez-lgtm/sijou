@@ -27,7 +27,8 @@ jobs:
     concurrency:
       group: ${{ github.event.deployment.environment == 'Production' && format('e2e-production-{0}', github.run_id) || 'e2e-preview-db' }}
       cancel-in-progress: false
-    timeout-minutes: 15
+    # Preview runs take 12–15 min (admin suites on all three browsers); leave headroom.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,7 +67,8 @@ jobs:
     name: lighthouse (${{ matrix.locale }})
     if: github.event.deployment_status.state == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Preview runs take 12–15 min (admin suites on all three browsers); leave headroom.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
