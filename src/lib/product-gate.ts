@@ -5,6 +5,7 @@ import type { ProductStatus } from "@/domain/products/status";
 import type { Locale } from "@/i18n/locales";
 
 import { firstVisibleCategoryPath } from "./category-gate";
+import { serverEnv } from "@/env";
 
 /**
  * F-022 D-4: the product page's real 404 and 301, decided before rendering. With Cache
@@ -40,7 +41,7 @@ const key = (locale: Locale, slug: string) => `${locale}/${slug}`;
 async function load(): Promise<void> {
   const startedAt = Date.now();
   pool ??= new Pool({
-    connectionString: withExplicitSslMode(process.env.DATABASE_URL ?? ""),
+    connectionString: withExplicitSslMode(serverEnv().DATABASE_URL),
     max: 1,
     idleTimeoutMillis: 10_000,
   });

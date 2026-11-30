@@ -62,7 +62,7 @@ Cada grupo de rutas tiene su propio layout raíz: el CSS y el JavaScript del pan
 - **Vercel:** proyecto enlazado al repositorio. Push a `main` despliega en producción y cada PR obtiene un preview (CA-1). La protección de deploys de Vercel queda activa en los previews.
 - **Jobs `e2e` y `lighthouse`:** se disparan con `deployment_status` (éxito del preview) y se ejecutan contra la URL del preview, usando el secreto de bypass de la protección (`VERCEL_AUTOMATION_BYPASS_SECRET` como secreto de GitHub). Los nombres de los checks no cambian, así que la protección de `main` sigue igual.
 - **Job `quality`:** sin cambios. Las pruebas unitarias no tocan la base de datos.
-- **Job `neon-cleanup`:** al cerrar un PR, borra la rama `preview/<rama>` si sigue existiendo (`NEON_API_KEY` y `NEON_PROJECT_ID` como secretos de GitHub).
+- ~~**Job `neon-cleanup`**~~ (retirado el 30-11-2026, ADR-15): ya no hay ramas por PR, porque todos los previews comparten la rama `preview`.
 - **E2E nuevas:** la portada (ya existe) y `/admin`, que debe mostrar el formulario de inicio de sesión en español y no tener violaciones de axe (CA-4). Una prueba comprueba que `/robots.txt` excluye `/admin` y que `/admin` envía `noindex` (CA-8).
 - **Lighthouse:** se mide solo la tienda. El panel no es una plantilla pública.
 
@@ -94,7 +94,7 @@ Todas en versiones publicadas hace al menos 14 días.
 ## Desviación temporal: cuenta Hobby del técnico
 Decidido el 23-11-2026. Hasta que la clienta tenga el equipo Vercel Pro (N-03), el proyecto se despliega en la cuenta Hobby del técnico, con Neon contratado desde esa cuenta (plan gratuito).
 - El plan Hobby es solo para uso no comercial. Sirve para desarrollar y para los previews, pero **la tienda no se abre al público en Hobby**.
-- Antes del lanzamiento (y en cuanto exista el equipo Pro) se crea el proyecto en el equipo de la clienta, se vuelve a contratar Neon allí (los datos de antes del lanzamiento son de prueba) y se copian las variables de entorno. Los secretos de GitHub (`VERCEL_AUTOMATION_BYPASS_SECRET`, `NEON_API_KEY`, `NEON_PROJECT_ID`) se sustituyen por los del equipo nuevo.
+- Antes del lanzamiento (y en cuanto exista el equipo Pro) se crea el proyecto en el equipo de la clienta, se vuelve a contratar Neon allí (los datos de antes del lanzamiento son de prueba) y se copian las variables de entorno. Los secretos de GitHub (`VERCEL_AUTOMATION_BYPASS_SECRET`) y las variables `PREVIEW_DATABASE_URL*` de Vercel se sustituyen por los del equipo nuevo.
 - **Migración hecha el 25-11-2026:** proyecto `sijou` en el equipo de la clienta, Neon nuevo (Frankfurt, plan gratuito, sin Neon Auth), almacén de fotos nuevo, `PAYLOAD_SECRET` nuevo por entorno y secreto de bypass nuevo. El proyecto antiguo queda desconectado de GitHub y se borra con su base de datos cuando se confirme que todo funciona. El dominio provisional de producción es `sijou-nu.vercel.app` hasta tener el dominio propio (N-01).
 - Límites del plan gratuito de Neon (almacenamiento y número de ramas): se borran las ramas de los PR cerrados (job `neon-cleanup`).
 

@@ -15,11 +15,23 @@ export type ServerEnv = z.infer<typeof serverEnvSchema>;
 type Source = Record<string, string | undefined>;
 
 /**
+ * F-002 CA-2 (30-11-2026): every Vercel preview shares one database, the Neon branch `preview`,
+ * set as PREVIEW_DATABASE_URL. On a preview DATABASE_URL is ignored, because once per-preview
+ * branching is off it points at production: without PREVIEW_DATABASE_URL a preview fails to
+ * start instead of touching production data.
+ */
+function withPreviewDatabase(source: Source): Source {
+  if (source.VERCEL_ENV !== "preview") return source;
+  return { ...source, DATABASE_URL: source.PREVIEW_DATABASE_URL };
+}
+
+/**
  * Without an explicit site URL, derive it from Vercel's system variables: production uses the
  * project's production domain (never the per-deployment host, which sits behind Vercel
  * Authentication), previews use their own deployment host.
  */
-function withDefaults(source: Source): Source {
+function withDefaults(raw: Source): Source {
+  const source = withPreviewDatabase(raw);
   if (source.NEXT_PUBLIC_SITE_URL) return source;
   const host =
     (source.VERCEL_ENV === "production" ? source.VERCEL_PROJECT_PRODUCTION_URL : undefined) ??
@@ -45,7 +57,10 @@ export function parseServerEnv(source: Source): ServerEnv {
   const result = serverEnvSchema.safeParse(withDefaults(source));
   if (result.success) return result.data;
   const problems = result.error.issues.map((issue) => {
-    const name = issue.path.join(".");
+    const path = issue.path.join(".");
+    // On previews the database URL comes from PREVIEW_DATABASE_URL (withPreviewDatabase).
+    const name =
+      path === "DATABASE_URL" && source.VERCEL_ENV === "preview" ? "PREVIEW_DATABASE_URL" : path;
     const value = source[name];
     return value === undefined || value === ""
       ? `- ${name}: missing`
