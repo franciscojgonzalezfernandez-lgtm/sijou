@@ -73,6 +73,9 @@ export interface Config {
     'stock-movements': StockMovement;
     categories: Category;
     'product-collections': ProductCollection;
+    promotions: Promotion;
+    'discount-codes': DiscountCode;
+    'discount-code-uses': DiscountCodeus;
     media: Media;
     users: User;
     'audit-log': AuditLog;
@@ -93,6 +96,9 @@ export interface Config {
     'stock-movements': StockMovementsSelect<false> | StockMovementsSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     'product-collections': ProductCollectionsSelect<false> | ProductCollectionsSelect<true>;
+    promotions: PromotionsSelect<false> | PromotionsSelect<true>;
+    'discount-codes': DiscountCodesSelect<false> | DiscountCodesSelect<true>;
+    'discount-code-uses': DiscountCodeUsesSelect<false> | DiscountCodeUsesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
@@ -500,6 +506,76 @@ export interface ProductCollection {
   createdAt: string;
 }
 /**
+ * Rebajas que se aplican solas. Si a un producto le afectan varias, se aplica la que deja el precio más bajo.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "promotions".
+ */
+export interface Promotion {
+  id: number;
+  demoKey?: string | null;
+  /**
+   * Solo lo ves tú; no aparece en la tienda.
+   */
+  name: string;
+  type: 'percentage' | 'fixed';
+  /**
+   * 20 = 20 % si es un porcentaje, o 5 = 5,00 CHF menos si es un importe.
+   */
+  value: number;
+  products?: (number | Product)[] | null;
+  /**
+   * Incluye sus subcategorías.
+   */
+  categories?: (number | Category)[] | null;
+  collections?: (number | ProductCollection)[] | null;
+  /**
+   * Hora de Zúrich.
+   */
+  startsAt: string;
+  /**
+   * Hora de Zúrich, sin incluir.
+   */
+  endsAt: string;
+  /**
+   * Desactívala para pausarla sin borrarla.
+   */
+  active?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "discount-codes".
+ */
+export interface DiscountCode {
+  id: number;
+  code: string;
+  type: 'percentage' | 'fixed';
+  value: number;
+  products?: (number | Product)[] | null;
+  categories?: (number | Category)[] | null;
+  collections?: (number | ProductCollection)[] | null;
+  maxUses?: number | null;
+  maxUsesPerCustomer?: number | null;
+  firstPurchaseOnly?: boolean | null;
+  expiresAt?: string | null;
+  active?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "discount-code-uses".
+ */
+export interface DiscountCodeus {
+  id: number;
+  code: number | DiscountCode;
+  customer?: string | null;
+  order?: string | null;
+  usedAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
@@ -539,7 +615,7 @@ export interface AuditLog {
    */
   actorEmail?: string | null;
   actorId?: number | null;
-  entity: 'products' | 'variants' | 'lots' | 'settings';
+  entity: 'products' | 'variants' | 'lots' | 'promotions' | 'settings';
   entityId?: string | null;
   entityLabel?: string | null;
   action: 'create' | 'update' | 'delete' | 'status';
@@ -597,6 +673,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'product-collections';
         value: number | ProductCollection;
+      } | null)
+    | ({
+        relationTo: 'promotions';
+        value: number | Promotion;
+      } | null)
+    | ({
+        relationTo: 'discount-codes';
+        value: number | DiscountCode;
+      } | null)
+    | ({
+        relationTo: 'discount-code-uses';
+        value: number | DiscountCodeus;
       } | null)
     | ({
         relationTo: 'media';
@@ -793,6 +881,53 @@ export interface ProductCollectionsSelect<T extends boolean = true> {
   products?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "promotions_select".
+ */
+export interface PromotionsSelect<T extends boolean = true> {
+  demoKey?: T;
+  name?: T;
+  type?: T;
+  value?: T;
+  products?: T;
+  categories?: T;
+  collections?: T;
+  startsAt?: T;
+  endsAt?: T;
+  active?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "discount-codes_select".
+ */
+export interface DiscountCodesSelect<T extends boolean = true> {
+  code?: T;
+  type?: T;
+  value?: T;
+  products?: T;
+  categories?: T;
+  collections?: T;
+  maxUses?: T;
+  maxUsesPerCustomer?: T;
+  firstPurchaseOnly?: T;
+  expiresAt?: T;
+  active?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "discount-code-uses_select".
+ */
+export interface DiscountCodeUsesSelect<T extends boolean = true> {
+  code?: T;
+  customer?: T;
+  order?: T;
+  usedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

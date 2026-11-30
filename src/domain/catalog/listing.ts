@@ -27,6 +27,8 @@ export interface CardVariant {
   netQuantity?: number | null;
   netUnit?: NetUnit | null;
   available: number;
+  /** F-017: whole percent off, when a promotion lowered the price. */
+  discountPercent?: number | null;
 }
 
 export interface CardPrice {
@@ -38,6 +40,8 @@ export interface CardPrice {
   compareAt: number | null;
   /** PAngV (L-05, D-4): the cheapest variant's price per 100 ml or 100 g. */
   unit: { amount: number; per: `100 ${NetUnit}` } | null;
+  /** F-017 CA-5: the cheapest variant's percent off, with a promotion. */
+  discountPercent: number | null;
 }
 
 /** D-4: the cheapest active variant's price, with its «before» and unit prices. */
@@ -52,6 +56,7 @@ export function cardPrice(variants: readonly CardVariant[]): CardPrice | null {
     compareAt:
       compareAt !== null && isValidCompareAtPrice(cheapest.price, compareAt) ? compareAt : null,
     unit: unit && { amount: unit.rappen / 100, per: unit.per },
+    discountPercent: cheapest.discountPercent ?? null,
   };
 }
 

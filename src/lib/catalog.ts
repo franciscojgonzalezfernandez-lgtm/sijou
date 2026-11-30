@@ -15,10 +15,12 @@ import { contentLocales } from "@/domain/products/readiness";
 import type { RestockType } from "@/domain/products/status";
 import { valuesOf } from "@/domain/products/variant-options";
 import { availableStock, zurichToday } from "@/domain/stock/lots";
+import { promotedPrice } from "@/domain/promotions/price";
 import type { Locale } from "@/i18n/locales";
 import type { Product } from "@/payload-types";
 
 import { categoryTree } from "./navigation";
+import { promotionsForPage, promotionTargets } from "./promotions";
 import { lotsByVariant } from "./stock";
 
 export interface ProductPageVariant extends PageVariant {
@@ -75,7 +77,8 @@ function pageOptions(options: Product["options"]): PageOption[] {
 /**
  * A published product in one language, for its page (F-022). Cached until the catalog changes or
  * one of its variants' stock does (`stock:{product}`, F-021 D-3); a lot expiring at midnight
- * changes no tag, so the page lives at most an hour.
+ * changes no tag, so the page lives at most an hour, and less when a promotion starts or ends
+ * sooner (F-017 D-3).
  */
 export async function getPublishedProduct(
   locale: Locale,
@@ -83,7 +86,8 @@ export async function getPublishedProduct(
 ): Promise<StoreProduct | null> {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("hours");
+  // At most an hour, shorter when a promotion starts or ends sooner (F-017 D-3).
+  const { promotions, now } = await promotionsForPage();
 
   const payload = await getPayload({ config });
   const { docs } = await payload.find({
@@ -98,7 +102,7 @@ export async function getPublishedProduct(
   if (!product?.slug) return null;
   cacheTag(stockTag(product.id));
 
-  const [all, { docs: variantDocs }, tree] = await Promise.all([
+  const [all, { docs: variantDocs }, tree, targets] = await Promise.all([
     payload.findByID({
       collection: "products",
       id: product.id,
@@ -113,7 +117,13 @@ export async function getPublishedProduct(
       pagination: false,
     }),
     categoryTree(payload),
+    promotionTargets(payload, [product.id]),
   ]);
+  const target = targets.get(product.id) ?? {
+    product: product.id,
+    categories: [],
+    collections: [],
+  };
 
   const slugs = (all.slug ?? {}) as unknown as Partial<Record<Locale, string>>;
   if (contentLocales.some((l) => !slugs[l])) return null;
@@ -132,7 +142,9 @@ export async function getPublishedProduct(
         sku: doc.sku,
         values: valuesOf(doc),
         available,
-        price: cardPrice([{ ...doc, available }]) as CardPrice,
+        price: cardPrice([
+          { ...doc, ...promotedPrice(doc, target, promotions, now), available },
+        ]) as CardPrice,
       };
     }),
     options,

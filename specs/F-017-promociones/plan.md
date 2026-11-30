@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (30-11-2026) |
+| Estado | Aprobado (30-11-2026) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-017-promociones` |
 
@@ -102,3 +102,11 @@ Ninguna.
 - **La caché que hereda la duración (D-3)** depende de cómo Next propaga `cacheLife` entre cachés anidadas. Se prueba primero en el E2E con una promoción que empieza en 1 minuto. Si no funcionara, el plan B es la alternativa de D-3.
 - **Lighthouse:** el porcentaje añade texto al bloque de precio. Se vigila el CLS de la tarjeta.
 - **Datos de demostración (F-008):** conviene añadir una promoción de demostración, para que se vea en producción. Se hace en este PR si se aprueba, con un estado nuevo en `missingStates` («promotion:active»).
+
+## Notas de la implementación
+- **Reglas:** `src/domain/promotions/price.ts` (`promotedPrice`, `secondsToNextChange`), al 100 % de ramas. Las subcategorías se resuelven con `withAncestors` (`src/domain/catalog/tree.ts`).
+- **Caché (D-3), corrección sobre el plan:** con Cache Components, un `cacheLife` explícito en la caché de fuera manda sobre el de las de dentro, así que la duración no se hereda. Cada listado y cada ficha llaman a `promotionsForPage()` (`src/lib/promotions.ts`), que pone la etiqueta `promotions` y su propio `cacheLife` con `revalidate` = segundos hasta el siguiente inicio o fin (entre 60 s y 1 hora) y `expire` de 1 día. Por eso la primera visita después del cambio puede recibir todavía la página anterior mientras se rehace; la siguiente ya ve el precio nuevo. El checkout no depende de esto: `linePrice()` lee sin caché (CA-6).
+- **Panel:** colección «Promociones» en el grupo «Ventas»; la validación (fin anterior al inicio, valor, alcance vacío) está en `beforeValidate` y se prueba en integración y en el E2E.
+- **Códigos (CA-8):** `discount-codes` y `discount-code-uses`, ocultas y cerradas a la API.
+- **Demostración (F-008):** promoción «Demo · 20 % en la sal de baño», que empezó el 01-11-2026 y acaba a un año vista (se mueve solo cuando queda a menos de 300 días). Se borra con `pnpm demo --remove`. Nuevo estado `promotion:active` en `missingStates`.
+- **E2E:** `e2e/promotions.spec.ts`. Los constructores de catálogo de `listing.spec.ts` pasan a `e2e/catalog-helpers.ts` para compartirlos.

@@ -81,6 +81,13 @@ test.describe("F-008 demo catalogue", () => {
       await visit(page, "/es/productos/demo-sal-de-bano", { ready: product });
       await expect(page.getByText("Ingredientes (INCI)")).toHaveCount(0);
     });
+
+    await test.step("F-017: the demo promotion shows its price", async () => {
+      const price = shown(page).first();
+      await expect(price.locator("s")).toHaveText("18,00 CHF");
+      await expect(price).toContainText("14,40 CHF");
+      await expect(price).toContainText("−20 %");
+    });
   });
 
   test("CA-3, CA-6: statuses, categories and collections", async ({ page }) => {

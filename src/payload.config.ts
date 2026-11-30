@@ -12,6 +12,8 @@ import { AuditLog } from "./collections/AuditLog";
 import { Categories } from "./collections/Categories";
 import { Lots } from "./collections/Lots";
 import { StockMovements } from "./collections/StockMovements";
+import { DiscountCodes, DiscountCodeUses } from "./collections/DiscountCodes";
+import { Promotions } from "./collections/Promotions";
 import { ProductCollections } from "./collections/ProductCollections";
 import { Media } from "./collections/Media";
 import { Products } from "./collections/Products";
@@ -57,6 +59,9 @@ export default buildConfig({
     StockMovements,
     Categories,
     ProductCollections,
+    Promotions,
+    DiscountCodes,
+    DiscountCodeUses,
     Media,
     Users,
     AuditLog,

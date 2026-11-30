@@ -43,6 +43,7 @@ describe("card price (F-021 CA-4, D-4)", () => {
       from: false,
       compareAt: null,
       unit: null,
+      discountPercent: null,
     });
   });
 
@@ -61,7 +62,17 @@ describe("card price (F-021 CA-4, D-4)", () => {
       from: true,
       compareAt: 29.9,
       unit: { amount: 49.8, per: "100 ml" },
+      discountPercent: null,
     });
+  });
+
+  it("F-017 CA-5: carries the cheapest variant's promotion percentage", () => {
+    expect(
+      cardPrice([
+        variant(20, { compareAtPrice: 25, discountPercent: 20 }),
+        variant(30, { discountPercent: 10 }),
+      ])?.discountPercent,
+    ).toBe(20);
   });
 
   it("a «before» price that is not higher is ignored", () => {
