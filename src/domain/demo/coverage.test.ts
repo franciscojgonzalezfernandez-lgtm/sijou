@@ -45,6 +45,7 @@ describe("demo catalogue coverage (F-008)", () => {
       "category:archivedRedirect",
       "collection:visible",
       "collection:future",
+      "pack",
       "promotion:active",
     ]);
   });
@@ -67,6 +68,7 @@ describe("demo catalogue coverage (F-008)", () => {
             { image: demoCatalog.images[0]!.key, variants: [] },
           ],
           variants: [{ ...product!.variants[0]!, sku: "REAL-1" }],
+          components: [{ variant: "ghost/variant", quantity: 1 }],
         },
       ],
       promotions: [{ ...promotion!, name: "Rebaja", products: ["ghost"] }],
@@ -81,6 +83,7 @@ describe("demo catalogue coverage (F-008)", () => {
       `product ${product!.key}: unknown category nowhere`,
       `product ${product!.key}: unknown image missing`,
       `product ${product!.key}: unknown variant ghost/variant`,
+      `product ${product!.key}: unknown component ghost/variant`,
       `variant ${product!.variants[0]!.key}: SKU without "DEMO-"`,
     ]);
   });

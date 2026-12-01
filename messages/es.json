@@ -50,7 +50,10 @@
     "invalid": "Elige una cantidad válida.",
     "tooMany": "Solo {count, plural, one {# disponible} other {# disponibles}}.",
     "unavailable": "Esta variante ya no está disponible.",
-    "selected": "{variant}: {price}. {stock}"
+    "selected": "{variant}: {price}. {stock}",
+    "contents": "Contiene",
+    "contentQuantity": "{count} ×",
+    "contentName": "{name} ({detail})"
   },
   "Common": {
     "skipToContent": "Saltar al contenido",

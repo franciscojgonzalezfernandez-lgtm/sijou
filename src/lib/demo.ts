@@ -291,8 +291,18 @@ class DemoWriter {
         restockType: stored.restockType,
         categories: ids(stored.categories),
         options: options(null),
+        ...(product.components && {
+          components: (
+            (stored.components ?? []) as { variant?: unknown; quantity?: unknown }[]
+          ).map((row) => ({ variant: idOf(row.variant), quantity: Number(row.quantity) })),
+        }),
       },
-      { restockType: product.restockType, categories: categoryIds, options: wantedOptions(null) },
+      {
+        restockType: product.restockType,
+        categories: categoryIds,
+        options: wantedOptions(null),
+        ...(product.components && { components: this.componentsOf(product) }),
+      },
     );
     const localized = contentLocales.some((locale) => {
       const fields = changedFields(
@@ -331,6 +341,7 @@ class DemoWriter {
           restockType: product.restockType,
           categories: categoryIds,
           demoKey: product.key,
+          ...this.packFields(product),
         },
         overrideAccess: true,
       });
@@ -347,6 +358,7 @@ class DemoWriter {
           ...this.productTexts(product, "es", []),
           restockType: product.restockType,
           categories: categoryIds,
+          ...(product.components && { components: this.componentsOf(product) }),
         },
         overrideAccess: true,
         context: SKIP_PUBLISH,
@@ -371,6 +383,20 @@ class DemoWriter {
         this.report.updated.push(`product ${product.key} status`);
       }
     }
+  }
+
+  /** F-015: a pack's components, by the ids of variants already written. */
+  private componentsOf(product: DemoProduct) {
+    return (product.components ?? []).flatMap((c) => {
+      const id = this.variants.get(c.variant);
+      return id === undefined ? [] : [{ variant: id, quantity: c.quantity }];
+    });
+  }
+
+  private packFields(product: DemoProduct) {
+    return product.components
+      ? { kind: "pack" as const, components: this.componentsOf(product) }
+      : {};
   }
 
   private async writeProductTexts(id: number, product: DemoProduct, stored: Doc) {
@@ -623,7 +649,11 @@ export async function removeDemo(payload: Payload): Promise<RemovalReport> {
   }
 
   const kept = new Set<number>();
-  for (const product of await allDemo(payload, "products")) {
+  // F-015: packs first, so their components' variants can be deleted.
+  const demoProducts = (await allDemo(payload, "products")).sort(
+    (a, b) => Number(b.kind === "pack") - Number(a.kind === "pack"),
+  );
+  for (const product of demoProducts) {
     const own = variants.filter((v) => idOf(v.product) === product.id).map((v) => v.id);
     if (await hasMovements(payload, own)) {
       kept.add(product.id);

@@ -72,6 +72,8 @@ export interface DemoProduct {
   photos: DemoPhoto[];
   options: DemoOption[];
   variants: DemoVariant[];
+  /** F-015: a pack, made of variants of products listed before it (keys). Its variant has no lots. */
+  components?: { variant: string; quantity: number }[];
 }
 
 export interface DemoCategory {
@@ -519,6 +521,27 @@ const products: DemoProduct[] = [
         values: {},
         lots: [{ kind: "far", quantity: 15 }],
       },
+    ],
+  },
+  {
+    key: "bath-ritual",
+    status: "published",
+    restockType: "replenishable",
+    name: demo("Ritual de baño", "Bath ritual", "Badritual"),
+    slug: slugs("ritual-de-bano", "bath-ritual", "badritual"),
+    shortDescription: short,
+    description: story("pack de 3 componentes: su stock sale del bálsamo, que solo tiene 3"),
+    details: {},
+    categories: ["care"],
+    photos: [{ image: "bowl", variants: [] }],
+    options: [],
+    variants: [
+      { key: "bath-ritual/default", sku: `${DEMO_CODE}RITUAL`, price: 45, values: {}, lots: [] },
+    ],
+    components: [
+      { variant: "bath-salt/default", quantity: 2 },
+      { variant: "lavender-cream/30-ml", quantity: 1 },
+      { variant: "lip-balm/default", quantity: 1 },
     ],
   },
   {

@@ -132,7 +132,7 @@ describe.runIf(url)("packs in Postgres (F-015)", () => {
       id: pack.productId,
       data: { kind: "standard" },
       overrideAccess: false,
-      user: { ...admin, collection: "users" } as never,
+      user: { ...admin, collection: "users" },
     });
     const doc = await payload.findByID({ collection: "products", id: pack.productId, depth: 0 });
     expect(doc.kind).toBe("pack");
@@ -227,8 +227,9 @@ describe.runIf(url)("packs in Postgres (F-015)", () => {
       .product as number;
     await payload.update({ collection: "products", id: eProduct, data: { status: "archived" } });
     expect((await stockOf(pages)).get(other.variantId)).toBe(0);
+    const eSku = (await payload.findByID({ collection: "variants", id: e })).sku;
     expect(await unsellableComponents(payload, other.productId)).toEqual([
-      { sku: expect.any(String), reason: "archived" },
+      { sku: eSku, reason: "archived" },
     ]);
     expect(await unsellableComponents(payload, eProduct)).toEqual([]);
   });

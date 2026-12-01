@@ -20,14 +20,13 @@ import {
 import { mainImage } from "@/domain/products/gallery";
 import { responsiveImage, type ResponsiveImage } from "@/domain/products/images";
 import type { NetUnit } from "@/domain/products/unit-price";
-import { availableStock, zurichToday } from "@/domain/stock/lots";
 import { promotedPrice } from "@/domain/promotions/price";
 import type { Locale } from "@/i18n/locales";
 
 import { categoryTree } from "./navigation";
 import { promotionsForPage, promotionTargets } from "./promotions";
 import { getSettings } from "./settings";
-import { lotsByVariant } from "./stock";
+import { availabilityOf } from "./packs";
 
 /** One product card (F-021 CA-4). */
 export interface ProductCard {
@@ -145,7 +144,7 @@ async function listingPage(
 
   cacheTag(...shown.map((entry) => stockTag(entry.id)));
   const ids = shown.map((entry) => entry.id);
-  const [{ docs }, lots, targets] = await Promise.all([
+  const [{ docs }, stock, targets] = await Promise.all([
     payload.find({
       collection: "products",
       locale,
@@ -154,13 +153,16 @@ async function listingPage(
       depth: 1,
       pagination: false,
     }),
-    lotsByVariant(
+    // F-015 CA-3: packs count what their components allow.
+    availabilityOf(
       payload,
-      ids.flatMap((id) => (variants.get(id) ?? []).map((v) => v.id)),
+      ids.flatMap((id) => variants.get(id) ?? []),
     ),
     promotionTargets(payload, ids),
   ]);
-  const today = zurichToday();
+  // A component's stock change refreshes the listings that show its packs (F-021 D-3).
+  if (stock.componentProducts.length) cacheTag(...stock.componentProducts.map(stockTag));
+  const unitsOf = (id: number) => stock.available.get(id) ?? 0;
   const origin = serverEnv().NEXT_PUBLIC_SITE_URL;
   const byId = new Map(docs.map((doc) => [doc.id, doc]));
 
@@ -181,11 +183,11 @@ async function listingPage(
           own.map((v) => ({
             ...v,
             ...promotedPrice(v, targets.get(doc.id) ?? noTarget(doc.id), promotions, now),
-            available: availableStock(lots.get(v.id) ?? [], today),
+            available: unitsOf(v.id),
           })),
         ),
         // F-060 adds «reservable».
-        badge: stockBadge(own.map((v) => availableStock(lots.get(v.id) ?? [], today))),
+        badge: stockBadge(own.map((v) => unitsOf(v.id))),
       },
     ];
   });

@@ -86,6 +86,7 @@ export function missingStates(catalog: DemoCatalog): string[] {
       "collection:future",
       collections.some((c) => c.status === "published" && (c.visibleInDays ?? 0) > 0),
     ],
+    ["pack", published.some((p) => (p.components?.length ?? 0) > 0)],
     [
       "promotion:active",
       catalog.promotions.some((promotion) =>
@@ -141,6 +142,8 @@ export function catalogErrors(catalog: DemoCatalog): string[] {
       if (!products.has(key)) errors.push(`collection ${collection.key}: unknown product ${key}`);
     }
   }
+  // F-015: a pack's components come from products listed before it, which the writer saves first.
+  const listed = new Set<string>();
   for (const product of catalog.products) {
     const variantKeys = new Set(product.variants.map((v) => v.key));
     for (const key of product.categories) {
@@ -154,6 +157,12 @@ export function catalogErrors(catalog: DemoCatalog): string[] {
         if (!variantKeys.has(key)) errors.push(`product ${product.key}: unknown variant ${key}`);
       }
     }
+    for (const component of product.components ?? []) {
+      if (!listed.has(component.variant)) {
+        errors.push(`product ${product.key}: unknown component ${component.variant}`);
+      }
+    }
+    for (const variant of product.variants) listed.add(variant.key);
     for (const variant of product.variants) {
       if (!variant.sku.startsWith(DEMO_CODE)) {
         errors.push(`variant ${variant.key}: SKU without "${DEMO_CODE}"`);

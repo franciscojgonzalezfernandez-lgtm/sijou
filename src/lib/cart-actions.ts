@@ -6,9 +6,8 @@ import { getPayload } from "payload";
 
 import { checkQuantity, variantFor } from "@/domain/products/product-page";
 import { ATTRIBUTES, type Combination, valuesOf } from "@/domain/products/variant-options";
-import { availableStock, zurichToday } from "@/domain/stock/lots";
 import { defaultLocale, isLocale } from "@/i18n/locales";
-import { lotsByVariant } from "@/lib/stock";
+import { availabilityOf } from "@/lib/packs";
 
 export interface CartResult {
   ok: boolean;
@@ -58,11 +57,9 @@ export async function addToCart(formData: FormData): Promise<CartResult> {
   );
   if (!match) return unavailable;
 
-  const lots = await lotsByVariant(payload, [match.id]);
-  const check = checkQuantity(
-    formData.get("quantity"),
-    availableStock(lots.get(match.id) ?? [], zurichToday()),
-  );
+  // F-015 CA-3: a pack's units come from its components.
+  const { available } = await availabilityOf(payload, [{ id: match.id, product: productId }]);
+  const check = checkQuantity(formData.get("quantity"), available.get(match.id) ?? 0);
   if (!check.ok) {
     if (check.reason === "soldOut") return { ok: false, message: t("soldOut") };
     if (check.reason === "tooMany") {

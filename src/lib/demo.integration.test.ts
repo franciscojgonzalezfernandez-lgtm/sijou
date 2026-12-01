@@ -1,7 +1,7 @@
 import { getPayload, type Payload } from "payload";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { demoCatalog } from "@/domain/demo/catalog";
+import { DEMO_CODE, demoCatalog } from "@/domain/demo/catalog";
 import config from "@/payload.config";
 
 import { DEMO_ADJUSTMENT, removeDemo, seedDemo } from "./demo";
@@ -41,7 +41,14 @@ const available = async (variantKey: string) =>
     0,
   );
 
-const movements = async () => (await payload.count({ collection: "stock-movements" })).totalDocs;
+/** Movements of demo variants only: other integration files write stock at the same time. */
+const movements = async () =>
+  (
+    await payload.count({
+      collection: "stock-movements",
+      where: { variantSku: { like: DEMO_CODE } },
+    })
+  ).totalDocs;
 
 describe.runIf(url)("demo data in Postgres (F-008)", () => {
   beforeAll(async () => {

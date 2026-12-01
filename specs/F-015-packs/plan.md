@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (01-12-2026) |
+| Estado | Implementado (01-12-2026) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-015-packs` |
 
@@ -100,3 +100,13 @@ Ninguna.
 - **Caché:** si la etiqueta de stock de los componentes no llegara a la página del pack, el pack mostraría stock viejo hasta una hora. El E2E lo comprueba bajando el stock de un componente.
 - **Selector de variante del panel:** con muchas variantes puede ser largo. Se usa la búsqueda del selector; si hiciera falta, se agrupa por producto en un PR posterior.
 - **Alternativa descartada: colección `packs` aparte.** Duplicaría textos, fotos, categorías, SEO, publicación, auditoría, promociones y listados, y el carrito tendría que tratar dos tipos de línea.
+
+## Notas de la implementación
+- **Reglas:** `src/domain/packs/packs.ts` (`mergeComponents`, `componentErrors`, `packUnits`, `isSellableComponent`, `packStock`, `packTakes`), al 100 % de ramas.
+- **Corrección sobre el plan (CA-2):** al guardar se comprueba que no haya un pack dentro de otro y que las cantidades sean enteras; el **mínimo de 2 unidades se exige al publicar** (requisito nuevo de `publishReadiness`), para que un pack en borrador se pueda guardar a medias, como cualquier producto.
+- **Tipo:** `kind` no es obligatorio en el esquema: la columna vale `standard` por defecto, así los productos anteriores no cambian y la API no obliga a mandarlo. Se fija al crear (`access.update` falso). Los campos que se ocultan para los packs (`options`, `restockType`) pierden el `NOT NULL` en la base: Payload no exige un campo oculto por `condition`.
+- **Selector de variante:** `NativeRelationship` (select nativo accesible) con una opción nueva, `admin.custom.where`, que deja fuera las variantes desactivadas y las de packs. El servidor valida igualmente.
+- **Servidor:** `src/lib/packs.ts` (`componentCheck`, `availabilityOf`, `unsellableComponents`, `packContents`, `sell`). La ficha, los listados, «Añadir al carrito» y la columna de stock de las variantes del panel usan `availabilityOf()`. `sell()` descuenta en un `SAVEPOINT` (transacción anidada de Drizzle).
+- **«Agotado» en vez de «Vuelve pronto» (CA-7):** la ficha trata un pack como «edición limitada» para el texto de agotado, porque un pack no promete reposición.
+- **Demostración (D-5):** «Demo · Ritual de baño» (2 × sal de baño, 1 × crema de lavanda 30 ml, 1 × bálsamo labial), con 3 unidades por el bálsamo. Estado nuevo `pack` en `missingStates`. `pnpm demo --remove` y la limpieza del E2E borran los packs antes que el resto.
+- **Pruebas:** `src/lib/packs.integration.test.ts` (Postgres real) y `e2e/packs.spec.ts` (el panel crea el pack con una variante repetida, la ficha en es y en, el stock que baja con un componente, el componente desactivado y el aviso del panel). El conteo de movimientos de `demo.integration.test.ts` se limita a la demostración, porque las pruebas de packs escriben stock a la vez.

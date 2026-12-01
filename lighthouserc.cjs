@@ -26,6 +26,10 @@ const DEMO_PATHS = [
   "/en/products/demo-lavender-cream",
   "/de/produkte/demo-lavendelcreme",
   "/es/productos/demo-crema-de-lavanda",
+  // F-015: the demo pack, with its «Contains» list.
+  "/en/products/demo-bath-ritual",
+  "/de/produkte/demo-badritual",
+  "/es/productos/demo-ritual-de-bano",
   "/en/demo-care",
   "/de/demo-pflege",
   "/es/demo-cuidado",
