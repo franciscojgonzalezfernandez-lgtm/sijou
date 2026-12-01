@@ -5,6 +5,7 @@ import {
   type DemoCatalog,
   type DemoCategory,
   type DemoCollection,
+  type DemoPromotion,
   type DemoImage,
   type DemoProduct,
   type DemoVariant,
@@ -522,7 +523,57 @@ class DemoWriter {
       overrideAccess: true,
     });
   }
+
+  /**
+   * F-017: a promotion that started in the past and ends in about a year. The end only moves
+   * when it gets close, so reruns do not rewrite it (same rule as the future collection).
+   */
+  async promotion(promotion: DemoPromotion) {
+    const stored = await findDemo(this.payload, "promotions", promotion.key);
+    const storedEnd = typeof stored?.endsAt === "string" ? stored.endsAt : null;
+    const endsAt =
+      storedEnd && storedEnd.slice(0, 10) >= addDays(this.today, 300)
+        ? storedEnd
+        : `${addDays(this.today, 365)}T00:00:00.000Z`;
+    const wanted = {
+      name: promotion.name,
+      type: promotion.type,
+      value: promotion.value,
+      products: promotion.products.flatMap((key) => this.products.get(key) ?? []),
+      categories: [],
+      collections: [],
+      startsAt: DEMO_PROMOTION_START,
+      endsAt,
+      active: true,
+    };
+    if (!stored) {
+      await this.payload.create({
+        collection: "promotions",
+        data: { ...wanted, demoKey: promotion.key },
+        overrideAccess: true,
+      });
+      this.report.created.push(`promotion ${promotion.key}`);
+      return;
+    }
+    const current = {
+      ...stored,
+      products: ids(stored.products),
+      categories: ids(stored.categories),
+      collections: ids(stored.collections),
+    };
+    if (changedFields(current, wanted).length === 0) return;
+    await this.payload.update({
+      collection: "promotions",
+      id: stored.id,
+      data: wanted,
+      overrideAccess: true,
+    });
+    this.report.updated.push(`promotion ${promotion.key}`);
+  }
 }
+
+/** F-017: the demo promotion is running since before the demo catalogue went live. */
+const DEMO_PROMOTION_START = "2026-11-01T00:00:00.000Z";
 
 /** CA-1…CA-9, D-3: creates what is missing and puts back what was changed. */
 export async function seedDemo(
@@ -537,6 +588,7 @@ export async function seedDemo(
   }
   for (const product of catalog.products) await writer.product(product);
   for (const collection of catalog.collections) await writer.collection(collection);
+  for (const promotion of catalog.promotions) await writer.promotion(promotion);
   return writer.report;
 }
 
@@ -563,6 +615,11 @@ export async function removeDemo(payload: Payload): Promise<RemovalReport> {
         comment: DEMO_ADJUSTMENT,
       });
     }
+  }
+
+  for (const promotion of await allDemo(payload, "promotions")) {
+    await payload.delete({ collection: "promotions", id: promotion.id, overrideAccess: true });
+    report.deleted.push(`promotion ${String(promotion.demoKey)}`);
   }
 
   const kept = new Set<number>();

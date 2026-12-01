@@ -1,6 +1,7 @@
 import type { TaxonomyStatus } from "@/domain/catalog/tree";
 import type { ContentLocale } from "@/domain/products/readiness";
 import { slugify } from "@/domain/products/slug";
+import type { PromotionType } from "@/domain/promotions/price";
 import type { ProductStatus, RestockType } from "@/domain/products/status";
 import type { NET_UNITS } from "@/domain/products/unit-price";
 import type { Attribute, Combination } from "@/domain/products/variant-options";
@@ -105,11 +106,22 @@ export interface DemoImage {
   alt: Texts;
 }
 
+/** F-017: an automatic promotion that is always running, so the shop shows a promotional price. */
+export interface DemoPromotion {
+  key: string;
+  /** Internal name, in Spanish like the rest of the admin. */
+  name: string;
+  type: PromotionType;
+  value: number;
+  products: string[];
+}
+
 export interface DemoCatalog {
   images: DemoImage[];
   categories: DemoCategory[];
   collections: DemoCollection[];
   products: DemoProduct[];
+  promotions: DemoPromotion[];
 }
 
 /** CA-7: every demo name starts with this, in every language. */
@@ -552,4 +564,14 @@ const collections: DemoCollection[] = [
   },
 ];
 
-export const demoCatalog: DemoCatalog = { images, categories, collections, products };
+const promotions: DemoPromotion[] = [
+  {
+    key: "bath-salt-20",
+    name: `${DEMO_PREFIX}20 % en la sal de baño`,
+    type: "percentage",
+    value: 20,
+    products: ["bath-salt"],
+  },
+];
+
+export const demoCatalog: DemoCatalog = { images, categories, collections, products, promotions };

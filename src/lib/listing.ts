@@ -1,7 +1,7 @@
 import "server-only";
 
 import config from "@payload-config";
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheTag } from "next/cache";
 import { getPayload, type Payload, type Where } from "payload";
 
 import { CATALOG_TAG, stockTag } from "@/collections/shared";
@@ -21,9 +21,11 @@ import { mainImage } from "@/domain/products/gallery";
 import { responsiveImage, type ResponsiveImage } from "@/domain/products/images";
 import type { NetUnit } from "@/domain/products/unit-price";
 import { availableStock, zurichToday } from "@/domain/stock/lots";
+import { promotedPrice } from "@/domain/promotions/price";
 import type { Locale } from "@/i18n/locales";
 
 import { categoryTree } from "./navigation";
+import { promotionsForPage, promotionTargets } from "./promotions";
 import { getSettings } from "./settings";
 import { lotsByVariant } from "./stock";
 
@@ -126,6 +128,7 @@ async function listingPage(
   ordered: readonly Entry[],
   page: number,
 ): Promise<Listing> {
+  const { promotions, now } = await promotionsForPage();
   const variants = await activeVariants(
     payload,
     ordered.map((entry) => entry.id),
@@ -142,7 +145,7 @@ async function listingPage(
 
   cacheTag(...shown.map((entry) => stockTag(entry.id)));
   const ids = shown.map((entry) => entry.id);
-  const [{ docs }, lots] = await Promise.all([
+  const [{ docs }, lots, targets] = await Promise.all([
     payload.find({
       collection: "products",
       locale,
@@ -155,6 +158,7 @@ async function listingPage(
       payload,
       ids.flatMap((id) => (variants.get(id) ?? []).map((v) => v.id)),
     ),
+    promotionTargets(payload, ids),
   ]);
   const today = zurichToday();
   const origin = serverEnv().NEXT_PUBLIC_SITE_URL;
@@ -174,7 +178,11 @@ async function listingPage(
         slug: doc.slug,
         image: image && media ? { ...image, alt: media.alt ?? "" } : null,
         price: cardPrice(
-          own.map((v) => ({ ...v, available: availableStock(lots.get(v.id) ?? [], today) })),
+          own.map((v) => ({
+            ...v,
+            ...promotedPrice(v, targets.get(doc.id) ?? noTarget(doc.id), promotions, now),
+            available: availableStock(lots.get(v.id) ?? [], today),
+          })),
         ),
         // F-060 adds «reservable».
         badge: stockBadge(own.map((v) => availableStock(lots.get(v.id) ?? [], today))),
@@ -184,11 +192,16 @@ async function listingPage(
   return result;
 }
 
-/** Common cache settings of every listing (CA-8, D-3). */
+/** Without catalogue data, a product is only reached by promotions on the product itself. */
+const noTarget = (product: number) => ({ product, categories: [], collections: [] });
+
+/**
+ * Common cache tags of every listing (CA-8, D-3). The lifetime comes from `listingPage`: at most
+ * an hour, since a lot expires at midnight without any write (F-014 sharpens it), and shorter
+ * when a promotion starts or ends sooner (F-017 D-3).
+ */
 function listingCache(...tags: string[]): void {
   cacheTag(CATALOG_TAG, ...tags);
-  // A lot expires at midnight without any write: listings live at most an hour (F-014 sharpens it).
-  cacheLife("hours");
 }
 
 /** CA-3, CA-5: a visible category with all its visible subcategories, newest first. */

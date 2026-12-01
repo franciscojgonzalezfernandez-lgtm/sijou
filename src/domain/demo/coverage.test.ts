@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 import { demoCatalog, type DemoCatalog } from "./catalog";
 import { catalogErrors, missingStates } from "./coverage";
 
-const empty: DemoCatalog = { images: [], categories: [], collections: [], products: [] };
+const empty: DemoCatalog = {
+  images: [],
+  categories: [],
+  collections: [],
+  products: [],
+  promotions: [],
+};
 
 describe("demo catalogue coverage (F-008)", () => {
   it("CA-3…CA-6: covers every product, stock, data, category and collection state", () => {
@@ -39,6 +45,7 @@ describe("demo catalogue coverage (F-008)", () => {
       "category:archivedRedirect",
       "collection:visible",
       "collection:future",
+      "promotion:active",
     ]);
   });
 
@@ -46,6 +53,7 @@ describe("demo catalogue coverage (F-008)", () => {
     const [product] = demoCatalog.products;
     const [category] = demoCatalog.categories;
     const [collection] = demoCatalog.collections;
+    const [promotion] = demoCatalog.promotions;
     const broken: DemoCatalog = {
       images: [demoCatalog.images[0]!, demoCatalog.images[0]!],
       categories: [{ ...category!, parent: "nowhere", name: { ...category!.name, de: "Pflege" } }],
@@ -61,11 +69,14 @@ describe("demo catalogue coverage (F-008)", () => {
           variants: [{ ...product!.variants[0]!, sku: "REAL-1" }],
         },
       ],
+      promotions: [{ ...promotion!, name: "Rebaja", products: ["ghost"] }],
     };
     expect(catalogErrors(broken)).toEqual([
       `image ${demoCatalog.images[0]!.key}: duplicate key`,
       `${category!.key}: name without "Demo · "`,
       `category ${category!.key}: unknown parent nowhere`,
+      `${promotion!.key}: name without "Demo · "`,
+      `promotion ${promotion!.key}: unknown product ghost`,
       `collection ${collection!.key}: unknown product ghost`,
       `product ${product!.key}: unknown category nowhere`,
       `product ${product!.key}: unknown image missing`,

@@ -86,6 +86,12 @@ export function missingStates(catalog: DemoCatalog): string[] {
       "collection:future",
       collections.some((c) => c.status === "published" && (c.visibleInDays ?? 0) > 0),
     ],
+    [
+      "promotion:active",
+      catalog.promotions.some((promotion) =>
+        promotion.products.some((key) => published.some((p) => p.key === key)),
+      ),
+    ],
   ];
   return checks.flatMap(([state, covered]) => (covered ? [] : [state]));
 }
@@ -105,6 +111,7 @@ export function catalogErrors(catalog: DemoCatalog): string[] {
   const categories = keys("category", catalog.categories);
   const products = keys("product", catalog.products);
   keys("collection", catalog.collections);
+  keys("promotion", catalog.promotions);
   keys(
     "variant",
     catalog.products.flatMap((p) => p.variants),
@@ -119,6 +126,14 @@ export function catalogErrors(catalog: DemoCatalog): string[] {
   for (const category of catalog.categories) {
     if (category.parent !== null && !categories.has(category.parent)) {
       errors.push(`category ${category.key}: unknown parent ${category.parent}`);
+    }
+  }
+  for (const promotion of catalog.promotions) {
+    if (!promotion.name.startsWith(DEMO_PREFIX)) {
+      errors.push(`${promotion.key}: name without "${DEMO_PREFIX}"`);
+    }
+    for (const key of promotion.products) {
+      if (!products.has(key)) errors.push(`promotion ${promotion.key}: unknown product ${key}`);
     }
   }
   for (const collection of catalog.collections) {
