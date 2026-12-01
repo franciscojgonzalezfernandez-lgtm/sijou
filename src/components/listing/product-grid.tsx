@@ -82,8 +82,8 @@ export async function ProductGrid({
       className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4"
     >
       {products.map((product, index) => (
-        <li key={product.id} className="group relative flex flex-col gap-3">
-          <div className="bg-surface aspect-square overflow-hidden rounded-md">
+        <li key={product.id} className="group reveal relative flex flex-col gap-3">
+          <div className="bg-surface reveal-media aspect-square overflow-hidden rounded-md">
             {product.image && (
               // F-010 D-2: Payload already generates WebP sizes; Vercel image optimization would use quota.
               // eslint-disable-next-line @next/next/no-img-element
