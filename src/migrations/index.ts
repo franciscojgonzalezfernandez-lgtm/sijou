@@ -8,6 +8,7 @@ import * as migration_20261128_113103_stock_lots from './20261128_113103_stock_l
 import * as migration_20261128_225502_public_structure from './20261128_225502_public_structure';
 import * as migration_20261129_124454_listings from './20261129_124454_listings';
 import * as migration_20261129_223647_demo_key from './20261129_223647_demo_key';
+import * as migration_20261130_185337_add_promotions from './20261130_185337_add_promotions';
 
 export const migrations = [
   {
@@ -58,6 +59,11 @@ export const migrations = [
   {
     up: migration_20261129_223647_demo_key.up,
     down: migration_20261129_223647_demo_key.down,
-    name: '20261129_223647_demo_key'
+    name: '20261129_223647_demo_key',
+  },
+  {
+    up: migration_20261130_185337_add_promotions.up,
+    down: migration_20261130_185337_add_promotions.down,
+    name: '20261130_185337_add_promotions'
   },
 ];

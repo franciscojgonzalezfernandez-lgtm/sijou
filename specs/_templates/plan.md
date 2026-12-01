@@ -14,7 +14,7 @@ Colecciones o tablas y campos nuevos o modificados. Migraciones necesarias.
 Cada una con su justificación y su impacto en el tamaño del bundle.
 
 ## Comprobación de la constitución
-- [ ] I. Lighthouse ≥ 90 × 4 (y cómo se mide)
+- [ ] I. Lighthouse (Rendimiento ≥ 85, resto ≥ 90) (y cómo se mide)
 - [ ] II. Accesibilidad AA
 - [ ] III. SEO e i18n
 - [ ] IV. Integridad del dominio

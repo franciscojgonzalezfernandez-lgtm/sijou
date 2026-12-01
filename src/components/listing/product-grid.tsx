@@ -16,6 +16,19 @@ const FIRST_ROW = 4;
 export type ListingT = Awaited<ReturnType<typeof getTranslations<"Listing">>>;
 type T = ListingT;
 
+/** «Antes X, ahora Y», plus the percentage when a promotion applies (F-017 CA-5). */
+function saleLabel(price: CardPrice, before: string | null, amount: string, t: T): string | null {
+  if (before === null) return null;
+  if (price.discountPercent === null) {
+    return t(price.from ? "saleFrom" : "sale", { before, price: amount });
+  }
+  return t(price.from ? "salePromoFrom" : "salePromo", {
+    before,
+    price: amount,
+    percent: price.discountPercent,
+  });
+}
+
 export function priceLabels(price: CardPrice, locale: Locale, t: T): PriceLabels {
   const amount = formatPrice(price.amount, locale);
   const before = price.compareAt === null ? null : formatPrice(price.compareAt, locale);
@@ -28,7 +41,11 @@ export function priceLabels(price: CardPrice, locale: Locale, t: T): PriceLabels
     compareAt: before,
     from: t("from"),
     price: price.from ? t("priceFrom", { price: amount }) : t("price", { price: amount }),
-    sale: before === null ? null : t(price.from ? "saleFrom" : "sale", { before, price: amount }),
+    sale: saleLabel(price, before, amount, t),
+    discount:
+      before === null || price.discountPercent === null
+        ? null
+        : t("discount", { percent: price.discountPercent }),
     unit: unit && t("unitPrice", unit),
     unitLabel: unit && t("unitPriceLabel", unit),
   };
@@ -65,8 +82,8 @@ export async function ProductGrid({
       className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4"
     >
       {products.map((product, index) => (
-        <li key={product.id} className="group relative flex flex-col gap-3">
-          <div className="bg-surface aspect-square overflow-hidden rounded-md">
+        <li key={product.id} className="group reveal relative flex flex-col gap-3">
+          <div className="bg-surface reveal-media aspect-square overflow-hidden rounded-md">
             {product.image && (
               // F-010 D-2: Payload already generates WebP sizes; Vercel image optimization would use quota.
               // eslint-disable-next-line @next/next/no-img-element

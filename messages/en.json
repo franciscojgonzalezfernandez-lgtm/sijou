@@ -4,6 +4,10 @@
     "description": "Sijôu natural cosmetics. Our online shop is coming soon, with handmade products shipped from Switzerland."
   },
   "Home": {
+    "eyebrow": "Botanical cosmetics · small batches",
+    "title": "The calm of things <em>made by hand</em>.",
+    "lede": "Creams, oils and candles of shea, calendula and soy wax. Ingredients you can name, made without hurry.",
+    "cta": "Discover the collection",
     "tagline": "Natural cosmetics, coming soon. We are preparing our online shop."
   },
   "LocaleSwitcher": {
@@ -206,6 +210,9 @@
     "from": "From",
     "sale": "Was {before}, now {price}",
     "saleFrom": "Was {before}, now from {price}",
+    "discount": "−{percent}%",
+    "salePromo": "Was {before}, now {price}, {percent}% off",
+    "salePromoFrom": "Was {before}, now from {price}, {percent}% off",
     "unitPrice": "{price} / {per}",
     "unitPriceLabel": "Price per {per}: {price}",
     "soldOut": "Sold out",

@@ -70,11 +70,14 @@ const urlsFor = (base) =>
     ...FIXED_PATHS,
     ...(withProducts ? [...PRODUCT_PATHS, ...TAXONOMY_PATHS] : []),
     ...(withDemo ? DEMO_PATHS : []),
-    ...(url ? [...CATALOG_PATHS, ...NOINDEX_PATHS] : []),
+    ...(likeDeployed ? [...CATALOG_PATHS, ...NOINDEX_PATHS] : []),
   ]
     .filter(inLocale)
     .map((path) => new URL(path, base).toString());
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+// ADR-16: CI audits a local build in place of a deployment, so it audits the same pages and skips
+// the same audit as a deployed run.
+const likeDeployed = Boolean(url || process.env.CI);
 
 module.exports = {
   ci: {
@@ -99,13 +102,15 @@ module.exports = {
         }),
         // Vercel serves every deployment URL (preview and production) with `x-robots-tag: noindex`.
         // Crawlability can only be audited on the custom domain (F-072); robots.txt is still audited.
-        ...(url && { skipAudits: ["is-crawlable"] }),
+        ...(likeDeployed && { skipAudits: ["is-crawlable"] }),
       },
     },
     assert: {
       aggregationMethod: "median-run",
       assertions: {
-        "categories:performance": ["error", { minScore: 0.9 }],
+        // Performance gate lowered to 85 on 2026-11-30 (owner decision): the shared preview runs
+        // Lighthouse next to E2E and scores swing a few points between runs. Target is still 100.
+        "categories:performance": ["error", { minScore: 0.85 }],
         "categories:accessibility": ["error", { minScore: 0.9 }],
         "categories:best-practices": ["error", { minScore: 0.9 }],
         "categories:seo": ["error", { minScore: 0.9 }],

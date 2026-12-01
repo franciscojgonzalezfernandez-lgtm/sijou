@@ -47,6 +47,11 @@ function ancestors(tree: CategoryTree, id: number): CategoryNode[] {
   return result;
 }
 
+/** F-017 D-2: the given categories plus all their ancestors (a promotion on a parent reaches them). */
+export function withAncestors(tree: CategoryTree, ids: readonly number[]): number[] {
+  return [...new Set(ids.flatMap((id) => [id, ...ancestors(tree, id).map((node) => node.id)]))];
+}
+
 /** 1 for a root category. */
 export function depthOf(tree: CategoryTree, id: number): number {
   return ancestors(tree, id).length + 1;

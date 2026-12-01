@@ -6,6 +6,7 @@ export const AUDITED_ENTITIES = {
   products: "Producto",
   variants: "Variante",
   lots: "Lote",
+  promotions: "Promoción",
   settings: "Configuración",
 } as const;
 

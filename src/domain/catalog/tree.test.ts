@@ -16,6 +16,7 @@ import {
   resolveCategoryPath,
   subtreeHeight,
   validateParent,
+  withAncestors,
 } from "./tree";
 
 function node(
@@ -185,5 +186,11 @@ describe("reserved slugs", () => {
       reservedSlugLocales(pathnames, { es: "productos", en: "products", de: "pflege" }),
     ).toEqual(["en", "es"]);
     expect(reservedSlugLocales(pathnames, { es: "rostro", en: null })).toEqual([]);
+  });
+});
+
+describe("ancestors for promotions (F-017 D-2)", () => {
+  it("adds every ancestor once and survives unknown ids", () => {
+    expect(withAncestors(tree, [3, 2, 5, 99]).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 99]);
   });
 });

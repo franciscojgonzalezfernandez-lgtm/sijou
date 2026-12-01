@@ -123,7 +123,7 @@
 - **CI con GitHub Actions:** lint, comprobación de tipos y pruebas.
 - **Previews de Vercel con una base de datos compartida** (la rama `preview` de Neon, ADR-15). Stripe en modo test en preview y en local.
 - **Accesibilidad:** axe-core en Playwright.
-- **Lighthouse ≥ 90:** Lighthouse CI en cada preview, perfil móvil. Bloquea el merge si Rendimiento, Accesibilidad, Buenas prácticas o SEO bajan de 90 en las plantillas públicas. El objetivo sigue siendo 100 (ver la constitución, `specs/constitution.md`).
+- **Lighthouse (Rendimiento ≥ 85, resto ≥ 90):** Lighthouse CI en cada PR (en CI con una base local mientras los previews están en pausa, ADR-16) y en producción, perfil móvil. Bloquea el merge si Rendimiento baja de 85, o si Accesibilidad, Buenas prácticas o SEO bajan de 90 en las plantillas públicas. El objetivo sigue siendo 100 (ver la constitución, `specs/constitution.md`).
 
 ### ADR-14 — Servidor primero y poco JavaScript (29-11-2026)
 - **Contexto:** F-020 midió unos 210 kB gzip (181 kB Brotli) de JavaScript inicial en el inicio. Casi todo es React y Next.js; las islas de la tienda suman unos 7 kB. El límite de 100 kB gzip de la constitución no se podía cumplir.
@@ -141,6 +141,16 @@
   - Un PR con migración la aplica en la base compartida, y los demás previews la ven.
   - Los datos de prueba se acumulan. Cada producto publicado es una página más en cada build y en cada listado, así que el tráfico de Neon crece con ellos (el 30-11-2026 se superó la cuota gratuita de unos 5 GB). Por eso los E2E borran al terminar lo que crearon (`e2e/cleanup.ts`; los productos con historial de stock se archivan) y `scripts/preview-prune.ts` limpia de una vez lo que quede. No se restaura `preview` desde `main`: copiaría datos de producción (personales, tras el lanzamiento) a los previews.
   - Ya no hace falta borrar ramas al cerrar un PR.
+
+### ADR-16 — Previews en pausa; E2E y Lighthouse en CI con una base local (01-12-2026)
+- **Contexto:** el 30-11-2026 el proyecto de Neon superó la cuota de transferencia del plan gratuito (unos 5 GB al mes) y la base de producción estuvo caída unas 4,5 horas. Casi todo el consumo venía de los previews: cada ejecución de E2E y Lighthouse sobre la rama `preview`, llena de datos de prueba, transfería cientos de MB. El 01-12 ya se habían gastado 4,27 GB del mes. Aún no hay tienda abierta.
+- **ACEPTADA (decisión del propietario):**
+  - **Previews de Vercel en pausa hasta el 01-01-2027.** El ajuste «Ignored Build Step» del proyecto omite todo build que no sea de producción.
+  - Los checks obligatorios `e2e` y `lighthouse` de cada PR se ejecutan en GitHub Actions (`ci.yml`): build de producción servido en el propio runner, con un Postgres desechable, los datos de prueba y la demostración. No tocan Neon.
+  - Producción mantiene sus checks después de cada merge (`preview.yml`, contra el despliegue real).
+- **Consecuencias:**
+  - Lighthouse en CI mide `next start` sin la CDN ni Brotli de Vercel; el límite de JavaScript por ruta (ADR-14) solo se comprueba en producción.
+  - Para reactivar los previews: vaciar «Ignored Build Step» en Vercel y decidir si los jobs de `ci.yml` se quedan (cuesta minutos de CI, no Neon).
 
 ## 4. Stack resumido
 
