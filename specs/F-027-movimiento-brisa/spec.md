@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Hecha (30-11-2026). Pendiente de verificar en producción |
+| Estado | Hecha (30-11-2026). Verificada en producción (01-12-2026): hojas en marcha, rama que se mece, hero en los 3 idiomas |
 | Prioridad | P0 |
 | Requisitos PRD | RNF-02, RNF-03 |
 | Depende de | F-004, F-020. Forma parte de la línea visual de F-026 (diseño visual de la tienda) |
