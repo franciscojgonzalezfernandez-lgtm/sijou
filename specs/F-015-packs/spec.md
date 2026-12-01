@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobada (23-11-2026) |
+| Estado | Hecha (01-12-2026, PR #63) |
 | Prioridad | P0 |
 | Requisitos PRD | RF-CAT-07 |
 | Depende de | F-013 |
