@@ -101,9 +101,9 @@ async function removeCreatedSince(context: APIRequestContext, since: string) {
       report.deleted++;
       continue;
     }
-    // Stock history: archive it, and keep its photos.
+    // Stock history: archive it if the shop shows it, and keep its photos.
     for (const item of product.gallery ?? []) if (item.image) keptMedia.add(item.image);
-    if (product.status === "archived") {
+    if (product.status !== "published") {
       report.kept++;
       continue;
     }
