@@ -235,7 +235,7 @@ test.describe("F-018 settings and audit log", () => {
 
     await test.step("CA-4: filter by entity, user and date", async () => {
       await visit(page, "/admin/collections/audit-log", {
-        ready: (p) => p.getByRole("combobox", { name: "Usuario" }),
+        ready: (p) => p.getByRole("combobox", { name: "Usuario", disabled: false }),
       });
       // The admin list is fetched on the client.
       await expect(

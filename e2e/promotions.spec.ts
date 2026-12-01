@@ -109,7 +109,7 @@ test.describe("F-017 promotions", () => {
 
       await test.step("CA-1: the panel lists it and refuses an end before the start", async () => {
         await visit(page, `/admin/collections/promotions/${promotion.id}`, {
-          ready: (p) => p.getByRole("textbox", { name: /Nombre interno/ }),
+          ready: (p) => p.getByRole("textbox", { name: /Nombre interno/, disabled: false }),
         });
         await expect(page.getByRole("group", { name: /Categorías/ })).toBeVisible();
         await page.getByLabel(/^Termina/).fill("2020-01-01T00:00");
