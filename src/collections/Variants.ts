@@ -19,13 +19,17 @@ import {
   variantMatchesOptions,
 } from "@/domain/products/variant-options";
 
-import { availableStock, zurichToday } from "@/domain/stock/lots";
-import { hasMovements, lotsByVariant } from "@/lib/stock";
+import { availabilityOf } from "@/lib/packs";
+import { hasMovements } from "@/lib/stock";
 
 import { auditHooks } from "./audit";
 import { demoKeyField, expireCatalog } from "./shared";
 
 export const HAS_STOCK_HISTORY = "Tiene historial de stock: desactívala en vez de borrarla.";
+
+/** F-015: a pack's component keeps its variant; remove it from the pack first. */
+export const inPackMessage = (packs: string[]) =>
+  `Forma parte del pack ${packs.join(", ")}: quítala del pack primero.`;
 
 const NATIVE_SELECT = "/components/admin/NativeSelect#NativeSelect";
 
@@ -279,6 +283,18 @@ export const Variants: CollectionConfig = {
         if (await hasMovements(req.payload, [Number(id)])) {
           throw new APIError(HAS_STOCK_HISTORY, 400, null, true);
         }
+        const { docs: packs } = await req.payload.find({
+          collection: "products",
+          where: { "components.variant": { equals: id } },
+          locale: "es",
+          depth: 0,
+          pagination: false,
+          select: { name: true },
+          req,
+        });
+        if (packs.length > 0) {
+          throw new APIError(inPackMessage(packs.map((pack) => `«${pack.name}»`)), 400, null, true);
+        }
       },
     ],
     // CA-2: available stock for the list column, one query per page of variants.
@@ -288,16 +304,17 @@ export const Variants: CollectionConfig = {
         if (operation !== "find" && operation !== "findByID") return result;
         const docs = (operation === "find" ? (result as { docs: unknown[] }).docs : [result]) as {
           id?: unknown;
+          product?: unknown;
           stockAvailable?: number;
         }[];
-        const ids = docs.map((doc) => doc?.id).filter((id): id is number => typeof id === "number");
-        if (ids.length === 0) return result;
-        const lots = await lotsByVariant(req.payload, ids);
-        const today = zurichToday();
-        for (const doc of docs) {
-          if (typeof doc?.id === "number")
-            doc.stockAvailable = availableStock(lots.get(doc.id) ?? [], today);
-        }
+        const counted = docs.filter(
+          (doc): doc is { id: number; product: unknown; stockAvailable?: number } =>
+            typeof doc?.id === "number",
+        );
+        if (counted.length === 0) return result;
+        // F-015 CA-3: a pack's variant shows what its components allow.
+        const { available } = await availabilityOf(req.payload, counted, req);
+        for (const doc of counted) doc.stockAvailable = available.get(doc.id) ?? 0;
         return result;
       },
     ],

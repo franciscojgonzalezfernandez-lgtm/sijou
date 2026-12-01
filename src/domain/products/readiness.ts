@@ -29,11 +29,13 @@ export interface ReadinessInput {
   options?: readonly ProductOption[] | null;
   variants: readonly ReadinessVariant[];
   images: readonly ReadinessImage[];
+  /** F-015 CA-2: for a pack, whether its components are valid (2 units or more, no errors). */
+  packComponentsValid?: boolean;
 }
 
 export type LocalizedField =
   "name" | "slug" | "shortDescription" | "description" | "imageAlt" | "optionLabel";
-export type ProductRequirement = "category" | "variant" | "variantOptions" | "image";
+export type ProductRequirement = "category" | "variant" | "variantOptions" | "image" | "components";
 
 export type MissingItem =
   { field: LocalizedField; locale: ContentLocale } | { field: ProductRequirement };
@@ -94,6 +96,7 @@ export function publishReadiness(product: ReadinessInput): Readiness {
   // F-011: an active variant must have one valid value per attribute the product uses.
   if (matching.length < active.length) missing.push({ field: "variantOptions" });
   if (product.images.length < 1) missing.push({ field: "image" });
+  if (product.packComponentsValid === false) missing.push({ field: "components" });
 
   return { ready: missing.length === 0, missing };
 }
@@ -118,6 +121,7 @@ const REQUIREMENT_NAMES: Record<ProductRequirement, string> = {
   variant: "al menos una variante activa con SKU y precio",
   variantOptions: "que cada variante activa tenga un valor de cada atributo del producto",
   image: "al menos una foto",
+  components: "que el pack tenga al menos 2 unidades de componentes válidos",
 };
 
 /** CA-4: the missing items as Spanish sentences for the admin, grouped by language. */

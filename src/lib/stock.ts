@@ -105,15 +105,25 @@ async function insertMovement(tx: Tx, m: Movement): Promise<void> {
 async function variantInfo(
   tx: Tx,
   variantId: number,
-): Promise<{ sku: string; productId: number | null } | null> {
-  const { rows } = await tx.execute<{ sku: string; product_id: number | null }>(
-    sql`SELECT sku, product_id FROM variants WHERE id = ${variantId}`,
-  );
+): Promise<{ sku: string; productId: number | null; pack: boolean } | null> {
+  const { rows } = await tx.execute<{
+    sku: string;
+    product_id: number | null;
+    kind: string | null;
+  }>(sql`
+    SELECT v.sku, v.product_id, p.kind FROM variants v LEFT JOIN products p ON p.id = v.product_id
+    WHERE v.id = ${variantId}`);
   const row = rows[0];
   return row
-    ? { sku: row.sku, productId: row.product_id === null ? null : Number(row.product_id) }
+    ? {
+        sku: row.sku,
+        productId: row.product_id === null ? null : Number(row.product_id),
+        pack: row.kind === "pack",
+      }
     : null;
 }
+
+export const PACK_HAS_NO_STOCK = "Un pack no tiene stock propio: da entrada a sus componentes.";
 
 export interface LotEntry {
   variantId: number;
@@ -145,6 +155,8 @@ export async function receiveLot(
     const variant = await variantInfo(tx, entry.variantId);
     if (variant === null)
       throw new StockError([{ path: "variant", message: "La variante no existe." }]);
+    // F-015 CA-3: a pack's stock comes from its components.
+    if (variant.pack) throw new StockError([{ path: "variant", message: PACK_HAS_NO_STOCK }]);
     const sku = variant.sku;
     // D-2: unique per variant. The UNIQUE constraint backs this up under concurrency.
     const { rows: taken } = await tx.execute(

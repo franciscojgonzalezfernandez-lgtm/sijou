@@ -169,7 +169,7 @@ export async function getPublishedProduct(
     shortDescription: product.shortDescription ?? null,
     description: (product.description as SerializedEditorState | null | undefined) ?? null,
     slugs: slugs as Record<Locale, string>,
-    restockType: product.restockType,
+    restockType: product.restockType ?? "replenishable",
     options,
     variants,
     photos,
