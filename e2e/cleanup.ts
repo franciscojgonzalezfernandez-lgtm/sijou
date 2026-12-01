@@ -29,6 +29,7 @@ interface Doc {
   slug?: string | null;
   sku?: string | null;
   status?: string;
+  kind?: string | null;
   parent?: number | null;
   demoKey?: string | null;
   gallery?: { image?: number | null }[] | null;
@@ -95,8 +96,12 @@ async function removeCreatedSince(context: APIRequestContext, since: string) {
   const report = { deleted: 0, archived: 0, kept: 0 };
   const keptMedia = new Set<number>();
 
-  // Products first: deleting one deletes its variants (CA-8).
-  for (const product of await createdSince(context, "products", since)) {
+  // Products first: deleting one deletes its variants (CA-8). Packs before the rest: a variant
+  // that is still in a pack cannot be deleted (F-015).
+  const products = (await createdSince(context, "products", since)).sort(
+    (a, b) => Number(b.kind === "pack") - Number(a.kind === "pack"),
+  );
+  for (const product of products) {
     if (await remove(context, "products", product.id)) {
       report.deleted++;
       continue;

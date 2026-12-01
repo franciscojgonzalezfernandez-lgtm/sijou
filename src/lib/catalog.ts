@@ -14,14 +14,14 @@ import { type PageOption, type PageVariant, sortByOptions } from "@/domain/produ
 import { contentLocales } from "@/domain/products/readiness";
 import type { RestockType } from "@/domain/products/status";
 import { valuesOf } from "@/domain/products/variant-options";
-import { availableStock, zurichToday } from "@/domain/stock/lots";
+import { isPack } from "@/domain/packs/packs";
 import { promotedPrice } from "@/domain/promotions/price";
 import type { Locale } from "@/i18n/locales";
 import type { Product } from "@/payload-types";
 
 import { categoryTree } from "./navigation";
 import { promotionsForPage, promotionTargets } from "./promotions";
-import { lotsByVariant } from "./stock";
+import { availabilityOf, type PackContentLine, packContents } from "./packs";
 
 export interface ProductPageVariant extends PageVariant {
   /** This variant's own price, «before» price and unit price (F-021 D-4). */
@@ -41,6 +41,8 @@ export interface StoreProduct {
   description: SerializedEditorState | null;
   slugs: Record<Locale, string>;
   restockType: RestockType;
+  /** F-015 CA-5: what a pack contains; empty for any other product. */
+  contents: PackContentLine[];
   /** Attributes with their values' labels in this language, in the admin's order. */
   options: PageOption[];
   /** Active variants in option order; the page opens on `defaultVariant` (D-6). */
@@ -128,15 +130,17 @@ export async function getPublishedProduct(
   const slugs = (all.slug ?? {}) as unknown as Partial<Record<Locale, string>>;
   if (contentLocales.some((l) => !slugs[l])) return null;
 
-  const lots = await lotsByVariant(
-    payload,
-    variantDocs.map((doc) => doc.id),
-  );
-  const today = zurichToday();
+  const pack = isPack(product.kind);
+  const [stock, contents] = await Promise.all([
+    availabilityOf(payload, variantDocs),
+    pack ? packContents(payload, product.components, locale) : [],
+  ]);
+  // F-015: a component's stock change refreshes its packs' pages too (F-021 D-3).
+  if (stock.componentProducts.length) cacheTag(...stock.componentProducts.map(stockTag));
   const options = pageOptions(product.options);
   const variants = sortByOptions(
     variantDocs.map((doc): ProductPageVariant => {
-      const available = availableStock(lots.get(doc.id) ?? [], today);
+      const available = stock.available.get(doc.id) ?? 0;
       return {
         id: doc.id,
         sku: doc.sku,
@@ -169,7 +173,9 @@ export async function getPublishedProduct(
     shortDescription: product.shortDescription ?? null,
     description: (product.description as SerializedEditorState | null | undefined) ?? null,
     slugs: slugs as Record<Locale, string>,
-    restockType: product.restockType,
+    // F-015 CA-7: a sold-out pack promises no restock (no reservation, no «Avísame»).
+    restockType: pack ? "limited" : (product.restockType ?? "replenishable"),
+    contents,
     options,
     variants,
     photos,

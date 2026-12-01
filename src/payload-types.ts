@@ -155,6 +155,10 @@ export interface Product {
   id: number;
   demoKey?: string | null;
   /**
+   * Un pack reúne variantes de otros productos. No se puede cambiar después.
+   */
+  kind?: ('standard' | 'pack') | null;
+  /**
    * Solo los publicados se ven en la tienda.
    */
   status: 'draft' | 'published' | 'hidden' | 'archived';
@@ -162,7 +166,7 @@ export interface Product {
    * Primera publicación. Ordena «novedades primero» en la tienda.
    */
   publishedAt?: string | null;
-  restockType: 'replenishable' | 'limited';
+  restockType?: ('replenishable' | 'limited') | null;
   categories?: (number | Category)[] | null;
   name: string;
   /**
@@ -192,6 +196,16 @@ export interface Product {
     | {
         image: number | Media;
         variants?: (number | Variant)[] | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Variantes de otros productos y cuántas lleva el pack: al menos 2 unidades en total. Si repites una variante, se suma en una línea.
+   */
+  components?:
+    | {
+        variant: number | Variant;
+        quantity: number;
         id?: string | null;
       }[]
     | null;
@@ -742,6 +756,7 @@ export interface PayloadMigration {
  */
 export interface ProductsSelect<T extends boolean = true> {
   demoKey?: T;
+  kind?: T;
   status?: T;
   publishedAt?: T;
   restockType?: T;
@@ -755,6 +770,13 @@ export interface ProductsSelect<T extends boolean = true> {
     | {
         image?: T;
         variants?: T;
+        id?: T;
+      };
+  components?:
+    | T
+    | {
+        variant?: T;
+        quantity?: T;
         id?: T;
       };
   options?:

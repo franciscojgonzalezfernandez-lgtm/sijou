@@ -27,13 +27,13 @@ import { StrikethroughFeatureClient as StrikethroughFeatureClient_e70f5e05f09f93
 import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { NativeRelationship as NativeRelationship_592b3c2c7828e2d987ebafd25a98a545 } from '../../../components/admin/NativeRelationship'
 import { GenerateVariants as GenerateVariants_1404c89798160485600360d7c7bdb8f6 } from '../../../components/admin/GenerateVariants'
 import { ProductReference as ProductReference_c4ff8ac14a7ea0fddd5adb86f9795082 } from '../../../components/admin/ProductReference'
 import { VariantValueSelect as VariantValueSelect_905ca4022f8a41e2e8250787b5b1bdba } from '../../../components/admin/VariantValueSelect'
 import { StockPanel as StockPanel_75c753e6ff40ec490beedc39f4ee815a } from '../../../components/admin/StockPanel'
 import { ZurichDay as ZurichDay_7e4aeb6908e4c6dea5fd76e92f0a420c } from '../../../components/admin/ZurichDay'
 import { DeleteImpact as DeleteImpact_0ee5050373c51326073e1af284aa9d47 } from '../../../components/admin/DeleteImpact'
-import { NativeRelationship as NativeRelationship_592b3c2c7828e2d987ebafd25a98a545 } from '../../../components/admin/NativeRelationship'
 import { ZurichDateTime as ZurichDateTime_3d0a63cd69af695e1558d7d08bb4b75d } from '../../../components/admin/ZurichDateTime'
 import { OrderedRelationship as OrderedRelationship_d89adb9e560369d8202538ba8b7507a7 } from '../../../components/admin/OrderedRelationship'
 import { UploadProgress as UploadProgress_caff6e112440b4dcb78c02005a0ea302 } from '../../../components/admin/UploadProgress'
@@ -73,13 +73,13 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#UnderlineFeatureClient": UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#BoldFeatureClient": BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  "/components/admin/NativeRelationship#NativeRelationship": NativeRelationship_592b3c2c7828e2d987ebafd25a98a545,
   "/components/admin/GenerateVariants#GenerateVariants": GenerateVariants_1404c89798160485600360d7c7bdb8f6,
   "/components/admin/ProductReference#ProductReference": ProductReference_c4ff8ac14a7ea0fddd5adb86f9795082,
   "/components/admin/VariantValueSelect#VariantValueSelect": VariantValueSelect_905ca4022f8a41e2e8250787b5b1bdba,
   "/components/admin/StockPanel#StockPanel": StockPanel_75c753e6ff40ec490beedc39f4ee815a,
   "/components/admin/ZurichDay#ZurichDay": ZurichDay_7e4aeb6908e4c6dea5fd76e92f0a420c,
   "/components/admin/DeleteImpact#DeleteImpact": DeleteImpact_0ee5050373c51326073e1af284aa9d47,
-  "/components/admin/NativeRelationship#NativeRelationship": NativeRelationship_592b3c2c7828e2d987ebafd25a98a545,
   "/components/admin/ZurichDateTime#ZurichDateTime": ZurichDateTime_3d0a63cd69af695e1558d7d08bb4b75d,
   "/components/admin/OrderedRelationship#OrderedRelationship": OrderedRelationship_d89adb9e560369d8202538ba8b7507a7,
   "/components/admin/UploadProgress#UploadProgress": UploadProgress_caff6e112440b4dcb78c02005a0ea302,

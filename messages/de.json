@@ -50,7 +50,10 @@
     "invalid": "Bitte eine gültige Menge wählen.",
     "tooMany": "Nur noch {count}.",
     "unavailable": "Diese Variante ist nicht mehr verfügbar.",
-    "selected": "{variant}: {price}. {stock}"
+    "selected": "{variant}: {price}. {stock}",
+    "contents": "Enthält",
+    "contentQuantity": "{count} ×",
+    "contentName": "{name} ({detail})"
   },
   "Common": {
     "skipToContent": "Zum Inhalt springen",

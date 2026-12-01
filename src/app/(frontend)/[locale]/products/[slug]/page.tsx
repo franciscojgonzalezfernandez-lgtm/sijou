@@ -8,6 +8,7 @@ import { PurchaseForm } from "@/components/product/purchase-form";
 import { VariantPicker } from "@/components/product/variant-picker";
 import { PageShell } from "@/components/shell/page-shell";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { Link } from "@/components/ui/link";
 import { defaultVariant, photosShown } from "@/domain/products/product-page";
 import { buildAlternates, type LocalizedPaths } from "@/i18n/alternates";
 import { isLocale, locales, type Locale } from "@/i18n/locales";
@@ -83,6 +84,44 @@ async function ProductDetails({
   );
 }
 
+/** F-015 CA-5: what a pack contains, each product linked when it has a page of its own. */
+async function PackContents({
+  locale,
+  contents,
+}: {
+  locale: Locale;
+  contents: StoreProduct["contents"];
+}) {
+  if (contents.length === 0) return null;
+  const t = await getTranslations({ locale, namespace: "Product" });
+  return (
+    <section aria-labelledby="contents" className="flex flex-col gap-2">
+      <h2 id="contents" className="type-subtitle text-brand">
+        {t("contents")}
+      </h2>
+      <ul className="type-body flex list-none flex-col gap-1 p-0">
+        {contents.map((line, i) => {
+          const name = line.detail
+            ? t("contentName", { name: line.name, detail: line.detail })
+            : line.name;
+          return (
+            <li key={i}>
+              {t("contentQuantity", { count: line.quantity })}{" "}
+              {line.slug ? (
+                <Link href={{ pathname: "/products/[slug]", params: { slug: line.slug } }}>
+                  {name}
+                </Link>
+              ) : (
+                name
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 const ROOT_ID = "product";
 
 /** The product page (F-022): gallery, variants, price, stock, purchase block and details. */
@@ -129,6 +168,7 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
             {product.shortDescription && (
               <p className="type-body measure">{product.shortDescription}</p>
             )}
+            <PackContents locale={locale} contents={product.contents} />
             {current && <PurchaseForm locale={locale} product={product} current={current} />}
             {product.description && (
               <div className="type-body measure flex flex-col gap-4">

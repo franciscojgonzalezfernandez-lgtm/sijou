@@ -37,7 +37,8 @@ function branchOf(options: Option[], root: Id): Set<Id> {
 /**
  * Single relationship as a native, labelled <select> (F-012, constitution II), for short lists
  * such as categories. `admin.custom.titleField` picks the label (e.g. the virtual breadcrumb);
- * `admin.custom.excludeBranch` leaves out the document itself and its descendants. The server
+ * `admin.custom.excludeBranch` leaves out the document itself and its descendants;
+ * `admin.custom.where` filters the options with REST `where` params (F-015). The server
  * still validates: this only keeps impossible choices off the list.
  */
 export const NativeRelationship: RelationshipFieldClientComponent = ({ field, path, readOnly }) => {
@@ -47,7 +48,7 @@ export const NativeRelationship: RelationshipFieldClientComponent = ({ field, pa
   const [options, setOptions] = useState<Option[] | null>(null);
   const relationTo = Array.isArray(field.relationTo) ? field.relationTo[0] : field.relationTo;
   const custom = field.admin?.custom as
-    { excludeBranch?: boolean; titleField?: string } | undefined;
+    { excludeBranch?: boolean; titleField?: string; where?: Record<string, string> } | undefined;
   const id = `field-${path.replace(/\./g, "__")}-input`;
   const errorId = `${id}-error`;
   const descriptionId = `${id}-description`;
@@ -57,7 +58,12 @@ export const NativeRelationship: RelationshipFieldClientComponent = ({ field, pa
     const controller = new AbortController();
     const collection = config.collections.find((c) => c.slug === relationTo);
     const titleField = custom?.titleField ?? collection?.admin?.useAsTitle ?? "id";
-    const params = new URLSearchParams({ limit: "500", depth: "0", locale: "es" });
+    const params = new URLSearchParams({
+      limit: "500",
+      depth: "0",
+      locale: "es",
+      ...custom?.where,
+    });
     // Same-origin path: the admin can be served from a different host than serverURL (previews).
     fetch(`${config.routes.api}/${relationTo}?${params.toString()}`, {
       credentials: "include",
@@ -82,7 +88,7 @@ export const NativeRelationship: RelationshipFieldClientComponent = ({ field, pa
         if (!controller.signal.aborted) setOptions([]);
       });
     return () => controller.abort();
-  }, [config, relationTo, custom?.titleField]);
+  }, [config, relationTo, custom?.titleField, custom?.where]);
 
   const excluded =
     custom?.excludeBranch && options && documentId !== undefined && documentId !== null

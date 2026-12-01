@@ -10,7 +10,10 @@ import {
   type PayloadRequest,
 } from "payload";
 
+import { componentCheck, unsellableComponents } from "@/lib/packs";
 import { hasMovements } from "@/lib/stock";
+
+import { isPack, MIN_PACK_UNITS, productKindLabels, productKinds } from "@/domain/packs/packs";
 
 import { MAX_PHOTOS, TOO_MANY_PHOTOS } from "@/domain/products/gallery";
 import { isValidPrice } from "@/domain/products/price";
@@ -99,6 +102,10 @@ async function readinessOf(
     all[field] = merged;
   }
 
+  const kind = (pending.kind ?? stored.kind) as string | undefined;
+  const components = "components" in pending ? pending.components : stored.components;
+  const pack = isPack(kind) ? await componentCheck(req.payload, components, req) : null;
+
   const categories = "categories" in pending ? pending.categories : stored.categories;
   const gallery = ("gallery" in pending ? pending.gallery : stored.gallery) as
     { image?: unknown }[] | null | undefined;
@@ -137,6 +144,9 @@ async function readinessOf(
     options: mergedOptions(stored.options, pending.options, locale),
     variants,
     images,
+    ...(pack && {
+      packComponentsValid: pack.errors.length === 0 && pack.units >= MIN_PACK_UNITS,
+    }),
   });
 }
 
@@ -179,6 +189,33 @@ const limitPhotos: CollectionBeforeValidateHook = ({ data }) => {
     throw new APIError(TOO_MANY_PHOTOS, 400, null, true);
   }
   return data;
+};
+
+/**
+ * F-015 CA-2: a pack's components are merged by variant and checked (no pack inside a pack, whole
+ * quantities); the minimum of units is checked when publishing. A pack has no attributes and a
+ * standard product no components.
+ */
+const normalizePack: CollectionBeforeValidateHook = async ({ data, originalDoc, req }) => {
+  const product = data as ProductData | undefined;
+  if (!product) return data;
+  const kind = (originalDoc as ProductData | undefined)?.kind ?? product.kind;
+  if (!isPack(kind as string | undefined)) {
+    if ("components" in product) product.components = [];
+    return product;
+  }
+  if ("options" in product) product.options = [];
+  if (!("components" in product)) return product;
+  const { lines, errors } = await componentCheck(req.payload, product.components, req);
+  if (errors.length > 0) {
+    throw new ValidationError({
+      collection: "products",
+      errors: [{ path: "components", message: errors.join(" ") }],
+      req,
+    });
+  }
+  product.components = lines;
+  return product;
 };
 
 /** F-011 CA-1: valid attribute list, and value codes filled from the Spanish label. */
@@ -274,7 +311,7 @@ export const Products: CollectionConfig = {
   labels: { singular: "Producto", plural: "Productos" },
   admin: {
     useAsTitle: "name",
-    defaultColumns: ["name", "status", "restockType", "updatedAt"],
+    defaultColumns: ["name", "kind", "status", "restockType", "updatedAt"],
     description: "Escribe primero en español. Para publicar, completa los 3 idiomas.",
     // CA-5: archived products leave the default list; filtering by status shows them.
     baseFilter: ({ req }) => {
@@ -371,12 +408,20 @@ export const Products: CollectionConfig = {
               })
             ).docs.map((variant) => variant.sku)
           : [];
+        // F-015 CA-6: components that cannot be sold leave the pack sold out.
+        const blocked = id ? await unsellableComponents(req.payload, Number(id), req) : [];
         return Response.json({
           ready: readiness.ready,
           lines: formatMissing(readiness.missing),
-          notices: inactive.length
-            ? [`Variantes desactivadas (${inactive.length}): ${inactive.join(", ")}.`]
-            : [],
+          notices: [
+            ...(inactive.length
+              ? [`Variantes desactivadas (${inactive.length}): ${inactive.join(", ")}.`]
+              : []),
+            ...blocked.map(
+              (c) =>
+                `Componente no disponible: ${c.sku} (${c.reason === "inactive" ? "variante desactivada" : "producto archivado"}). El pack se ve agotado.`,
+            ),
+          ],
         });
       },
     },
@@ -398,6 +443,22 @@ export const Products: CollectionConfig = {
       admin: {
         position: "sidebar",
         components: { Field: "/components/admin/PublishChecklist#PublishChecklist" },
+      },
+    },
+    {
+      // F-015 D-2: chosen when the product is created, never changed.
+      name: "kind",
+      type: "select",
+      label: "Tipo",
+      // Not `required`: every product made before F-015 is standard, and the column defaults to it.
+      defaultValue: "standard",
+      index: true,
+      options: productKinds.map((value) => ({ value, label: productKindLabels[value] })),
+      access: { update: () => false },
+      admin: {
+        position: "sidebar",
+        description: "Un pack reúne variantes de otros productos. No se puede cambiar después.",
+        components: { Field: NATIVE_SELECT },
       },
     },
     {
@@ -433,7 +494,12 @@ export const Products: CollectionConfig = {
       required: true,
       defaultValue: "replenishable",
       options: restockTypes.map((value) => ({ value, label: restockTypeLabels[value] })),
-      admin: { position: "sidebar", components: { Field: NATIVE_SELECT } },
+      admin: {
+        position: "sidebar",
+        // F-015 CA-7: a pack is never restocked or reserved.
+        condition: (data) => !isPack(data?.kind as string | undefined),
+        components: { Field: NATIVE_SELECT },
+      },
     },
     {
       name: "categories",
@@ -484,12 +550,61 @@ export const Products: CollectionConfig = {
       ],
     },
     {
+      // F-015 CA-2: what the pack contains.
+      name: "components",
+      type: "array",
+      label: "Componentes del pack",
+      labels: { singular: "Componente", plural: "Componentes" },
+      admin: {
+        condition: (data) => isPack(data?.kind as string | undefined),
+        description:
+          "Variantes de otros productos y cuántas lleva el pack: al menos 2 unidades en total. Si repites una variante, se suma en una línea.",
+      },
+      fields: [
+        {
+          type: "row",
+          fields: [
+            {
+              name: "variant",
+              type: "relationship",
+              relationTo: "variants",
+              label: "Variante",
+              required: true,
+              filterOptions: { active: { equals: true }, "product.kind": { not_equals: "pack" } },
+              admin: {
+                width: "70%",
+                custom: {
+                  where: {
+                    "where[active][equals]": "true",
+                    "where[product.kind][not_equals]": "pack",
+                  },
+                },
+                components: {
+                  Field: "/components/admin/NativeRelationship#NativeRelationship",
+                },
+              },
+            },
+            {
+              name: "quantity",
+              type: "number",
+              label: "Cantidad",
+              required: true,
+              defaultValue: 1,
+              min: 1,
+              admin: { width: "30%", step: 1 },
+            },
+          ],
+        },
+      ],
+    },
+    {
       name: "options",
       type: "array",
       label: "Atributos de las variantes",
       labels: { singular: "Atributo", plural: "Atributos" },
       maxRows: ATTRIBUTES.length,
       admin: {
+        condition: (data) => !isPack(data?.kind as string | undefined),
         description:
           "Tamaño, aroma o color: de 0 a 3. Sin atributos, el producto tiene una sola variante. Si quitas un atributo o un valor, sus variantes se desactivan (no se borran).",
       },
@@ -572,7 +687,7 @@ export const Products: CollectionConfig = {
     },
   ],
   hooks: {
-    beforeValidate: [limitPhotos],
+    beforeValidate: [limitPhotos, normalizePack],
     beforeChange: [normalizeOptions, enforcePublishReadiness, stampFirstPublication],
     // CA-8: a product's variants go with it. F-033 blocks this once orders reference them.
     beforeDelete: [

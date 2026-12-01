@@ -224,3 +224,15 @@ describe("publishReadiness with an attribute that has no values yet", () => {
     ]);
   });
 });
+
+describe("publishReadiness for packs (F-015 CA-2)", () => {
+  it("CA-2: a pack needs valid components to publish", () => {
+    expect(publishReadiness({ ...complete(), packComponentsValid: false }).missing).toEqual([
+      { field: "components" },
+    ]);
+    expect(publishReadiness({ ...complete(), packComponentsValid: true }).ready).toBe(true);
+    expect(formatMissing([{ field: "components" }])).toEqual([
+      "Falta que el pack tenga al menos 2 unidades de componentes válidos.",
+    ]);
+  });
+});
