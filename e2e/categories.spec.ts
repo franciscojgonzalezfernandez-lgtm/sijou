@@ -364,8 +364,10 @@ test.describe("F-012 categories and collections in the admin", () => {
           `/es/${rostro.slug.es}/${noche.slug.es}`,
           `/es/${rostro.slug.es}/${aceites.slug.es}`,
         ]) {
-          await visit(page, url);
-          await expect(productLinks(page)).toContainText([`Bálsamo ${tag}`]);
+          // The proxy's category tree can predate `aceites` for a few seconds (category gate).
+          await expectInStore(page, url, async () => {
+            await expect(productLinks(page)).toContainText([`Bálsamo ${tag}`]);
+          });
         }
       });
 
