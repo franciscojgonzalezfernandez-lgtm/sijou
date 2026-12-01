@@ -234,7 +234,7 @@ test.describe("F-011 variants and photos in the admin", () => {
     await test.step("CA-2: EAN, reference price, weight and net quantity on a variant", async () => {
       const variant = lavanda()[0]!;
       await visit(page, `/admin/collections/variants/${variant.id}`, {
-        ready: (p) => p.getByRole("combobox", { name: "Aroma" }),
+        ready: (p) => p.getByRole("combobox", { name: "Aroma", disabled: false }),
       });
       await expect(page.getByRole("combobox", { name: "Aroma" })).toHaveValue("lavanda");
       const wrongEan = await page.request.patch(`/api/variants/${variant.id}`, {

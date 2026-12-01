@@ -17,8 +17,8 @@ import { serverEnv } from "@/env";
  * F-020 D-5: lets the proxy answer a real 404 for a path that is no category. With Cache
  * Components the category page sends its shell (status 200) before it can call `notFound()`, so
  * the check has to run before rendering. The tree is read with one small query and kept in memory
- * for a minute; an unknown path re-reads it (at most every few seconds), so a category created a
- * moment ago is found. Any database problem lets the request through: the page still decides.
+ * for a minute; an unknown path whose last segment is some category's slug re-reads it (at most
+ * every few seconds), so a category created a moment ago is found. Any database problem lets the request through: the page still decides.
  */
 const MAX_AGE_MS = 60_000;
 const MIN_REFRESH_MS = 5_000;
@@ -76,6 +76,15 @@ function refresh(): Promise<void> {
   return loading;
 }
 
+async function slugExists(locale: Locale, slug: string | undefined): Promise<boolean> {
+  if (!slug || !pool) return Boolean(slug);
+  const { rowCount } = await pool.query(
+    "SELECT 1 FROM categories_locales WHERE _locale = $1 AND slug = $2 LIMIT 1",
+    [locale, slug],
+  );
+  return (rowCount ?? 0) > 0;
+}
+
 function exists(locale: Locale, segments: string[]): boolean {
   const node = tree && resolveCategoryPath(tree, locale, segments);
   return Boolean(tree && node && isCategoryVisible(tree, node.id, locale));
@@ -87,6 +96,9 @@ export async function isCategoryPath(locale: Locale, segments: string[]): Promis
     if (!tree || Date.now() - loadedAt > MAX_AGE_MS) await refresh();
     if (exists(locale, segments)) return true;
     if (Date.now() - loadedAt < MIN_REFRESH_MS) return false;
+    // Most unknown paths are no category at all (typos, crawlers): one indexed row tells, and
+    // the whole tree is only re-read when the last segment is some category's slug.
+    if (!(await slugExists(locale, segments.at(-1)))) return false;
     await refresh();
     return exists(locale, segments);
   } catch (error) {

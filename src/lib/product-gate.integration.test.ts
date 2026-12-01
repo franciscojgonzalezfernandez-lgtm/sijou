@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { productRoute } from "./product-gate";
 
@@ -80,5 +80,17 @@ describe("product gate (F-022 D-4)", () => {
       category: [`${tag}-cat-en`],
     });
     expect(await productRoute("en", `${tag}-alone-en`)).toEqual({ kind: "moved", category: null });
+  });
+
+  it("shows a product published after a miss once the miss expires", async () => {
+    const slug = `${tag}-late`;
+    expect(await productRoute("es", `${slug}-es`)).toEqual({ kind: "missing" });
+    await product("published", slug);
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 6_000 });
+    try {
+      expect(await productRoute("es", `${slug}-es`)).toEqual({ kind: "show" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

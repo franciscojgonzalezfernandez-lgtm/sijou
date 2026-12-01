@@ -139,7 +139,7 @@
   - Los pasos de base de datos del build (migrar, datos de prueba, demostración) se ejecutan bajo un bloqueo de Postgres (`scripts/db-lock.ts`), y los E2E de los previews se ejecutan uno detrás de otro.
 - **Consecuencias:**
   - Un PR con migración la aplica en la base compartida, y los demás previews la ven.
-  - Los datos de prueba se acumulan. Si molestan, se restaura la rama `preview` desde `main` (Neon, «Reset from parent»).
+  - Los datos de prueba se acumulan. Cada producto publicado es una página más en cada build y en cada listado, así que el tráfico de Neon crece con ellos (el 30-11-2026 se superó la cuota gratuita de unos 5 GB). Por eso los E2E borran al terminar lo que crearon (`e2e/cleanup.ts`; los productos con historial de stock se archivan) y `scripts/preview-prune.ts` limpia de una vez lo que quede. No se restaura `preview` desde `main`: copiaría datos de producción (personales, tras el lanzamiento) a los previews.
   - Ya no hace falta borrar ramas al cerrar un PR.
 
 ### ADR-16 — Previews en pausa; E2E y Lighthouse en CI con una base local (01-12-2026)

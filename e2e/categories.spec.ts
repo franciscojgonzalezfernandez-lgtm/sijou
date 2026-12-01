@@ -253,7 +253,7 @@ test.describe("F-012 categories and collections in the admin", () => {
       let rostroId = 0;
       await test.step("CA-3: a category only in Spanish cannot be published", async () => {
         await visit(page, "/admin/collections/categories/create?locale=es", {
-          ready: (p) => p.getByRole("combobox", { name: /Categoría superior/ }),
+          ready: (p) => p.getByRole("combobox", { name: /Categoría superior/, disabled: false }),
         });
         await expect(page.getByRole("combobox", { name: /Categoría superior/ })).toBeEnabled();
         await page.getByRole("textbox", { name: /^Nombre/ }).fill(rostro.name.es);
@@ -319,7 +319,7 @@ test.describe("F-012 categories and collections in the admin", () => {
 
         // The parent list never offers the category itself or its subcategories.
         await visit(page, `/admin/collections/categories/${rostroId}`, {
-          ready: (p) => p.getByRole("combobox", { name: /Categoría superior/ }),
+          ready: (p) => p.getByRole("combobox", { name: /Categoría superior/, disabled: false }),
         });
         const parent = page.getByRole("combobox", { name: /Categoría superior/ });
         await expect(parent).toBeEnabled();
@@ -364,8 +364,10 @@ test.describe("F-012 categories and collections in the admin", () => {
           `/es/${rostro.slug.es}/${noche.slug.es}`,
           `/es/${rostro.slug.es}/${aceites.slug.es}`,
         ]) {
-          await visit(page, url);
-          await expect(productLinks(page)).toContainText([`Bálsamo ${tag}`]);
+          // The proxy's category tree can predate `aceites` for a few seconds (category gate).
+          await expectInStore(page, url, async () => {
+            await expect(productLinks(page)).toContainText([`Bálsamo ${tag}`]);
+          });
         }
       });
 

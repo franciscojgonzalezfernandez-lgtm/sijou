@@ -57,7 +57,11 @@ export async function visit(
   page: Page,
   url: string,
   options: {
-    /** Element that proves the page has settled (client redirects, hydration) before auditing. */
+    /**
+     * Element that proves the page has settled (client redirects, hydration) before auditing.
+     * For an admin form, ask for an enabled field (`disabled: false`): Payload first renders the
+     * form greyed out while it initialises, and axe would audit that state.
+     */
     ready?: (page: Page) => Locator;
   } = {},
 ): Promise<void> {

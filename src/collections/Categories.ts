@@ -167,6 +167,9 @@ export const Categories: CollectionConfig = {
       hooks: {
         afterRead: [
           async ({ originalDoc, req }) => {
+            // Admin only: the shop and the build read categories without a user, and the tree
+            // (every category in every language) would be read again on each of those requests.
+            if (!req.user) return null;
             const id = idOf(originalDoc);
             return id === undefined ? "" : breadcrumbLabel(await loadCategoryTree(req, true), id);
           },
