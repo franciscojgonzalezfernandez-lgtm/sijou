@@ -10,6 +10,7 @@ import * as migration_20261129_124454_listings from './20261129_124454_listings'
 import * as migration_20261129_223647_demo_key from './20261129_223647_demo_key';
 import * as migration_20261130_185337_add_promotions from './20261130_185337_add_promotions';
 import * as migration_20261201_161146_add_packs from './20261201_161146_add_packs';
+import * as migration_20261202_105302_add_packaging_kind from './20261202_105302_add_packaging_kind';
 
 export const migrations = [
   {
@@ -70,6 +71,11 @@ export const migrations = [
   {
     up: migration_20261201_161146_add_packs.up,
     down: migration_20261201_161146_add_packs.down,
-    name: '20261201_161146_add_packs'
+    name: '20261201_161146_add_packs',
+  },
+  {
+    up: migration_20261202_105302_add_packaging_kind.up,
+    down: migration_20261202_105302_add_packaging_kind.down,
+    name: '20261202_105302_add_packaging_kind'
   },
 ];

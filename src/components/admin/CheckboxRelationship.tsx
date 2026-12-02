@@ -53,6 +53,11 @@ export const CheckboxRelationship: RelationshipFieldClientComponent = ({
   // An unsaved document has nothing of its own to list yet.
   const shown = sameDocument && (documentId === undefined || documentId === null) ? [] : options;
 
+  // `admin.custom.where`: REST where params that narrow the list (e.g. no packaging, F-016).
+  const whereKey = JSON.stringify(
+    (field.admin?.custom as { where?: Record<string, string> } | undefined)?.where ?? {},
+  );
+
   useEffect(() => {
     const controller = new AbortController();
     const collection = config.collections.find((c) => c.slug === relationTo);
@@ -64,6 +69,9 @@ export const CheckboxRelationship: RelationshipFieldClientComponent = ({
       locale: locale.code,
       "fallback-locale": config.localization ? config.localization.defaultLocale : "",
     });
+    for (const [key, value] of Object.entries(JSON.parse(whereKey) as Record<string, string>)) {
+      params.set(key, value);
+    }
     if (sameDocument) {
       if (documentId === undefined || documentId === null) return () => controller.abort();
       params.set(`where[${sameDocument}][equals]`, String(documentId));
@@ -86,7 +94,7 @@ export const CheckboxRelationship: RelationshipFieldClientComponent = ({
         if (!controller.signal.aborted) setOptions([]);
       });
     return () => controller.abort();
-  }, [config, locale.code, relationTo, sameDocument, documentId]);
+  }, [config, locale.code, relationTo, sameDocument, documentId, whereKey]);
 
   function toggle(id: Id, checked: boolean) {
     const current = (Array.isArray(value) ? value : []).map(idOf).filter((v) => v !== undefined);

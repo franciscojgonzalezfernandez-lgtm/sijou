@@ -49,6 +49,7 @@ export async function componentCheck(
 ): Promise<{ lines: ComponentLine[]; errors: string[]; units: number }> {
   const lines = mergeComponents(componentLines(raw));
   const packVariants = new Set<number>();
+  const packagingVariants = new Set<number>();
   if (lines.length > 0) {
     const { docs: variants } = await payload.find({
       collection: "variants",
@@ -64,20 +65,26 @@ export async function componentCheck(
     const { docs: packs } = productIds.length
       ? await payload.find({
           collection: "products",
-          where: { and: [{ id: { in: productIds } }, { kind: { equals: "pack" } }] },
+          where: { and: [{ id: { in: productIds } }, { kind: { in: ["pack", "packaging"] } }] },
           depth: 0,
           pagination: false,
-          select: {},
+          select: { kind: true },
           req,
         })
       : { docs: [] };
-    const packIds = new Set(packs.map((p) => p.id));
+    const kinds = new Map(packs.map((p) => [p.id, p.kind]));
     for (const variant of variants) {
       const product = idOf(variant.product);
-      if (product !== null && packIds.has(product)) packVariants.add(variant.id);
+      const kind = product === null ? undefined : kinds.get(product);
+      if (kind === "pack") packVariants.add(variant.id);
+      if (kind === "packaging") packagingVariants.add(variant.id);
     }
   }
-  return { lines, errors: componentErrors(lines, packVariants), units: packUnits(lines) };
+  return {
+    lines,
+    errors: componentErrors(lines, packVariants, packagingVariants),
+    units: packUnits(lines),
+  };
 }
 
 interface ComponentState {

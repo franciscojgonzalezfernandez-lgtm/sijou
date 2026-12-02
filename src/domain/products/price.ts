@@ -6,12 +6,15 @@ export function toRappen(chf: number): number {
   return Math.round(chf * 100);
 }
 
-/** True when the CHF amount is positive and has at most 2 decimals. */
-export function isValidPrice(chf: unknown): chf is number {
+/**
+ * True when the CHF amount is positive and has at most 2 decimals. F-016 CA-1: a packaging option
+ * may cost 0 (`allowZero`).
+ */
+export function isValidPrice(chf: unknown, { allowZero = false } = {}): chf is number {
   return (
     typeof chf === "number" &&
     Number.isFinite(chf) &&
-    chf > 0 &&
+    (allowZero ? chf >= 0 : chf > 0) &&
     Math.abs(chf * 100 - Math.round(chf * 100)) < 1e-6
   );
 }

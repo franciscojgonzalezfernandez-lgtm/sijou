@@ -4,7 +4,7 @@ import config from "@payload-config";
 import { cacheTag } from "next/cache";
 import { getPayload, type Payload, type Where } from "payload";
 
-import { CATALOG_TAG, stockTag } from "@/collections/shared";
+import { CATALOG_TAG, shopProductWhere, stockTag } from "@/collections/shared";
 import { SETTINGS_TAG } from "@/globals/Settings";
 import { serverEnv } from "@/env";
 import {
@@ -73,7 +73,7 @@ async function entries(payload: Payload, locale: Locale, where: Where): Promise<
   const { docs } = await payload.find({
     collection: "products",
     locale,
-    where: { and: [where, { status: { equals: "published" } }] },
+    where: { and: [where, shopProductWhere] },
     select: { name: true, slug: true, publishedAt: true },
     depth: 0,
     pagination: false,

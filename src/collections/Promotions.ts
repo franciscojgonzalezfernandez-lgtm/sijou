@@ -47,6 +47,10 @@ function zurichDate(name: string, label: string, description: string): Field {
   };
 }
 
+const NOT_PACKAGING = { kind: { not_equals: "packaging" } } as const;
+
+export const PACKAGING_HAS_NO_PROMOTIONS = "El packaging no lleva promociones.";
+
 function scope(
   name: string,
   relationTo: "products" | "categories" | "product-collections",
@@ -59,7 +63,15 @@ function scope(
     relationTo,
     hasMany: true,
     label,
-    admin: { description, components: { Field: CHECKBOXES } },
+    // F-016: packaging is not a catalogue product and never takes promotions.
+    ...(relationTo === "products" && { filterOptions: NOT_PACKAGING }),
+    admin: {
+      description,
+      components: { Field: CHECKBOXES },
+      ...(relationTo === "products" && {
+        custom: { where: { "where[kind][not_equals]": "packaging" } },
+      }),
+    },
   };
 }
 
@@ -121,7 +133,7 @@ export const Promotions: CollectionConfig = {
   ],
   hooks: {
     beforeValidate: [
-      ({ data, originalDoc, req }) => {
+      async ({ data, originalDoc, req }) => {
         const pending = (data ?? {}) as Data;
         const pick = (field: string): unknown =>
           field in pending ? pending[field] : (originalDoc as Data | undefined)?.[field];
@@ -139,6 +151,19 @@ export const Promotions: CollectionConfig = {
         };
         if (empty("products") && empty("categories") && empty("collections")) {
           errors.push({ path: "products", message: EMPTY_SCOPE });
+        }
+        const products = pick("products");
+        if ("products" in pending && Array.isArray(products) && products.length > 0) {
+          const ids = products.map((p: unknown) =>
+            typeof p === "object" && p !== null ? (p as { id: unknown }).id : p,
+          ) as (number | string)[];
+          const { totalDocs } = await req.payload.count({
+            collection: "products",
+            where: { and: [{ id: { in: ids } }, { kind: { equals: "packaging" } }] },
+            req,
+          });
+          if (totalDocs > 0)
+            errors.push({ path: "products", message: PACKAGING_HAS_NO_PROMOTIONS });
         }
         if (errors.length > 0) throw new ValidationError({ collection: PROMOTIONS, errors, req });
         return data;

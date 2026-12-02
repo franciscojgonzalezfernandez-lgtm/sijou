@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { getPayload } from "payload";
 
 import { checkQuantity, variantFor } from "@/domain/products/product-page";
+import { isVisibleInStore } from "@/domain/products/status";
 import { ATTRIBUTES, type Combination, valuesOf } from "@/domain/products/variant-options";
 import { defaultLocale, isLocale } from "@/i18n/locales";
 import { availabilityOf } from "@/lib/packs";
@@ -34,7 +35,7 @@ export async function addToCart(formData: FormData): Promise<CartResult> {
       collection: "products",
       id: productId,
       depth: 0,
-      select: { status: true },
+      select: { status: true, kind: true },
       disableErrors: true,
     }),
     payload.find({
@@ -44,7 +45,8 @@ export async function addToCart(formData: FormData): Promise<CartResult> {
       pagination: false,
     }),
   ]);
-  if (product?.status !== "published") return unavailable;
+  // F-016: a packaging option is chosen for the whole order, never added as a product.
+  if (!product || !isVisibleInStore(product.status, product.kind)) return unavailable;
 
   const selected: Combination = {};
   for (const attribute of ATTRIBUTES) {

@@ -4,6 +4,7 @@ import {
   type CollectionBeforeChangeHook,
   type CollectionConfig,
   type Field,
+  type PayloadRequest,
 } from "payload";
 
 import { isValidGtin } from "@/domain/products/ean";
@@ -26,6 +27,23 @@ import { auditHooks } from "./audit";
 import { demoKeyField, expireCatalog } from "./shared";
 
 export const HAS_STOCK_HISTORY = "Tiene historial de stock: desactívala en vez de borrarla.";
+
+/** F-016 CA-1: whether a variant belongs to a packaging option (the only one that may cost 0). */
+async function isPackagingProduct(req: PayloadRequest, product: unknown): Promise<boolean> {
+  const id =
+    typeof product === "object" && product !== null ? (product as { id?: unknown }).id : product;
+  if (typeof id !== "number" && typeof id !== "string") return false;
+  const { docs } = await req.payload.find({
+    collection: "products",
+    where: { id: { equals: id } },
+    depth: 0,
+    limit: 1,
+    pagination: false,
+    select: { kind: true },
+    req,
+  });
+  return docs[0]?.kind === "packaging";
+}
 
 /** F-015: a pack's component keeps its variant; remove it from the pack first. */
 export const inPackMessage = (packs: string[]) =>
@@ -189,10 +207,18 @@ export const Variants: CollectionConfig = {
           type: "number",
           label: "Precio (CHF)",
           required: true,
-          min: 0.01,
+          min: 0,
           admin: { step: 0.05, width: "50%" },
-          validate: (value: number | null | undefined) =>
-            isValidPrice(value) ? true : "Precio en CHF mayor que 0, con 2 decimales como máximo.",
+          // F-016 CA-1: only a packaging option may cost 0.
+          validate: async (
+            value: number | null | undefined,
+            { data, req }: { data: Partial<{ product: unknown }>; req: PayloadRequest },
+          ) => {
+            if (value === 0) {
+              if (await isPackagingProduct(req, data.product)) return true;
+            } else if (isValidPrice(value)) return true;
+            return "Precio en CHF mayor que 0, con 2 decimales como máximo.";
+          },
         },
         {
           name: "compareAtPrice",

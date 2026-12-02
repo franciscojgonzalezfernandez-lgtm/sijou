@@ -74,6 +74,8 @@ export interface DemoProduct {
   variants: DemoVariant[];
   /** F-015: a pack, made of variants of products listed before it (keys). Its variant has no lots. */
   components?: { variant: string; quantity: number }[];
+  /** F-016: a packaging option, offered in the cart when published and in stock. */
+  packaging?: true;
 }
 
 export interface DemoCategory {
@@ -542,6 +544,81 @@ const products: DemoProduct[] = [
       { variant: "bath-salt/default", quantity: 2 },
       { variant: "lavender-cream/30-ml", quantity: 1 },
       { variant: "lip-balm/default", quantity: 1 },
+    ],
+  },
+  {
+    key: "cotton-bag",
+    status: "published",
+    restockType: "replenishable",
+    packaging: true,
+    name: demo("Bolsa de algodón", "Cotton bag", "Baumwollbeutel"),
+    slug: slugs("bolsa-de-algodon", "cotton-bag", "baumwollbeutel"),
+    shortDescription: texts(
+      "Bolsa de algodón reutilizable. Packaging de demostración.",
+      "Reusable cotton bag. Demo packaging.",
+      "Wiederverwendbarer Baumwollbeutel. Demo-Verpackung.",
+    ),
+    description: story("packaging"),
+    details: {},
+    categories: [],
+    photos: [{ image: "bowl", variants: [] }],
+    options: [],
+    variants: [
+      {
+        key: "cotton-bag/default",
+        sku: `${DEMO_CODE}PK-BAG`,
+        price: 0,
+        values: {},
+        lots: [{ kind: "none", quantity: 30 }],
+      },
+    ],
+  },
+  {
+    key: "gift-box",
+    status: "published",
+    restockType: "replenishable",
+    packaging: true,
+    name: demo("Caja de regalo", "Gift box", "Geschenkbox"),
+    slug: slugs("caja-de-regalo", "gift-box", "geschenkbox"),
+    shortDescription: texts(
+      "Caja de cartón con lazo. Packaging de demostración.",
+      "Card box with a ribbon. Demo packaging.",
+      "Kartonbox mit Schleife. Demo-Verpackung.",
+    ),
+    description: story("packaging"),
+    details: {},
+    categories: [],
+    photos: [{ image: "jar", variants: [] }],
+    options: [],
+    variants: [
+      {
+        key: "gift-box/default",
+        sku: `${DEMO_CODE}PK-BOX`,
+        price: 6.9,
+        values: {},
+        lots: [{ kind: "none", quantity: 12 }],
+      },
+    ],
+  },
+  {
+    key: "basket",
+    status: "published",
+    restockType: "replenishable",
+    packaging: true,
+    name: demo("Cesta", "Basket", "Korb"),
+    slug: slugs("cesta", "basket", "korb"),
+    shortDescription: texts(
+      "Cesta de mimbre. Sin stock: no se ofrece.",
+      "Wicker basket. Out of stock: not offered.",
+      "Weidenkorb. Nicht vorrätig: wird nicht angeboten.",
+    ),
+    description: story("packaging"),
+    details: {},
+    categories: [],
+    photos: [{ image: "candle", variants: [] }],
+    options: [],
+    variants: [
+      { key: "basket/default", sku: `${DEMO_CODE}PK-BASKET`, price: 24, values: {}, lots: [] },
     ],
   },
   {

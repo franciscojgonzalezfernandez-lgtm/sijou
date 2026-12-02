@@ -33,6 +33,11 @@ export const OrderedRelationship: RelationshipFieldClientComponent = ({
   const label = typeof field.label === "string" ? field.label : path;
   const chosen = (Array.isArray(value) ? value : []).map(idOf).filter((v) => v !== undefined);
 
+  // `admin.custom.where`: REST where params that narrow the list (e.g. no packaging, F-016).
+  const whereKey = JSON.stringify(
+    (field.admin?.custom as { where?: Record<string, string> } | undefined)?.where ?? {},
+  );
+
   useEffect(() => {
     const controller = new AbortController();
     const collection = config.collections.find((c) => c.slug === relationTo);
@@ -43,6 +48,9 @@ export const OrderedRelationship: RelationshipFieldClientComponent = ({
       locale: "es",
       sort: titleField,
     });
+    for (const [key, value] of Object.entries(JSON.parse(whereKey) as Record<string, string>)) {
+      params.set(key, value);
+    }
     // Same-origin path: the admin can be served from a different host than serverURL (previews).
     fetch(`${config.routes.api}/${relationTo}?${params.toString()}`, {
       credentials: "include",
@@ -63,7 +71,7 @@ export const OrderedRelationship: RelationshipFieldClientComponent = ({
         if (!controller.signal.aborted) setTitles(new Map());
       });
     return () => controller.abort();
-  }, [config, relationTo]);
+  }, [config, relationTo, whereKey]);
 
   const title = (id: Id) => titles?.get(id) ?? `#${String(id)}`;
 

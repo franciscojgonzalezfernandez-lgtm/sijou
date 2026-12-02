@@ -27,7 +27,9 @@ function depth(categories: DemoCategory[], category: DemoCategory): number {
  */
 export function missingStates(catalog: DemoCatalog): string[] {
   const { products, categories, collections } = catalog;
-  const published = products.filter((product) => product.status === "published");
+  // F-016: packaging is not a catalogue product, so it never counts for the shop's states.
+  const packaging = products.filter((p) => p.packaging && p.status === "published");
+  const published = products.filter((p) => p.status === "published" && !p.packaging);
   const visible = new Set(
     categories.filter((category) => category.status === "published").map((c) => c.key),
   );
@@ -87,6 +89,8 @@ export function missingStates(catalog: DemoCatalog): string[] {
       collections.some((c) => c.status === "published" && (c.visibleInDays ?? 0) > 0),
     ],
     ["pack", published.some((p) => (p.components?.length ?? 0) > 0)],
+    ["packaging:offered", packaging.some((p) => total(p) > 0)],
+    ["packaging:soldOut", packaging.some((p) => total(p) === 0)],
     [
       "promotion:active",
       catalog.promotions.some((promotion) =>

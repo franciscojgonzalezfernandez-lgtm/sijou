@@ -1,20 +1,27 @@
 /**
  * Predefined packs (F-015). A pack is a product of kind `pack` with a single variant and no lots:
  * its stock comes from its components, and selling it takes stock from each component.
+ * F-016: a packaging option is a product of kind `packaging`, kept out of the shop's catalogue.
  */
 
-export const productKinds = ["standard", "pack"] as const;
+export const productKinds = ["standard", "pack", "packaging"] as const;
 
 export type ProductKind = (typeof productKinds)[number];
 
 export const productKindLabels: Record<ProductKind, string> = {
   standard: "Producto",
   pack: "Pack",
+  packaging: "Packaging",
 };
 
 /** CA-7: packs are never reserved (F-060) and never offer «Avísame» (F-063). */
 export function isPack(kind: string | null | undefined): boolean {
   return kind === "pack";
+}
+
+/** F-016 D-2: packaging options wrap the whole order and never appear in the catalogue. */
+export function isPackaging(kind: string | null | undefined): boolean {
+  return kind === "packaging";
 }
 
 /** CA-2: at least this many units in total. */
@@ -40,6 +47,7 @@ export function mergeComponents(lines: readonly ComponentLine[]): ComponentLine[
 export function componentErrors(
   lines: readonly ComponentLine[],
   packVariants: ReadonlySet<number>,
+  packagingVariants: ReadonlySet<number> = new Set(),
 ): string[] {
   const errors: string[] = [];
   if (lines.some((line) => !Number.isInteger(line.quantity) || line.quantity < 1)) {
@@ -47,6 +55,10 @@ export function componentErrors(
   }
   if (lines.some((line) => packVariants.has(line.variant))) {
     errors.push("Un pack no puede contener otro pack.");
+  }
+  // F-016: packaging wraps an order, it is never part of a pack.
+  if (lines.some((line) => packagingVariants.has(line.variant))) {
+    errors.push("Un pack solo puede contener productos.");
   }
   return errors;
 }

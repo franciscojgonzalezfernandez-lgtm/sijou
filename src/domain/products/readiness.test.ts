@@ -236,3 +236,41 @@ describe("publishReadiness for packs (F-015 CA-2)", () => {
     ]);
   });
 });
+
+describe("publishReadiness for packaging (F-016 CA-1)", () => {
+  function packaging(): ReadinessInput {
+    return {
+      packaging: true,
+      name: inAll((l) => `Caja ${l}`),
+      shortDescription: inAll((l) => `Caja de regalo ${l}`),
+      categoryCount: 0,
+      variants: [{ sku: "PK-BOX", price: 6.9, active: true }],
+      images: [{ alt: inAll((l) => `Caja ${l}`) }],
+    };
+  }
+
+  it("CA-1: needs name, description, photo and price, not slug, long text or category", () => {
+    expect(publishReadiness(packaging())).toEqual({ ready: true, missing: [] });
+  });
+
+  it("CA-1: the price may be 0", () => {
+    const free = { ...packaging(), variants: [{ sku: "PK-BAG", price: 0, active: true }] };
+    expect(publishReadiness(free).ready).toBe(true);
+    expect(publishReadiness({ ...free, packaging: false }).missing).toContainEqual({
+      field: "variant",
+    });
+  });
+
+  it("CA-1: texts and the photo's alternative text in the 3 languages", () => {
+    const { missing } = publishReadiness({
+      ...packaging(),
+      shortDescription: { es: "Caja" },
+      images: [],
+    });
+    expect(missing).toEqual([
+      { field: "shortDescription", locale: "en" },
+      { field: "shortDescription", locale: "de" },
+      { field: "image" },
+    ]);
+  });
+});
