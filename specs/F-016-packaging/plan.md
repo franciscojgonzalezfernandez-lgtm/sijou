@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado (02-12-2026) |
+| Estado | Implementado (02-12-2026, PR #66) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-016-packaging` |
 
@@ -87,3 +87,14 @@ Ninguna.
 - **Un tipo de producto que se cuela en la tienda:** mitigado con un único `shopProductWhere` y pruebas de integración por cada consulta pública. F-023 y F-025 deben usarlo (se anota en sus specs al planificarlas).
 - **`ALTER TYPE … ADD VALUE` dentro de la transacción de la migración:** Postgres lo permite desde la versión 12 si el valor no se usa en la misma transacción; la migración no lo usa.
 - **Panel algo mezclado** (packaging en la lista de productos): mitigado con el filtro por tipo. Si a la clienta le resulta confuso, una vista guardada «Packaging» se puede añadir más adelante sin tocar el modelo.
+
+## Notas de la implementación
+- **Reglas:** `src/domain/packaging/packaging.ts` (`resolvePackaging`, `packagingAmount`, `totalWithPackaging`, `sortPackaging`), al 100 % de ramas. `isPackaging()` en `src/domain/packs/packs.ts`; `isVisibleInStore(status, kind)`; `isValidPrice(precio, { allowZero })`; `publishReadiness` con `packaging: true`.
+- **Corrección sobre el plan (filtro de la tienda):** `shopProductWhere` vive en `src/collections/shared.ts` y no en `src/domain/`, porque es un `Where` de Payload y el dominio no depende del framework. Es **tolerante a `kind` vacío** (`kind ≠ packaging` o `kind` sin valor): la columna admite nulos desde F-015. La puerta de la ficha usa `kind IS DISTINCT FROM 'packaging'` por la misma razón.
+- **Corrección sobre el plan (panel):** no hay filtro rápido nuevo ni texto en la barra lateral: la explicación («se ofrece en el carrito si está publicado y tiene stock») está en la descripción del campo **Tipo**, y la lista ya filtra por tipo con «Filtros». Además de lo previsto, el packaging **no puede entrar en una colección** (`filterOptions` en `product-collections`).
+- **Selectores:** `CheckboxRelationship` y `OrderedRelationship` aceptan `admin.custom.where`, como `NativeRelationship` (F-015): las promociones y las colecciones no ofrecen packaging. El servidor lo rechaza igualmente.
+- **Precio 0:** la validación del precio de la variante consulta el `kind` del producto solo cuando el precio es 0. «Generar variantes» acepta 0 para un packaging.
+- **Servidor:** `src/lib/packaging.ts`: `offeredPackaging(payload, locale)` (lectura sin caché, para el checkout y el webhook), `packagingOptions(locale)` (con caché: `CATALOG_TAG` y el `stockTag` de cada packaging, como mucho una hora) y `resolveChosenPackaging(payload, locale, id)`.
+- **Demostración (D-5):** «Demo · Bolsa de algodón» (0 CHF, 30 u.), «Demo · Caja de regalo» (6,90 CHF, 12 u.) y «Demo · Cesta» (24 CHF, sin stock). Estados nuevos `packaging:offered` y `packaging:soldOut` en `missingStates`; el packaging no cuenta para los estados de la tienda.
+- **Pruebas:** `src/lib/packaging.integration.test.ts` (8 pruebas contra Postgres) y `e2e/packaging.spec.ts` (panel, publicación rechazada y después aceptada con precio 0, lote y stock, selector de componentes de un pack, 404 en la tienda).
+- **Pendiente en otras features (D-1):** elegirlo y verlo en el resumen (F-030), la línea en Stripe (F-032), guardarlo con su precio y llamar a `sell()` con su variante al pagar (F-033), y mostrarlo destacado en el panel y el albarán (F-040). El E2E de la spec («caja de regalo → resumen → panel») se completa allí.
