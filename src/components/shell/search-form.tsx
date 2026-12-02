@@ -5,6 +5,7 @@ import type { Locale } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
 
 import { SearchIcon } from "./icons";
+import { SearchCombobox } from "./search-combobox";
 
 interface Props {
   id: string;
@@ -15,7 +16,10 @@ interface Props {
   defaultValue?: string;
 }
 
-/** A plain GET form to the search page (F-020 CA-1): works without JavaScript. */
+/**
+ * A plain GET form to the search page (F-020 CA-1): works without JavaScript. With it, the field
+ * suggests products while typing (F-023 CA-5).
+ */
 export async function SearchForm({ id, locale, compact = false, label, defaultValue }: Props) {
   const t = await getTranslations({ locale, namespace: "SearchForm" });
   return (
@@ -29,12 +33,10 @@ export async function SearchForm({ id, locale, compact = false, label, defaultVa
         <label htmlFor={id} className={compact ? "sr-only" : "type-label text-ink"}>
           {label ?? t("label")}
         </label>
-        <input
+        <SearchCombobox
           id={id}
-          name="q"
-          type="search"
+          locale={locale}
           defaultValue={defaultValue}
-          autoComplete="off"
           className={
             compact
               ? "border-control bg-raised text-ink min-h-11 w-44 rounded-l-md border px-3 font-sans text-sm xl:w-56"

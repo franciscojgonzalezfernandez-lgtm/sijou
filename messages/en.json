@@ -169,13 +169,18 @@
   },
   "SearchForm": {
     "label": "Search the shop",
-    "submit": "Search"
+    "submit": "Search",
+    "suggestions": "Suggestions",
+    "suggestionCount": "{count, plural, one {# suggestion, use the arrow keys to choose it} other {# suggestions, use the arrow keys to choose}}",
+    "noSuggestions": "No suggestions"
   },
   "Search": {
     "metaTitle": "Search",
     "title": "Search",
-    "soon": "Search is coming soon. In the meantime, you can browse by category:",
-    "results": "Results for “{query}”"
+    "results": "Results for “{query}”",
+    "count": "{count, plural, one {# product} other {# products}}",
+    "noResults": "We found no products for “{query}”. Try another word or browse the categories:",
+    "tooShort": "Type at least 2 letters to search."
   },
   "Account": {
     "metaTitle": "My account",

@@ -169,13 +169,18 @@
   },
   "SearchForm": {
     "label": "Buscar en la tienda",
-    "submit": "Buscar"
+    "submit": "Buscar",
+    "suggestions": "Sugerencias",
+    "suggestionCount": "{count, plural, one {# sugerencia, usa las flechas para elegirla} other {# sugerencias, usa las flechas para elegir}}",
+    "noSuggestions": "Sin sugerencias"
   },
   "Search": {
     "metaTitle": "Buscar",
     "title": "Buscar",
-    "soon": "La búsqueda llega pronto. Mientras tanto, puedes mirar por categorías:",
-    "results": "Resultados para «{query}»"
+    "results": "Resultados para «{query}»",
+    "count": "{count, plural, one {# producto} other {# productos}}",
+    "noResults": "No hemos encontrado productos para «{query}». Prueba con otra palabra o mira por categorías:",
+    "tooShort": "Escribe al menos 2 letras para buscar."
   },
   "Account": {
     "metaTitle": "Mi cuenta",

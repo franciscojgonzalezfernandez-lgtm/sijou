@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { firstParagraph } from "./rich-text";
+import { firstParagraph, plainText } from "./rich-text";
 
 const doc = (...children: unknown[]) => ({ root: { type: "root", children } });
 const p = (...texts: string[]) => ({
@@ -22,5 +22,19 @@ describe("firstParagraph (F-012 SEO description fallback)", () => {
     expect(firstParagraph(null)).toBeNull();
     expect(firstParagraph({})).toBeNull();
     expect(firstParagraph(doc(p(""), 7, { type: "hr" }))).toBeNull();
+  });
+});
+
+describe("plainText (F-023 search index)", () => {
+  const block = (text: string) => ({ type: "paragraph", children: [{ text }] });
+
+  it("joins every block's text", () => {
+    const doc = { root: { children: [block("Con aceite"), block("  "), block("de  lavanda.")] } };
+    expect(plainText(doc)).toBe("Con aceite de lavanda.");
+  });
+
+  it("is empty without a document", () => {
+    expect(plainText(null)).toBe("");
+    expect(plainText({ root: {} })).toBe("");
   });
 });

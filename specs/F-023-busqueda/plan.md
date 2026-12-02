@@ -97,3 +97,11 @@ Ninguna.
 - **Índice desactualizado:** se invalida con `catalog` (productos, categorías y colecciones ya la expiran al guardar). El stock no cambia los resultados, solo las insignias, que vienen de `listingPage()` con sus etiquetas.
 - **Distancia de edición en palabras cortas:** «sal» no tolera errores (evita que «sal» encuentre «sol»). Se ajusta con las pruebas.
 - **Alternativa descartada:** `pg_trgm` + `unaccent` (ver D-1). **Alternativa descartada para CA-5:** Server Action desde la isla (no se puede cachear en la CDN y hace un POST por tecla).
+
+## Notas de la implementación
+- **Primero lo exacto (CA-2):** si algún producto encuentra todas las palabras sin errores, solo se muestran esos; los errores de escritura solo se toleran cuando no hay ninguno. Así «bano» encuentra «Baño» y no también «manos», y «crma» sigue encontrando «crema».
+- El endpoint de sugerencias está en `src/app/(frontend)/api/search/suggest/route.ts`; `getSuggestions()` devuelve nombre y slug y la ruta construye la URL traducida del producto.
+- La isla es `src/components/shell/search-combobox.tsx`. El campo pasa de `searchbox` a `combobox` en la cabecera (escritorio), la página de búsqueda y la 404; en el móvil la cabecera sigue enlazando a la página de búsqueda.
+- `plainText()` (texto de todo un documento Lexical) vive en `src/domain/catalog/rich-text.ts`.
+- Lighthouse CI audita una página de resultados por idioma con el producto de ejemplo (`SEARCH_PATHS`).
+- **Error corregido de paso (fuera de F-023, necesario para sus pruebas):** al guardar un producto **publicado y con fotos**, la comprobación de publicación leía las fotos con `locale: "all"` y dejaba `req.locale` en «all» para el resto del guardado, así que **los cambios de textos en un idioma se perdían sin aviso** (nombre, descripciones, INCI…). `readinessOf()` en `src/collections/Products.ts` ahora restaura el idioma al terminar (`try/finally`). Lo cubre una prueba de integración en `src/lib/search.integration.test.ts`.

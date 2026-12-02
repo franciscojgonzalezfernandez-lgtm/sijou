@@ -84,7 +84,7 @@ test.describe("F-020 header, menu and footer", () => {
         await expect(banner(page).getByRole("link", { name: t.search })).toBeVisible();
       } else {
         await expect(banner(page).getByRole("navigation", { name: t.nav })).toBeVisible();
-        await expect(banner(page).getByRole("searchbox", { name: t.searchLabel })).toBeVisible();
+        await expect(banner(page).getByRole("combobox", { name: t.searchLabel })).toBeVisible();
         await expect(banner(page).getByRole("navigation", { name: t.language })).toBeVisible();
       }
       const footer = page.getByRole("contentinfo");
@@ -221,7 +221,7 @@ test.describe("F-020 error pages", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Seite nicht gefunden");
     await expect(page.getByRole("main").getByRole("link", { name: /Startseite/ })).toBeVisible();
     await expect(
-      page.getByRole("main").getByRole("searchbox", { name: "Oder suchen Sie, was Sie brauchen:" }),
+      page.getByRole("main").getByRole("combobox", { name: "Oder suchen Sie, was Sie brauchen:" }),
     ).toBeVisible();
     await expect(page.getByRole("banner")).toBeVisible();
     await expect(page.getByRole("contentinfo")).toBeVisible();
@@ -251,7 +251,7 @@ test.describe("F-020 minimal pages (D-1, D-4)", () => {
     ).toBeVisible();
     await visit(page, "/es/buscar?q=crema");
     await expect(page.getByRole("heading", { name: "Resultados para «crema»" })).toBeVisible();
-    await expect(page.getByRole("main").getByRole("searchbox")).toHaveValue("crema");
+    await expect(page.getByRole("main").getByRole("combobox")).toHaveValue("crema");
   });
 
   test("offers and featured pages answer in every language", async ({ page }) => {
