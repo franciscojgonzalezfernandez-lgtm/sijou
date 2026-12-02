@@ -101,7 +101,8 @@ export async function ProductGrid({
             )}
           </div>
           <div className="flex flex-col gap-2">
-            <h3 className="type-body font-semibold">
+            {/* Long words (German compounds) wrap instead of widening the two-column phone grid. */}
+            <h3 className="type-body font-semibold wrap-anywhere hyphens-auto">
               <Link
                 variant="nav"
                 href={{ pathname: "/products/[slug]", params: { slug: product.slug } }}
