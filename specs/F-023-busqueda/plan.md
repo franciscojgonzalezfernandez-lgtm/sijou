@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (02-12-2026), pendiente de aprobación |
+| Estado | Aprobado (02-12-2026, con D-1 y D-2) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-023-busqueda` |
 
@@ -76,7 +76,7 @@ Ninguna.
 - [x] **V. Pruebas:** unitarias del dominio al 100 % de ramas; integración del índice contra la base de datos de prueba en los 3 idiomas; E2E de todos los CA en móvil y escritorio con axe.
 - [x] **VI. Seguridad y privacidad:** la consulta es texto (nunca SQL); se recorta a 100 caracteres; sin datos personales; el endpoint no guarda nada.
 - [x] **VII. Simplicidad:** sin extensiones, sin migraciones, sin dependencias; una función pura y una isla.
-- [ ] **IX. Servidor primero:** **excepción D-2** (sugerencias pedidas desde el navegador), pendiente de aprobación.
+- [x] **IX. Servidor primero:** **excepción D-2** (sugerencias pedidas desde el navegador), aprobada por el responsable el 02-12-2026.
 
 ## Pruebas
 - **Unitarias** (`src/domain/search/search.test.ts`): normalización (tildes, mayúsculas, ß, signos), tolerancia por longitud, prefijo, transposición, Y lógico entre palabras, pesos de CA-3, desempate, consulta vacía o de 1 carácter, inyección (`'; drop table`, `<script>`) tratada como texto. Más un caso de rendimiento: 1 000 entradas sintéticas puntuadas en < 50 ms (CA-7).

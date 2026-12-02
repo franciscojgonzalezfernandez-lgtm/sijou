@@ -94,7 +94,8 @@
 - Si la lógica crece (cadenas de reservas, devoluciones), se valora **Vercel Workflow** para procesos duraderos.
 
 ### ADR-08 — Búsqueda
-- **PROPUESTA: búsqueda nativa de Postgres.** `pg_trgm` para tolerar errores de escritura, y `tsvector` por idioma (configuraciones `german`, `english` y `spanish`). Para un catálogo pequeño basta y no añade ningún servicio.
+- **DECIDIDO (02-12-2026, F-023 D-1):** índice en memoria por idioma, cacheado con la etiqueta `catalog`, y distancia de edición por palabra. Sin extensiones ni migraciones; basta para un catálogo de cientos de productos. Lo de abajo queda como alternativa si el catálogo crece.
+- **Alternativa (propuesta inicial): búsqueda nativa de Postgres.** `pg_trgm` para tolerar errores de escritura, y `tsvector` por idioma (configuraciones `german`, `english` y `spanish`). Para un catálogo pequeño basta y no añade ningún servicio.
 - Si el catálogo crece mucho: Algolia o Typesense.
 
 ### ADR-09 — Internacionalización
