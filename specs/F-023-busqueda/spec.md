@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobada (23-11-2026) |
+| Estado | Implementada (02-12-2026, PR pendiente) |
 | Prioridad | P0 |
 | Requisitos PRD | RF-NAV-05; ADR-08 |
 | Depende de | F-010 |

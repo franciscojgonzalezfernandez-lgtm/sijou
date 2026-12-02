@@ -84,9 +84,24 @@ async function readinessOf(
   id: number | string | undefined,
   pending: ProductData = {},
 ): Promise<Readiness> {
-  // Read before the `locale: "all"` lookup below, which sets `req.locale` to "all": the labels
-  // being saved would then be taken as already localized (a product with sizes never published).
+  // Read before the `locale: "all"` lookups below, which set `req.locale` to "all": the labels
+  // being saved would then be taken as already localized (a product with sizes never published),
+  // and the rest of the save would drop every localized field sent in one language (a published
+  // product with photos kept its old texts, F-023). The save goes on in the language being edited.
   const locale = typeof req.locale === "string" ? req.locale : undefined;
+  try {
+    return await readinessIn(req, id, pending, locale);
+  } finally {
+    if (locale !== undefined) req.locale = locale;
+  }
+}
+
+async function readinessIn(
+  req: PayloadRequest,
+  id: number | string | undefined,
+  pending: ProductData,
+  locale: string | undefined,
+): Promise<Readiness> {
   const stored: ProductData = id
     ? ((await req.payload.findByID({
         collection: "products",
@@ -96,8 +111,6 @@ async function readinessOf(
         req,
       })) as unknown as ProductData)
     : {};
-  // The rest of the save goes on in the language being edited.
-  if (locale !== undefined) req.locale = locale;
 
   const all: Record<string, Localized> = {};
   for (const field of LOCALIZED_FIELDS) {

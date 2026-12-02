@@ -46,7 +46,8 @@ export interface Listing {
   total: number;
 }
 
-interface Entry {
+/** A product in a listing's order, before its card is read. */
+export interface Entry {
   id: number;
   name: string;
   publishedAt: string | null;
@@ -121,7 +122,7 @@ async function activeVariants(
  * variant, then reads the cards of that page only. Tags the cache entry with each shown
  * product's stock tag (D-3).
  */
-async function listingPage(
+export async function listingPage(
   payload: Payload,
   locale: Locale,
   ordered: readonly Entry[],
