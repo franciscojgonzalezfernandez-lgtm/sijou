@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (02-12-2026) |
+| Estado | Aprobado (02-12-2026) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-016-packaging` |
 
@@ -52,7 +52,7 @@ F-016 deja hecho y probado el lado del panel y del stock, más las funciones que
 - La barra lateral de un packaging explica: «Publicado: se ofrece en el carrito si tiene stock. Borrador o Archivado: no se ofrece.»
 - La pantalla de lotes y el historial de movimientos no cambian: el packaging aparece con su SKU.
 
-## Decisiones (para aprobar)
+## Decisiones (aprobadas el 02-12-2026)
 - **D-1 (propuesta: la parte del cliente se conecta en las features de compra):** el carrito (F-030) es aún una página vacía, y no hay checkout ni pedidos. F-016 entrega el modelo, el panel, el stock, la exclusión de la tienda y las funciones de oferta, resolución y total, probadas con unitarias e integración contra Postgres. Elegir el packaging (CA-2) y verlo en el resumen (CA-3) se hacen y se prueban en F-030; la línea en Stripe (CA-3) en F-032; guardarlo con su precio y descontar su stock al pagar (CA-4, CA-5) en F-033; y mostrarlo destacado en el panel (CA-4) en F-040. Esas specs ya lo incluyen (F-030 CA-5, F-032 CA-1/2, F-033 CA-3, F-040 CA-3/10). El E2E de la spec («caja de regalo → resumen → panel») se completa en F-033/F-040. *Alternativa:* hacer F-030 antes y F-016 entera después, con el selector incluido.
 - **D-2 (propuesta: el packaging es un producto de tipo `packaging`):** reutiliza el stock de F-013 entero (lotes, FEFO, movimientos, ajustes con motivo, avisos de F-014) en vez de duplicarlo para una colección aparte, que es lo que exige CA-5. El coste es mantener fuera de la tienda un tipo de producto más, y se resuelve con un único filtro. *Alternativa:* una colección `packaging-options` propia, más clara en el panel, pero con lotes y movimientos que tendrían que apuntar a dos colecciones distintas.
 - **D-3 (propuesta: activo = Publicado):** así activar una opción pasa por la misma comprobación de 3 idiomas, foto y precio que publicar un producto, y no hace falta un campo nuevo. *Alternativa:* un interruptor «Activo» propio, que permitiría ofrecer una opción sin textos completos.

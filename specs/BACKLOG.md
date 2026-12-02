@@ -54,7 +54,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | [F-013](./F-013-stock-lotes/spec.md) | **Stock por lotes**: lotes con caducidad, consumo FEFO, historial de movimientos, ajustes manuales con motivo | RF-STK-01/02/05/06/08 | F-011 | P0 | ✅ |
 | [F-014](./F-014-automatizaciones-stock/spec.md) | **Automatizaciones de stock y Ofertas**: lotes próximos a caducar pasan a "Ofertas", retirada al caducar (cron), avisos de caducidad y de stock bajo | RF-STK-03/07, RF-PED-08 | F-013, F-006 | P0 | 📝 |
 | [F-015](./F-015-packs/spec.md) | **Packs predefinidos**: componentes, stock calculado, descuento de los componentes al vender | RF-CAT-07 | F-013 | P0 | ✅ |
-| [F-016](./F-016-packaging/spec.md) | **Opciones de packaging** para el pedido | RF-CAT-08 | F-010 | P0 | 📐 |
+| [F-016](./F-016-packaging/spec.md) | **Opciones de packaging** para el pedido | RF-CAT-08 | F-010 | P0 | 🔨 |
 | [F-017](./F-017-promociones/spec.md) | **Promociones automáticas** (%, importe fijo; producto, categoría o colección; fechas) y **esquema de códigos de descuento** (sin interfaz) | RF-CHK-06/07 | F-012 | P0 | ✅ |
 | [F-018](./F-018-configuracion-auditoria/spec.md) | **Configuración y auditoría**: ajustes generales del panel, registro de auditoría | RF-ADM-03/04 | F-002 | P0 | ✅ |
 
