@@ -56,7 +56,10 @@ export const ProductCollections: CollectionConfig = {
       relationTo: "products",
       hasMany: true,
       label: "Productos",
+      // F-016: packaging is not a catalogue product.
+      filterOptions: { kind: { not_equals: "packaging" } },
       admin: {
+        custom: { where: { "where[kind][not_equals]": "packaging" } },
         description: "En este orden se muestran en la tienda.",
         components: { Field: "/components/admin/OrderedRelationship#OrderedRelationship" },
       },

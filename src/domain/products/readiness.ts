@@ -31,6 +31,11 @@ export interface ReadinessInput {
   images: readonly ReadinessImage[];
   /** F-015 CA-2: for a pack, whether its components are valid (2 units or more, no errors). */
   packComponentsValid?: boolean;
+  /**
+   * F-016 CA-1: a packaging option has no page in the shop, so it needs no slug, long description
+   * or category, and its price may be 0.
+   */
+  packaging?: boolean;
 }
 
 export type LocalizedField =
@@ -63,6 +68,7 @@ function nodeHasText(node: unknown): boolean {
 }
 
 const TEXT_FIELDS = ["name", "slug", "shortDescription"] as const;
+const PACKAGING_TEXT_FIELDS = ["name", "shortDescription"] as const;
 
 /**
  * F-010 CA-2 and F-011: a product can be published only when name, slug, short and long description exist
@@ -71,12 +77,13 @@ const TEXT_FIELDS = ["name", "slug", "shortDescription"] as const;
  */
 export function publishReadiness(product: ReadinessInput): Readiness {
   const missing: MissingItem[] = [];
+  const packaging = product.packaging === true;
 
   for (const locale of contentLocales) {
-    for (const field of TEXT_FIELDS) {
+    for (const field of packaging ? PACKAGING_TEXT_FIELDS : TEXT_FIELDS) {
       if (!hasText(product[field]?.[locale])) missing.push({ field, locale });
     }
-    if (isRichTextEmpty(product.description?.[locale])) {
+    if (!packaging && isRichTextEmpty(product.description?.[locale])) {
       missing.push({ field: "description", locale });
     }
     if (product.images.some((image) => !hasText(image.alt?.[locale]))) {
@@ -88,10 +95,12 @@ export function publishReadiness(product: ReadinessInput): Readiness {
     }
   }
 
-  if (product.categoryCount < 1) missing.push({ field: "category" });
+  if (!packaging && product.categoryCount < 1) missing.push({ field: "category" });
   const active = product.variants.filter((variant) => variant.active !== false);
   const matching = active.filter((variant) => variantMatchesOptions(variant, product.options));
-  const sellable = matching.some((variant) => hasText(variant.sku) && isValidPrice(variant.price));
+  const sellable = matching.some(
+    (variant) => hasText(variant.sku) && isValidPrice(variant.price, { allowZero: packaging }),
+  );
   if (!sellable) missing.push({ field: "variant" });
   // F-011: an active variant must have one valid value per attribute the product uses.
   if (matching.length < active.length) missing.push({ field: "variantOptions" });

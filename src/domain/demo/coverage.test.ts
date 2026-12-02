@@ -46,6 +46,8 @@ describe("demo catalogue coverage (F-008)", () => {
       "collection:visible",
       "collection:future",
       "pack",
+      "packaging:offered",
+      "packaging:soldOut",
       "promotion:active",
     ]);
   });

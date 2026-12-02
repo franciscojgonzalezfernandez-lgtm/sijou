@@ -394,6 +394,7 @@ class DemoWriter {
   }
 
   private packFields(product: DemoProduct) {
+    if (product.packaging) return { kind: "packaging" as const };
     return product.components
       ? { kind: "pack" as const, components: this.componentsOf(product) }
       : {};

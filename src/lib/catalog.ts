@@ -5,7 +5,7 @@ import type { SerializedEditorState } from "@payloadcms/richtext-lexical/lexical
 import { cacheLife, cacheTag } from "next/cache";
 import { getPayload } from "payload";
 
-import { CATALOG_TAG, stockTag } from "@/collections/shared";
+import { CATALOG_TAG, shopProductWhere, stockTag } from "@/collections/shared";
 import { serverEnv } from "@/env";
 import { type CardPrice, cardPrice } from "@/domain/catalog/listing";
 import { buildBreadcrumbs, type Crumb, isCategoryVisible } from "@/domain/catalog/tree";
@@ -95,7 +95,7 @@ export async function getPublishedProduct(
   const { docs } = await payload.find({
     collection: "products",
     locale,
-    where: { and: [{ slug: { equals: slug } }, { status: { equals: "published" } }] },
+    where: { and: [{ slug: { equals: slug } }, shopProductWhere] },
     depth: 1,
     limit: 1,
     pagination: false,
@@ -201,7 +201,7 @@ export async function getPublishedSlugs(locale: Locale): Promise<string[]> {
   const { docs } = await payload.find({
     collection: "products",
     locale,
-    where: { status: { equals: "published" } },
+    where: shopProductWhere,
     select: { slug: true },
     depth: 0,
     pagination: false,

@@ -155,9 +155,9 @@ export interface Product {
   id: number;
   demoKey?: string | null;
   /**
-   * Un pack reúne variantes de otros productos. No se puede cambiar después.
+   * Un pack reúne variantes de otros productos. Un packaging envuelve el pedido entero: se ofrece en el carrito si está publicado y tiene stock. No se puede cambiar después.
    */
-  kind?: ('standard' | 'pack') | null;
+  kind?: ('standard' | 'pack' | 'packaging') | null;
   /**
    * Solo los publicados se ven en la tienda.
    */
@@ -173,6 +173,9 @@ export interface Product {
    * Se genera a partir del nombre si lo dejas vacío. Una por idioma.
    */
   slug?: string | null;
+  /**
+   * Para un packaging, es la descripción que ve el cliente al elegirlo.
+   */
   shortDescription?: string | null;
   description?: {
     root: {

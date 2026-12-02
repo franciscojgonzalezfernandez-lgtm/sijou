@@ -20,9 +20,12 @@ export const restockTypeLabels: Record<RestockType, string> = {
   limited: "Edición limitada",
 };
 
-/** CA-5: only published products reach the shop, whatever their stock (CA-9). */
-export function isVisibleInStore(status: string | null | undefined): boolean {
-  return status === "published";
+/**
+ * CA-5: only published products reach the shop, whatever their stock (CA-9). F-016: a packaging
+ * option is never a catalogue product, even when published (published = offered in the cart).
+ */
+export function isVisibleInStore(status: string | null | undefined, kind?: string | null): boolean {
+  return status === "published" && kind !== "packaging";
 }
 
 /**

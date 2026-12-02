@@ -8,12 +8,19 @@ import {
   type CollectionBeforeValidateHook,
   type CollectionConfig,
   type PayloadRequest,
+  type TextField,
 } from "payload";
 
 import { componentCheck, unsellableComponents } from "@/lib/packs";
 import { hasMovements } from "@/lib/stock";
 
-import { isPack, MIN_PACK_UNITS, productKindLabels, productKinds } from "@/domain/packs/packs";
+import {
+  isPack,
+  isPackaging,
+  MIN_PACK_UNITS,
+  productKindLabels,
+  productKinds,
+} from "@/domain/packs/packs";
 
 import { MAX_PHOTOS, TOO_MANY_PHOTOS } from "@/domain/products/gallery";
 import { isValidPrice } from "@/domain/products/price";
@@ -144,6 +151,7 @@ async function readinessOf(
     options: mergedOptions(stored.options, pending.options, locale),
     variants,
     images,
+    packaging: isPackaging(kind),
     ...(pack && {
       packComponentsValid: pack.errors.length === 0 && pack.units >= MIN_PACK_UNITS,
     }),
@@ -191,6 +199,10 @@ const limitPhotos: CollectionBeforeValidateHook = ({ data }) => {
   return data;
 };
 
+/** F-016 D-3: a packaging option is offered (published) or not (draft, archived); never hidden. */
+export const PACKAGING_NOT_HIDDEN =
+  "Un packaging no puede estar oculto: déjalo en borrador para dejar de ofrecerlo.";
+
 /**
  * F-015 CA-2: a pack's components are merged by variant and checked (no pack inside a pack, whole
  * quantities); the minimum of units is checked when publishing. A pack has no attributes and a
@@ -200,6 +212,20 @@ const normalizePack: CollectionBeforeValidateHook = async ({ data, originalDoc, 
   const product = data as ProductData | undefined;
   if (!product) return data;
   const kind = (originalDoc as ProductData | undefined)?.kind ?? product.kind;
+  if (isPackaging(kind as string | undefined)) {
+    // F-016: no page in the shop, so no categories, attributes or components.
+    if (product.status === "hidden") {
+      throw new ValidationError({
+        collection: "products",
+        errors: [{ path: "status", message: PACKAGING_NOT_HIDDEN }],
+        req,
+      });
+    }
+    for (const field of ["categories", "options", "components"] as const) {
+      if (field in product) product[field] = [];
+    }
+    return product;
+  }
   if (!isPack(kind as string | undefined)) {
     if ("components" in product) product.components = [];
     return product;
@@ -305,6 +331,20 @@ const audit = auditHooks({
   },
 });
 
+function isPackagingData(data: Partial<ProductData> | undefined): boolean {
+  return isPackaging(data?.kind as string | undefined);
+}
+
+/** Neither a pack (F-015) nor a packaging option (F-016). */
+function isStandard(data: Partial<ProductData> | undefined): boolean {
+  const kind = data?.kind as string | undefined;
+  return !isPack(kind) && !isPackaging(kind);
+}
+
+function withCondition(field: TextField, condition: (data: Partial<ProductData>) => boolean) {
+  return { ...field, admin: { ...field.admin, condition } } satisfies TextField;
+}
+
 /** Products (F-010). Localized texts, lifecycle status and the publish rule. */
 export const Products: CollectionConfig = {
   slug: "products",
@@ -332,19 +372,27 @@ export const Products: CollectionConfig = {
         const id = req.routeParams?.id as string | undefined;
         const body = (req.json ? await req.json().catch(() => ({})) : {}) as { price?: unknown };
         const price = Number(body.price);
-        if (!id || !isValidPrice(price)) {
+        const product = id
+          ? await req.payload.findByID({
+              collection: "products",
+              id,
+              depth: 0,
+              locale: "es",
+              req,
+            })
+          : null;
+        // F-016 CA-1: a packaging option may be free.
+        const packaging = isPackaging(product?.kind);
+        if (!product || !isValidPrice(price, { allowZero: packaging })) {
           return Response.json(
-            { error: "Indica un precio en CHF mayor que 0, con 2 decimales como máximo." },
+            {
+              error: packaging
+                ? "Indica un precio en CHF de 0 o más, con 2 decimales como máximo."
+                : "Indica un precio en CHF mayor que 0, con 2 decimales como máximo.",
+            },
             { status: 400 },
           );
         }
-        const product = await req.payload.findByID({
-          collection: "products",
-          id,
-          depth: 0,
-          locale: "es",
-          req,
-        });
         const options = (product.options ?? []) as ProductOption[];
         const variants = (
           await req.payload.find({
@@ -457,7 +505,8 @@ export const Products: CollectionConfig = {
       access: { update: () => false },
       admin: {
         position: "sidebar",
-        description: "Un pack reúne variantes de otros productos. No se puede cambiar después.",
+        description:
+          "Un pack reúne variantes de otros productos. Un packaging envuelve el pedido entero: se ofrece en el carrito si está publicado y tiene stock. No se puede cambiar después.",
         components: { Field: NATIVE_SELECT },
       },
     },
@@ -496,8 +545,8 @@ export const Products: CollectionConfig = {
       options: restockTypes.map((value) => ({ value, label: restockTypeLabels[value] })),
       admin: {
         position: "sidebar",
-        // F-015 CA-7: a pack is never restocked or reserved.
-        condition: (data) => !isPack(data?.kind as string | undefined),
+        // F-015 CA-7: a pack is never restocked or reserved. F-016: packaging is not in the shop.
+        condition: (data) => isStandard(data),
         components: { Field: NATIVE_SELECT },
       },
     },
@@ -509,18 +558,28 @@ export const Products: CollectionConfig = {
       label: "Categorías",
       admin: {
         position: "sidebar",
+        condition: (data) => !isPackagingData(data),
         components: { Field: "/components/admin/CheckboxRelationship#CheckboxRelationship" },
       },
     },
     { name: "name", type: "text", label: "Nombre", localized: true, required: true },
-    slugField("products"),
+    withCondition(slugField("products"), (data) => !isPackagingData(data)),
     {
       name: "shortDescription",
       type: "textarea",
       label: "Descripción corta",
       localized: true,
+      admin: {
+        description: "Para un packaging, es la descripción que ve el cliente al elegirlo.",
+      },
     },
-    { name: "description", type: "richText", label: "Descripción larga", localized: true },
+    {
+      name: "description",
+      type: "richText",
+      label: "Descripción larga",
+      localized: true,
+      admin: { condition: (data) => !isPackagingData(data) },
+    },
     {
       name: "gallery",
       type: "array",
@@ -570,13 +629,13 @@ export const Products: CollectionConfig = {
               relationTo: "variants",
               label: "Variante",
               required: true,
-              filterOptions: { active: { equals: true }, "product.kind": { not_equals: "pack" } },
+              filterOptions: { active: { equals: true }, "product.kind": { equals: "standard" } },
               admin: {
                 width: "70%",
                 custom: {
                   where: {
                     "where[active][equals]": "true",
-                    "where[product.kind][not_equals]": "pack",
+                    "where[product.kind][equals]": "standard",
                   },
                 },
                 components: {
@@ -604,7 +663,7 @@ export const Products: CollectionConfig = {
       labels: { singular: "Atributo", plural: "Atributos" },
       maxRows: ATTRIBUTES.length,
       admin: {
-        condition: (data) => !isPack(data?.kind as string | undefined),
+        condition: (data) => isStandard(data),
         description:
           "Tamaño, aroma o color: de 0 a 3. Sin atributos, el producto tiene una sola variante. Si quitas un atributo o un valor, sus variantes se desactivan (no se borran).",
       },
@@ -669,7 +728,7 @@ export const Products: CollectionConfig = {
     {
       type: "collapsible",
       label: "Información del producto",
-      admin: { initCollapsed: true },
+      admin: { initCollapsed: true, condition: (data) => !isPackagingData(data) },
       fields: [
         { name: "inci", type: "textarea", label: "Ingredientes (INCI)", localized: true },
         { name: "usage", type: "textarea", label: "Modo de uso", localized: true },

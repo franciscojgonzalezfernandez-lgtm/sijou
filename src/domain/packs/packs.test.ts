@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   componentErrors,
   isPack,
+  isPackaging,
   isSellableComponent,
   mergeComponents,
   packStock,
@@ -135,5 +136,21 @@ describe("selling a pack (F-015 CA-4, D-4)", () => {
   it("refuses a quantity that is not a positive integer", () => {
     expect(() => packTakes([{ variant: 1, quantity: 2 }], 0)).toThrow(RangeError);
     expect(() => packTakes([{ variant: 1, quantity: 2 }], 1.5)).toThrow(RangeError);
+  });
+});
+
+describe("packaging inside packs (F-016)", () => {
+  it("a pack cannot contain a packaging option", () => {
+    expect(componentErrors([{ variant: 7, quantity: 1 }], new Set(), new Set([7]))).toEqual([
+      "Un pack solo puede contener productos.",
+    ]);
+  });
+
+  it("tells packaging apart from packs and products", () => {
+    expect([isPackaging("packaging"), isPackaging("pack"), isPackaging(null)]).toEqual([
+      true,
+      false,
+      false,
+    ]);
   });
 });

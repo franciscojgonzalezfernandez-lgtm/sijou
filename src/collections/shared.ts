@@ -1,5 +1,5 @@
 import { revalidateTag } from "next/cache";
-import type { CollectionSlug, TextField, Validate } from "payload";
+import type { CollectionSlug, TextField, Validate, Where } from "payload";
 
 import { slugify } from "@/domain/products/slug";
 
@@ -93,4 +93,16 @@ export const demoKeyField: TextField = {
   unique: true,
   admin: { hidden: true },
   access: { create: () => false, update: () => false },
+};
+
+/**
+ * The same rule as a query filter (`isVisibleInStore`), for every public read of products: the
+ * product page, the listings, and later search (F-023) and the sitemap (F-025).
+ */
+export const shopProductWhere: Where = {
+  and: [
+    { status: { equals: "published" } },
+    // `kind` may be null on rows written before F-015: they are standard products.
+    { or: [{ kind: { not_equals: "packaging" } }, { kind: { exists: false } }] },
+  ],
 };

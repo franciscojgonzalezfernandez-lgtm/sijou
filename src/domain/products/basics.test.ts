@@ -38,11 +38,22 @@ describe("prices", () => {
   ])("isValidPrice(%s) → %s", (value, expected) => {
     expect(isValidPrice(value)).toBe(expected);
   });
+
+  it("F-016 CA-1: a packaging price may be 0, never negative", () => {
+    expect(isValidPrice(0, { allowZero: true })).toBe(true);
+    expect(isValidPrice(6.9, { allowZero: true })).toBe(true);
+    expect(isValidPrice(-0.05, { allowZero: true })).toBe(false);
+  });
 });
 
 describe("isVisibleInStore (F-010 CA-5)", () => {
   it("shows only published products", () => {
     expect(productStatuses.filter((status) => isVisibleInStore(status))).toEqual(["published"]);
+    expect(isVisibleInStore("published", "pack")).toBe(true);
+  });
+
+  it("F-016: a packaging option never reaches the catalogue, even published", () => {
+    expect(isVisibleInStore("published", "packaging")).toBe(false);
     expect(isVisibleInStore(undefined)).toBe(false);
   });
 });

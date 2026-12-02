@@ -57,7 +57,7 @@ async function load(locale: Locale, slug: string): Promise<Entry | undefined> {
        WHERE r.parent_id = p.id AND r.path = 'categories' AND r.categories_id IS NOT NULL
       ) AS categories
     FROM products p JOIN products_locales l ON l._parent_id = p.id
-    WHERE l._locale = $1 AND l.slug = $2
+    WHERE l._locale = $1 AND l.slug = $2 AND p.kind IS DISTINCT FROM 'packaging'
     LIMIT 1`,
     [locale, slug],
   );
