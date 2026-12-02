@@ -27,6 +27,29 @@ test.describe("admin panel", () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   });
 
+  test("without a session: a real redirect, and the login form is in the server HTML", async ({
+    request,
+  }) => {
+    const response = await request.get("/admin/collections/products?page=2", { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    expect(response.headers()["location"]).toMatch(
+      /\/admin\/login\?redirect=%2Fadmin%2Fcollections%2Fproducts%3Fpage%3D2$/,
+    );
+    // Painted before any JavaScript runs (the RSC payload spells it `["$","form"`).
+    expect(await (await request.get("/admin/login")).text()).toContain("<form");
+  });
+
+  test("baseline security headers on the shop and the panel", async ({ request }) => {
+    for (const path of ["/es", "/admin/login"]) {
+      const headers = (await request.get(path)).headers();
+      expect(headers["x-content-type-options"], path).toBe("nosniff");
+      expect(headers["referrer-policy"], path).toBe("strict-origin-when-cross-origin");
+      expect(headers["x-frame-options"], path).toBe("SAMEORIGIN");
+      expect(headers["permissions-policy"], path).toContain("camera=()");
+      expect(headers["content-security-policy"], path).toContain("frame-ancestors 'self'");
+    }
+  });
+
   test("signing in from the login form opens the dashboard once, with no redirect loop", async ({
     page,
     browser,

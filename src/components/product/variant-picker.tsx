@@ -78,22 +78,33 @@ export function VariantPicker({
       }
     };
 
-    // CA-4: `?v={sku}` opens on that variant; an unknown one keeps the default.
+    const checked = (): Combination => {
+      const selected: Combination = {};
+      for (const radio of radios) {
+        if (radio.checked) selected[radio.name as Attribute] = radio.value;
+      }
+      return selected;
+    };
+
+    // CA-4: `?v={sku}` opens on that variant; an unknown one keeps the default. Without it, a
+    // value chosen before this island hydrated (or restored by the browser) is kept, so the
+    // radios and the visible price, stock and photos never disagree.
     const fromUrl = variantBySku(
       variants,
       new URLSearchParams(window.location.search).get("v"),
       null,
     );
-    if (fromUrl) show(fromUrl, false);
+    const fromRadios = fromUrl ? null : variantFor(variants, checked());
+    const initial = fromUrl ?? fromRadios;
+    const shownPanel = root.querySelector<HTMLElement>("[data-panel]:not([hidden])");
+    if (initial && (fromUrl || shownPanel?.dataset.panel !== String(initial.id))) {
+      show(initial, false);
+    }
 
     const onChange = (event: Event) => {
       const changed = event.target as HTMLInputElement;
       if (changed.type !== "radio") return;
-      const selected: Combination = {};
-      for (const radio of radios) {
-        if (radio.checked) selected[radio.name as Attribute] = radio.value;
-      }
-      const variant = variantFor(variants, selected, changed.name as Attribute);
+      const variant = variantFor(variants, checked(), changed.name as Attribute);
       if (variant) show(variant, true);
     };
 

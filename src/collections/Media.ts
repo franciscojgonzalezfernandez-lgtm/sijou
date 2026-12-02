@@ -35,14 +35,22 @@ export const Media: CollectionConfig = {
       withoutEnlargement: true,
       formatOptions: webp,
     })),
-    adminThumbnail: "w480",
+    // The size's own URL: on Vercel Blob it points straight at the file. The named-size form
+    // builds `/api/media/file/...`, which has no file to serve with `disablePayloadAccessControl`.
+    adminThumbnail: ({ doc }) => {
+      const sizes = doc.sizes as Record<string, { url?: string | null }> | undefined;
+      return sizes?.w480?.url ?? (doc.url as string | undefined) ?? null;
+    },
   },
   fields: [
     demoKeyField,
     {
       name: "uploadProgress",
       type: "ui",
-      admin: { components: { Field: "/components/admin/UploadProgress#UploadProgress" } },
+      admin: {
+        components: { Field: "/components/admin/UploadProgress#UploadProgress" },
+        disableListColumn: true,
+      },
     },
     {
       name: "alt",
