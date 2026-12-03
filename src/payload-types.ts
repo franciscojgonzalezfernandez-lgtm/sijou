@@ -79,6 +79,7 @@ export interface Config {
     media: Media;
     users: User;
     'audit-log': AuditLog;
+    'slug-history': SlugHistory;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -102,6 +103,7 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
+    'slug-history': SlugHistorySelect<false> | SlugHistorySelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -192,6 +194,16 @@ export interface Product {
     };
     [k: string]: unknown;
   } | null;
+  seo?: {
+    /**
+     * Si lo dejas vacío, se usa «nombre · Sijôu». Google muestra unos 60 caracteres.
+     */
+    title?: string | null;
+    /**
+     * Si la dejas vacía, se usa la descripción corta. Google muestra unos 155 caracteres.
+     */
+    description?: string | null;
+  };
   /**
    * Hasta 10. La primera es la principal. Reordénalas arrastrando o con el menú de cada foto. Marca las variantes que muestra cada foto; sin marcar, vale para todas.
    */
@@ -360,6 +372,14 @@ export interface Media {
       filename?: string | null;
     };
     w1440?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    og?: {
       url?: string | null;
       width?: number | null;
       height?: number | null;
@@ -649,6 +669,19 @@ export interface AuditLog {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-history".
+ */
+export interface SlugHistory {
+  id: number;
+  kind: 'product' | 'category' | 'collection';
+  locale: string;
+  slug: string;
+  doc: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -768,6 +801,12 @@ export interface ProductsSelect<T extends boolean = true> {
   slug?: T;
   shortDescription?: T;
   description?: T;
+  seo?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
   gallery?:
     | T
     | {
@@ -1017,6 +1056,16 @@ export interface MediaSelect<T extends boolean = true> {
               filesize?: T;
               filename?: T;
             };
+        og?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
       };
 }
 /**
@@ -1056,6 +1105,18 @@ export interface AuditLogSelect<T extends boolean = true> {
   action?: T;
   locale?: T;
   changes?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-history_select".
+ */
+export interface SlugHistorySelect<T extends boolean = true> {
+  kind?: T;
+  locale?: T;
+  slug?: T;
+  doc?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

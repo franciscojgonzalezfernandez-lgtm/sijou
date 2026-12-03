@@ -51,6 +51,7 @@ import { suggestSku } from "@/domain/products/sku";
 
 import { auditHooks } from "./audit";
 import { demoKeyField, expireCatalog, slugField } from "./shared";
+import { rememberOldSlug } from "./SlugHistory";
 
 // Accessible replacements for Payload's react-select widgets (constitution II).
 const NATIVE_SELECT = "/components/admin/NativeSelect#NativeSelect";
@@ -594,6 +595,35 @@ export const Products: CollectionConfig = {
       admin: { condition: (data) => !isPackagingData(data) },
     },
     {
+      // F-025 CA-1 (plan D-2): optional, to rank better; empty means automatic.
+      name: "seo",
+      type: "group",
+      label: "SEO",
+      admin: { condition: (data) => !isPackagingData(data) },
+      fields: [
+        {
+          name: "title",
+          type: "text",
+          label: "Título SEO",
+          localized: true,
+          admin: {
+            description:
+              "Si lo dejas vacío, se usa «nombre · Sijôu». Google muestra unos 60 caracteres.",
+          },
+        },
+        {
+          name: "description",
+          type: "textarea",
+          label: "Descripción SEO",
+          localized: true,
+          admin: {
+            description:
+              "Si la dejas vacía, se usa la descripción corta. Google muestra unos 155 caracteres.",
+          },
+        },
+      ],
+    },
+    {
       name: "gallery",
       type: "array",
       label: "Fotos",
@@ -790,6 +820,7 @@ export const Products: CollectionConfig = {
       },
     ],
     afterChange: [
+      rememberOldSlug("product"),
       // F-011 edge case: variants that use a removed attribute or value are switched off.
       async ({ doc, previousDoc, req }) => {
         const removed = affectedByRemoval(

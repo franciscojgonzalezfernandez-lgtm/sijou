@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { responsiveImage, sameOriginPath } from "./images";
+import { openGraphImage, responsiveImage, sameOriginPath } from "./images";
 
 describe("sameOriginPath", () => {
   it("strips our own origin and keeps other hosts", () => {
@@ -76,4 +76,38 @@ describe("responsiveImage (F-010 D-2)", () => {
       expect(responsiveImage(media)).toBeNull();
     },
   );
+});
+
+describe("Open Graph image (F-025 CA-7)", () => {
+  const sized = (url: string, width: number, height: number) => ({ url, width, height });
+
+  it("the og crop is never a srcset candidate", () => {
+    const image = responsiveImage({
+      ...sized("/a.webp", 1000, 1000),
+      sizes: { w480: sized("/a-480.webp", 480, 480), og: sized("/a-og.jpg", 1200, 630) },
+    });
+    expect(image?.srcSet).not.toContain("a-og.jpg");
+  });
+
+  it("uses the og crop, else the widest size, else the original", () => {
+    expect(
+      openGraphImage({
+        ...sized("/a.webp", 1000, 1000),
+        sizes: { w480: sized("/a-480.webp", 480, 480), og: sized("/a-og.jpg", 1200, 630) },
+      }),
+    ).toEqual(sized("/a-og.jpg", 1200, 630));
+    expect(
+      openGraphImage({
+        ...sized("/a.webp", 1000, 1000),
+        sizes: {
+          w480: sized("/a-480.webp", 480, 480),
+          w960: sized("/a-960.webp", 960, 960),
+          og: { url: null },
+        },
+      }),
+    ).toEqual(sized("/a-960.webp", 960, 960));
+    expect(openGraphImage(sized("/a.webp", 1000, 1000))).toEqual(sized("/a.webp", 1000, 1000));
+    expect(openGraphImage({ url: "/a.webp" })).toBeNull();
+    expect(openGraphImage(null)).toBeNull();
+  });
 });
