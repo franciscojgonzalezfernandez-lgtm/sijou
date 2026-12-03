@@ -78,7 +78,12 @@ export async function generateMetadata({
         ? category.seoTitle
         : t("pageTitle", { title: category.seoTitle, page: listing.page }),
     description: category.seoDescription ?? undefined,
-    alternates: buildAlternates(locale, pagedPaths(categoryHref(category.paths), listing.page)),
+    alternates: buildAlternates(
+      locale,
+      pagedPaths(categoryHref(category.paths), listing.page),
+      // F-025 CA-3: a category missing in a language links no page there.
+      (l) => category.paths[l].length > 0,
+    ),
     // CA-7: an empty category is not worth indexing.
     ...(listing.total === 0 && { robots: { index: false } }),
   };
