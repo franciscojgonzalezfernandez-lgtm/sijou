@@ -51,10 +51,34 @@ export async function generateMetadata({
   params,
 }: PageProps<"/[locale]/products/[slug]">): Promise<Metadata> {
   const { locale, product } = await load(params);
+  const title = await pageTitle(locale, product.name, { override: product.seo.title });
+  const description = metaDescription(product.seo.description, product.shortDescription);
+  const paths = productPaths(product.slugs);
+  // CA-7: the main photo, cropped to 1200×630; without photos, the brand image (opengraph-image).
+  const photo = product.photos[0];
+  const images = photo?.share
+    ? [{ ...photo.share, alt: photo.image.alt || product.name }]
+    : undefined;
   return {
-    title: await pageTitle(locale, product.name, { override: product.seo.title }),
-    description: metaDescription(product.seo.description, product.shortDescription) ?? undefined,
-    alternates: buildAlternates(locale, productPaths(product.slugs)),
+    title,
+    description: description ?? undefined,
+    alternates: buildAlternates(locale, paths),
+    ...(images && {
+      openGraph: {
+        type: "website",
+        title,
+        description: description ?? undefined,
+        url: paths[locale],
+        locale,
+        images,
+      },
+      twitter: {
+        card: "summary_large_image",
+        title,
+        description: description ?? undefined,
+        images,
+      },
+    }),
   };
 }
 
