@@ -37,6 +37,7 @@ El blog (F-051) y las páginas del CMS (F-050) aún no existen. F-025 deja hecha
 ### D-4. `robots.txt` y entorno de preview (CA-5, CA-9)
 - **Producción:** permite todo salvo `/admin`, `/api` y las rutas traducidas de cuenta, carrito y búsqueda en los 3 idiomas (`/es/cuenta`, `/en/account`, `/de/konto`…); enlaza `Sitemap: {sitio}/sitemap.xml`. El checkout (F-032) añade su ruta a la misma lista, que sale de `routing.ts`.
 - **Cualquier entorno que no sea producción** (`VERCEL_ENV !== "production"`, o sin Vercel): `Disallow: /` y cabecera `X-Robots-Tag: noindex, nofollow` en todas las respuestas (en `next.config.ts`).
+- **Añadido el 04-12-2026 (dominio aún sin comprar, N-01):** el sitio solo es indexable si además la variable **`SITE_INDEXABLE=on`** está activa. Hasta el lanzamiento, producción (`sijou-nu.vercel.app`) también lleva `Disallow: /` y `noindex`, para que Google no indexe una URL provisional que luego sería contenido duplicado del dominio definitivo. F-072 la activa al publicar con el dominio. Todas las URLs absolutas (canonical, sitemap, `robots.txt`, Open Graph) salen de `NEXT_PUBLIC_SITE_URL`: cambiar de dominio es cambiar esa variable y redirigir el antiguo con 301.
 
 ### D-5. JSON-LD (CA-6)
 Un componente de servidor `<JsonLd>` pinta `<script type="application/ld+json">` con el `<` escapado. Los objetos los construyen funciones puras:
