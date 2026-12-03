@@ -3,7 +3,7 @@ import { ValidationError, type CollectionConfig, type DateField } from "payload"
 import { isValidVisibilityRange } from "@/domain/catalog/taxonomy";
 
 import { demoKeyField, expireCatalog } from "./shared";
-import { rememberOldSlug } from "./SlugHistory";
+import { forgetSlugs, rememberOldSlug } from "./SlugHistory";
 import { enforceTaxonomyPublish, taxonomyFields } from "./taxonomy";
 
 type Data = Record<string, unknown>;
@@ -85,6 +85,6 @@ export const ProductCollections: CollectionConfig = {
     ],
     beforeChange: [enforceTaxonomyPublish("product-collections")],
     afterChange: [rememberOldSlug("collection"), () => expireCatalog()],
-    afterDelete: [() => expireCatalog()],
+    afterDelete: [forgetSlugs("collection"), () => expireCatalog()],
   },
 };

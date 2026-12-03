@@ -123,6 +123,7 @@ export default async function proxy(request: NextRequest) {
 
 export const config = {
   // Everything except the admin panel, the API, Next/Vercel internals, files with an extension and
-  // the generated icons (F-004 CA-10), which have no extension in their URL.
-  matcher: ["/((?!api|admin|_next|_vercel|icon|apple-icon|.*\\..*).*)"],
+  // the generated icons (F-004 CA-10) and share image (F-025 CA-7), which have no extension in
+  // their URL.
+  matcher: ["/((?!api|admin|_next|_vercel|icon|apple-icon|opengraph-image|.*\\..*).*)"],
 };

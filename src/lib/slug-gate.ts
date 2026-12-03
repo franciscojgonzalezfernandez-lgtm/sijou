@@ -65,14 +65,15 @@ export async function currentSlug(
 ): Promise<string | null> {
   const id = (await oldSlugs(kind, locale, [slug])).get(slug);
   if (id === undefined) return null;
-  return remembered(`${kind}#${locale}/${id}`, null, async () => {
+  const now = await remembered(`${kind}#${locale}/${id}`, null, async () => {
     const { rows } = await db().query<{ slug: string | null }>(
       `SELECT slug FROM ${TABLES[kind]}_locales WHERE _parent_id = $1 AND _locale = $2 LIMIT 1`,
       [id, locale],
     );
-    const found = rows[0]?.slug;
-    return found && found !== slug ? found : null;
+    return rows[0]?.slug ?? null;
   });
+  // A slug taken back is the current one again: nothing moved.
+  return now && now !== slug ? now : null;
 }
 
 /** True when `slug` is some collection's slug now in `locale` (the page decides the rest). */

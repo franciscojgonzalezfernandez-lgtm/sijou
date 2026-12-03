@@ -18,7 +18,7 @@ import { locales } from "@/i18n/locales";
 import { routing } from "@/i18n/routing";
 
 import { demoKeyField, expireCatalog } from "./shared";
-import { rememberOldSlug } from "./SlugHistory";
+import { forgetSlugs, rememberOldSlug } from "./SlugHistory";
 import {
   enforceTaxonomyPublish,
   forgetCategoryTree,
@@ -197,6 +197,7 @@ export const Categories: CollectionConfig = {
       },
     ],
     afterDelete: [
+      forgetSlugs("category"),
       ({ req }) => {
         forgetCategoryTree(req);
         expireCatalog();

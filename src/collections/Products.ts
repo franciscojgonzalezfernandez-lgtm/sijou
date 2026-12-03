@@ -51,7 +51,7 @@ import { suggestSku } from "@/domain/products/sku";
 
 import { auditHooks } from "./audit";
 import { demoKeyField, expireCatalog, slugField } from "./shared";
-import { rememberOldSlug } from "./SlugHistory";
+import { forgetSlugs, rememberOldSlug } from "./SlugHistory";
 
 // Accessible replacements for Payload's react-select widgets (constitution II).
 const NATIVE_SELECT = "/components/admin/NativeSelect#NativeSelect";
@@ -849,6 +849,6 @@ export const Products: CollectionConfig = {
       },
       audit.afterChange,
     ],
-    afterDelete: [() => expireCatalog(), audit.afterDelete],
+    afterDelete: [forgetSlugs("product"), () => expireCatalog(), audit.afterDelete],
   },
 };

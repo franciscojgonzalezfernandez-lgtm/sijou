@@ -1,14 +1,25 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { isCategoryPath } from "./lib/category-gate";
+import { isCategoryPath, movedCategoryPath } from "./lib/category-gate";
 import { productRoute } from "./lib/product-gate";
+import { collectionExists, currentSlug } from "./lib/slug-gate";
 import proxy from "./proxy";
 
-vi.mock("./lib/category-gate", () => ({ isCategoryPath: vi.fn() }));
+vi.mock("./lib/category-gate", () => ({
+  isCategoryPath: vi.fn(),
+  movedCategoryPath: vi.fn(() => Promise.resolve(null)),
+}));
 vi.mock("./lib/product-gate", () => ({ productRoute: vi.fn() }));
+vi.mock("./lib/slug-gate", () => ({
+  collectionExists: vi.fn(() => Promise.resolve(true)),
+  currentSlug: vi.fn(() => Promise.resolve(null)),
+}));
 const gate = vi.mocked(isCategoryPath);
 const products = vi.mocked(productRoute);
+const movedCategory = vi.mocked(movedCategoryPath);
+const collections = vi.mocked(collectionExists);
+const current = vi.mocked(currentSlug);
 
 function request(path: string, headers: Record<string, string> = {}) {
   return new NextRequest(new URL(path, "https://shop.test"), {
@@ -174,5 +185,67 @@ describe("proxy: product pages (F-022 D-4)", () => {
       await proxy(request(path));
     }
     expect(products).not.toHaveBeenCalled();
+  });
+});
+
+describe("proxy: old slugs (F-025 CA-8)", () => {
+  const rewrite = (res: Response) => res.headers.get("x-middleware-rewrite");
+  const target = (res: Response) => {
+    const location = res.headers.get("location");
+    return location
+      ? decodeURIComponent(new URL(location).pathname) + new URL(location).search
+      : null;
+  };
+
+  beforeEach(() => {
+    gate.mockReset();
+    gate.mockResolvedValue(false);
+    movedCategory.mockReset();
+    movedCategory.mockImplementation((_locale, segments) =>
+      Promise.resolve(segments[0] === "cara" ? ["rostro", ...segments.slice(1)] : null),
+    );
+    products.mockReset();
+    products.mockResolvedValue({ kind: "missing" });
+    collections.mockReset();
+    collections.mockImplementation((_locale, slug) => Promise.resolve(slug === "verano"));
+    current.mockReset();
+    current.mockImplementation((kind, _locale, slug) =>
+      Promise.resolve(
+        kind === "product" && slug === "crema-vieja"
+          ? "crema"
+          : kind === "collection" && slug === "estio"
+            ? "verano"
+            : null,
+      ),
+    );
+  });
+
+  it("a category path with an old slug moves in one hop, keeping its page", async () => {
+    const moved = await proxy(request("/es/cara/cremas"));
+    expect(moved.status).toBe(301);
+    expect(target(moved)).toBe("/es/rostro/cremas");
+    expect(target(await proxy(request("/es/cara/pagina/3")))).toBe("/es/rostro/pagina/3");
+    expect(movedCategory).toHaveBeenLastCalledWith("es", ["cara"]);
+    const unknown = await proxy(request("/es/nada"));
+    expect(new URL(rewrite(unknown) ?? "").pathname).toBe("/es/404");
+  });
+
+  it("a product's old slug moves to its current URL, keeping the chosen variant", async () => {
+    const moved = await proxy(request("/es/productos/crema-vieja?v=A-50"));
+    expect(moved.status).toBe(301);
+    expect(target(moved)).toBe("/es/productos/crema?v=A-50");
+    expect(current).toHaveBeenLastCalledWith("product", "es", "crema-vieja");
+    const unknown = await proxy(request("/es/productos/nunca"));
+    expect(new URL(rewrite(unknown) ?? "").pathname).toBe("/es/404");
+  });
+
+  it("a collection's old slug moves; a slug that never was one is a real 404", async () => {
+    const moved = await proxy(request("/es/colecciones/estio/pagina/2"));
+    expect(moved.status).toBe(301);
+    expect(target(moved)).toBe("/es/colecciones/verano/pagina/2");
+    expect(rewrite(await proxy(request("/de/kollektionen/verano")))).not.toContain("/404");
+    const unknown = await proxy(request("/en/collections/nunca"));
+    expect(new URL(rewrite(unknown) ?? "").pathname).toBe("/en/404");
+    expect(current).not.toHaveBeenCalledWith("collection", "de", "verano");
   });
 });

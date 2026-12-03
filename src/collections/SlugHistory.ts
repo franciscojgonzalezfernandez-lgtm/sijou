@@ -1,4 +1,10 @@
-import type { CollectionAfterChangeHook, CollectionConfig, PayloadRequest, Where } from "payload";
+import type {
+  CollectionAfterChangeHook,
+  CollectionAfterDeleteHook,
+  CollectionConfig,
+  PayloadRequest,
+  Where,
+} from "payload";
 
 import { isLocale } from "@/i18n/locales";
 
@@ -88,5 +94,17 @@ export function rememberOldSlug(kind: SlugKind): CollectionAfterChangeHook {
       await remember(req, kind, req.locale, before, Number((doc as { id: unknown }).id));
     }
     return doc as unknown;
+  };
+}
+
+/** A deleted document's old slugs lead nowhere any more: they are forgotten. */
+export function forgetSlugs(kind: SlugKind): CollectionAfterDeleteHook {
+  return async ({ id, req }) => {
+    await req.payload.delete({
+      collection: SLUG_HISTORY,
+      where: { and: [{ kind: { equals: kind } }, { doc: { equals: Number(id) } }] },
+      overrideAccess: true,
+      req,
+    });
   };
 }
