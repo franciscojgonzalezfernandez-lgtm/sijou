@@ -3,16 +3,19 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { ListingPage } from "@/components/listing/listing-page";
+import { JsonLd } from "@/components/seo/json-ld";
 import { PageShell } from "@/components/shell/page-shell";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Link } from "@/components/ui/link";
 import { PAGE_SEGMENT, splitCategoryPage } from "@/domain/catalog/listing";
+import { metaDescription } from "@/domain/seo/meta";
 import { buildAlternates } from "@/i18n/alternates";
 import { isLocale, type Locale } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
 import { pagedPaths } from "@/i18n/paths";
 import { getCategoryListing } from "@/lib/listing";
 import { getCategoryByPath, getCategoryPaths, type StoreCategory } from "@/lib/navigation";
+import { breadcrumbData, pageTitle } from "@/lib/seo";
 
 // Cache Components needs at least one param; this one never matches a category (404).
 const NO_CATEGORY = ["__none__"];
@@ -71,13 +74,12 @@ export async function generateMetadata({
   params,
 }: PageProps<"/[locale]/[...path]">): Promise<Metadata> {
   const { locale, category, listing } = await load(params);
-  const t = await getTranslations({ locale, namespace: "Listing" });
   return {
-    title:
-      listing.page === 1
-        ? category.seoTitle
-        : t("pageTitle", { title: category.seoTitle, page: listing.page }),
-    description: category.seoDescription ?? undefined,
+    title: await pageTitle(locale, category.name, {
+      override: category.seoTitle,
+      page: listing.page,
+    }),
+    description: metaDescription(category.seoDescription) ?? undefined,
     alternates: buildAlternates(
       locale,
       pagedPaths(categoryHref(category.paths), listing.page),
@@ -121,16 +123,19 @@ export default async function CategoryPage({ params }: PageProps<"/[locale]/[...
           ],
         }}
         before={
-          <Breadcrumbs
-            label={t("breadcrumbs")}
-            items={[
-              { label: t("home"), href: "/" },
-              ...category.breadcrumbs.map((crumb) => ({
-                label: crumb.name,
-                href: { pathname: "/[...path]" as const, params: { path: crumb.path } },
-              })),
-            ]}
-          />
+          <>
+            <JsonLd data={breadcrumbData(locale, t("home"), category.breadcrumbs)} />
+            <Breadcrumbs
+              label={t("breadcrumbs")}
+              items={[
+                { label: t("home"), href: "/" },
+                ...category.breadcrumbs.map((crumb) => ({
+                  label: crumb.name,
+                  href: { pathname: "/[...path]" as const, params: { path: crumb.path } },
+                })),
+              ]}
+            />
+          </>
         }
       >
         {category.children.length > 0 && (

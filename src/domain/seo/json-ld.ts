@@ -1,6 +1,6 @@
 /** F-025 CA-6 (plan D-5): schema.org objects for Google's rich results. */
 
-type Thing = Record<string, unknown>;
+export type Thing = Record<string, unknown>;
 
 export interface OfferInput {
   sku: string;

@@ -47,6 +47,19 @@ describe("metaTitle", () => {
     expect(metaTitle("Crema", "Sijôu", "  ")).toBe("Crema · Sijôu");
     expect(metaTitle("Crema", "Sijôu", null)).toBe("Crema · Sijôu");
   });
+
+  it("CA-2: the page number survives the cut", () => {
+    const page = (title: string) => `${title} – Página 12`;
+    const title = metaTitle(
+      "Cuidado facial natural para pieles sensibles y secas",
+      "Sijôu",
+      null,
+      page,
+    );
+    expect(title.length).toBeLessThanOrEqual(TITLE_MAX);
+    expect(title).toBe("Cuidado facial natural para pieles… – Página 12 · Sijôu");
+    expect(metaTitle("Rostro", "Sijôu", " Cremas ", page)).toBe("Cremas – Página 12");
+  });
 });
 
 describe("metaDescription", () => {

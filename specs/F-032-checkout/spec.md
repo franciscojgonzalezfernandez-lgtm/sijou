@@ -35,6 +35,8 @@ El pago se hace con Stripe Checkout integrado en la web, con tarjeta, TWINT, App
 - Dos pestañas pagando el mismo carrito: el webhook (F-033) evita crear el pedido dos veces.
 - Si el importe supera 5000 CHF, TWINT no aparece (límite de Stripe).
 
+- **Viene de F-025:** las páginas del checkout se añaden a las rutas bloqueadas de `robots.txt` (`src/app/robots.ts`) y llevan `noindex`.
+
 ## Fuera de alcance
 - Códigos de descuento en el checkout (F-101) y facturas (F-103).
 

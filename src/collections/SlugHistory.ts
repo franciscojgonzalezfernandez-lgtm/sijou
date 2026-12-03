@@ -1,4 +1,4 @@
-import type { CollectionAfterChangeHook, CollectionConfig, PayloadRequest } from "payload";
+import type { CollectionAfterChangeHook, CollectionConfig, PayloadRequest, Where } from "payload";
 
 import { isLocale } from "@/i18n/locales";
 
@@ -45,7 +45,7 @@ async function remember(
   slug: string,
   doc: number,
 ): Promise<void> {
-  const where = {
+  const where: Where = {
     and: [{ kind: { equals: kind } }, { locale: { equals: locale } }, { slug: { equals: slug } }],
   };
   const { docs } = await req.payload.find({
@@ -80,13 +80,13 @@ async function remember(
 
 /** After a save in one language: the slug it had before is remembered for that document. */
 export function rememberOldSlug(kind: SlugKind): CollectionAfterChangeHook {
-  return async ({ doc, previousDoc, req, operation }) => {
-    if (operation !== "update" || !isLocale(req.locale)) return doc;
+  return async ({ doc, previousDoc, req, operation }): Promise<unknown> => {
+    if (operation !== "update" || !isLocale(req.locale)) return doc as unknown;
     const before = (previousDoc as { slug?: unknown } | undefined)?.slug;
     const after = (doc as { slug?: unknown }).slug;
     if (typeof before === "string" && before && before !== after) {
       await remember(req, kind, req.locale, before, Number((doc as { id: unknown }).id));
     }
-    return doc;
+    return doc as unknown;
   };
 }

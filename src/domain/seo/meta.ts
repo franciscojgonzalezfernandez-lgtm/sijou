@@ -20,13 +20,20 @@ export function truncateAtWord(text: string, max: number): string {
 
 /**
  * CA-1 (plan D-2): «{name} · {brand}» in at most 60 characters, the name cut at a word when it
- * does not fit. A title written in the admin is used as it is.
+ * does not fit. A title written in the admin is used as it is. `frame` wraps the name in text that
+ * must survive the cut, like the page number of a listing (CA-2).
  */
-export function metaTitle(name: string, brand: string, override?: string | null): string {
+export function metaTitle(
+  name: string,
+  brand: string,
+  override?: string | null,
+  frame: (name: string) => string = (text) => text,
+): string {
   const manual = override?.trim();
-  if (manual) return collapse(manual);
+  if (manual) return collapse(frame(manual));
   const suffix = ` · ${brand}`;
-  return `${truncateAtWord(name, TITLE_MAX - suffix.length)}${suffix}`;
+  const room = TITLE_MAX - suffix.length - frame("").length;
+  return `${frame(truncateAtWord(name, room))}${suffix}`;
 }
 
 /**

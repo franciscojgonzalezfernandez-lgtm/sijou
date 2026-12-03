@@ -64,7 +64,7 @@ export function latest(dates: readonly (string | null | undefined)[]): string | 
  * D-4: only production with `SITE_INDEXABLE=on` is open to search engines (the final domain is
  * bought for the launch, F-072). Everything else is kept out.
  */
-export function isIndexable(env: { VERCEL_ENV?: string; SITE_INDEXABLE?: string }): boolean {
+export function isIndexable(env: Readonly<Record<string, string | undefined>>): boolean {
   return env.VERCEL_ENV === "production" && env.SITE_INDEXABLE === "on";
 }
 
