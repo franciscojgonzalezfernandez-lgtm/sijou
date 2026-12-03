@@ -34,13 +34,18 @@ async function jsonLd(page: Page): Promise<Thing[]> {
 const meta = (page: Page, selector: string) =>
   page.locator(selector).first().getAttribute("content");
 
-async function expectMovedTo(request: APIRequestContext, from: string, to: string) {
+async function expectMovedTo(
+  request: APIRequestContext,
+  from: string,
+  to: string,
+  timeout = PROPAGATION.timeout,
+) {
   await expect(async () => {
     const response = await request.get(from, { maxRedirects: 0 });
     expect(response.status()).toBe(301);
     const location = new URL(response.headers().location ?? "", "http://x");
     expect(decodeURIComponent(location.pathname) + location.search).toBe(to);
-  }).toPass(PROPAGATION);
+  }).toPass({ ...PROPAGATION, timeout });
 }
 
 test.describe("F-025 technical SEO", () => {
@@ -173,7 +178,13 @@ test.describe("F-025 technical SEO", () => {
           `/es/productos/${product.slug.es}-nueva`,
           `/es/productos/${product.slug.es}-otra`,
         );
-        await expectMovedTo(request, `/es/${category.slug.es}`, `/es/${category.slug.es}-nuevo`);
+        await expectMovedTo(
+          request,
+          `/es/${category.slug.es}`,
+          `/es/${category.slug.es}-nuevo`,
+          // The proxy keeps the category tree for a minute (F-020 D-5).
+          90_000,
+        );
       });
     });
   });
