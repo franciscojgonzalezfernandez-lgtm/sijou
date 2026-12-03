@@ -22,6 +22,7 @@ El paso a producción del 1 de febrero de 2027.
 - **CA-6** Se han borrado los datos de prueba de producción y se han creado las cuentas de los dos administradores.
 - **CA-7** Hay un plan de vuelta atrás documentado (volver al deploy anterior y restaurar la base de datos).
 - **CA-8** Hay una guía breve en español para la administradora: alta de producto, lotes, pedidos, envíos, reembolsos y contenido.
+- **Viene de F-025 (D-4):** con el dominio definitivo (N-01), poner `NEXT_PUBLIC_SITE_URL` al dominio, activar `SITE_INDEXABLE=on` en producción, redirigir `sijou-nu.vercel.app` al dominio con 301 y enviar `/sitemap.xml` a Google Search Console.
 
 ## Estrategia de pruebas
 - Prueba de humo en producción después del despliegue (lectura y una compra de prueba con reembolso).
