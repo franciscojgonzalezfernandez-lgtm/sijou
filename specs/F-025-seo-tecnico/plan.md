@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (04-12-2026), pendiente de aprobación |
+| Estado | Aprobado (04-12-2026, con D-1…D-8) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-025-seo-tecnico` |
 

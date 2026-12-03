@@ -30,6 +30,7 @@ Los productos reponibles sin stock se pueden reservar pagando el 100 % por adela
 - **CA-12** El cliente no puede cancelar mientras no haya pasado la fecha máxima (F-061).
 - **CA-13** Cambiar la fecha máxima de un producto no afecta a las reservas ya hechas, que conservan su fecha.
 - **CA-14** El JSON-LD muestra `BackOrder` para las variantes que se pueden reservar.
+- **Viene de F-025 (D-5):** cuando una variante sin stock se puede reservar, su `Offer` en el JSON-LD de la ficha pasa de `OutOfStock` a `BackOrder`.
 
 ## Estrategia de pruebas
 - Unitarias (100 % de ramas): elegibilidad (sin packs ni ediciones limitadas), orden de la cola, asignación sin partir líneas, separación en 2 pedidos.
