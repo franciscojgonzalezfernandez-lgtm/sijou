@@ -634,9 +634,8 @@ export async function writeDemoHome(
   let ids: { block: string[]; slide: string[] } = { block: [], slide: [] };
   const blocks = (l: ContentLocale) => {
     const id = (i: number) => (ids.block[i] ? { id: ids.block[i] } : {});
-    return [
+    const rows: Record<string, unknown>[] = [
       {
-        ...id(0),
         blockType: "hero",
         slides: home.slides.map((slide, i) => ({
           ...(ids.slide[i] ? { id: ids.slide[i] } : {}),
@@ -648,14 +647,15 @@ export async function writeDemoHome(
         })),
       },
       {
-        ...id(1),
         blockType: "featuredProducts",
         title: home.featured.title[l],
         products: home.featured.products.flatMap((key) => products.get(key) ?? []),
       },
-      { ...id(2), blockType: "featuredCollection", collection: collection?.id ?? null, limit: 8 },
+      // Only with the demo collection (a database without the demo catalogue has none).
+      ...(collection
+        ? [{ blockType: "featuredCollection", collection: collection.id, limit: 8 }]
+        : []),
       {
-        ...id(3),
         blockType: "textImage",
         image: ref(media, home.story.image),
         imageSide: "left",
@@ -663,6 +663,8 @@ export async function writeDemoHome(
         text: home.story.text[l],
       },
     ];
+    // Ids by position: each language saves the same rows.
+    return rows.map((row, i) => ({ ...id(i), ...row }));
   };
   for (const locale of contentLocales) {
     const publish = locale === contentLocales.at(-1);
