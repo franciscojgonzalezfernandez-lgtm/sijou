@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobada (23-11-2026) |
+| Estado | Hecha (05-12-2026, PR #75) |
 | Prioridad | P0 |
 | Requisitos PRD | RF-CMS-01 |
 | Depende de | F-020 |

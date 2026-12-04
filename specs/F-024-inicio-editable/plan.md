@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado (04-12-2026) |
+| Estado | Implementado (05-12-2026, PR #75) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-024-inicio-editable` |
 
@@ -168,3 +168,12 @@ Ninguna. Sin librería de carrusel: el scroll-snap nativo y unas pocas líneas d
 - **La barra de avisos en cada página** añade una lectura en caché por página. Es una fila, y se reutiliza hasta su próximo cambio de estado.
 - **Peso de la portada:** varias imágenes grandes. Solo la primera es `eager`; las demás son `lazy`, y las diapositivas ocultas no se descargan hasta que se acercan.
 - **El hero de F-027 y el banner nuevo:** si la clienta publica un banner sin imagen artística, se pierde la rama animada de la portada. F-026 decidirá si la rama vive como decoración del banner.
+
+## Notas de la implementación
+- **Sin barra de avisos de demostración:** `pnpm demo` solo rellena la portada. La barra nace inactiva y vacía, así que no hacía falta crearla.
+- **Relaciones de los globales (`validateForAdmins`, `src/globals/fields.ts`):** Payload comprueba las opciones de una relación de un global sin el permiso total de la API local, así que un guion de servidor (la demo, sin usuario) no podía leer ningún producto y todo salía «inválido». Ahora se comprueban solo cuando guarda una administradora; la tienda descarta al leer cualquier cosa que no sea un producto visible. El envase se excluye en el selector y en la validación (`NOT_PACKAGING`).
+- **Pruebas de integración en serie** (`fileParallelism: false`): la portada y la barra son filas únicas y dos ficheros a la vez se pisaban.
+- **Pruebas E2E de F-027 y la de humo:** con una portada publicada (la demo en CI y producción) ya no sale el hero «Brisa». `breeze.spec.ts` vacía la portada bajo el candado `home` mientras prueba el hero y la restaura después (en producción se salta); la de humo comprueba que hay un `h1`, sea cual sea.
+- **Accesibilidad del panel:** el global con borradores trae controles de Payload que axe rechaza. `src/components/admin/AccessibleControls.tsx` (proveedor del panel) nombra el desplegable de publicación y corrige el nombre de la pestaña «Versiones»; `custom.scss` sube el contraste de «Añadir bloque». La franja del banner es enfocable (`tabIndex=0`) porque se desplaza (WCAG 2.1.1).
+- **Registros de Next «Unexpected cache miss after cache warming»:** salen al previsualizar (el modo borrador se salta todas las cachés) y en los 5 minutos previos a un inicio o fin de la barra (una caché que caduca tan pronto no entra en el prerenderizado). Las páginas se sirven bien. Alargar `expire` los quita, pero entonces la barra sigue visible después de su hora, así que se mantiene la caducidad exacta, como las fechas de las colecciones.
+- **Vista previa en WebKit sobre http:** Next marca la cookie del modo borrador como `Secure` fuera de `next dev`, y WebKit la descarta en `http://localhost`. En https (previews y producción) funciona; la E2E se salta ese paso solo en WebKit sobre http.
