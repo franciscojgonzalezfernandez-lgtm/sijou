@@ -104,7 +104,7 @@ describe("price rules (F-017 CA-3, CA-4, CA-9, D-4)", () => {
       discountPercent: 16,
       original: 50,
       discount: 8,
-      promotion: { id: 2, name: "Ocho" },
+      promotion: { id: 2, name: "Ocho", endsAt: "2026-12-31T00:00:00Z" },
     });
   });
 

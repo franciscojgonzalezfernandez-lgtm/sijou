@@ -6,13 +6,17 @@ import { SimpleMain } from "@/components/shell/simple-main";
 import { Link } from "@/components/ui/link";
 import { buildAlternates } from "@/i18n/alternates";
 import { fixedPaths, localeOf } from "@/i18n/paths";
+import { pageTitle } from "@/lib/seo";
 
 export async function generateMetadata({
   params,
 }: PageProps<"/[locale]/offers">): Promise<Metadata> {
   const locale = await localeOf(params);
   const t = await getTranslations({ locale, namespace: "Offers" });
-  return { title: t("title"), alternates: buildAlternates(locale, fixedPaths("/offers")) };
+  return {
+    title: await pageTitle(locale, t("title")),
+    alternates: buildAlternates(locale, fixedPaths("/offers")),
+  };
 }
 
 /** «Ofertas» (F-020 D-1): empty until F-014 marks products near their expiry. */
