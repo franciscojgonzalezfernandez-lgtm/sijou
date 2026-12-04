@@ -234,11 +234,23 @@ async function collectionEntries(payload: Payload, locale: Locale, where: Where)
     pagination: false,
   });
   const order = (docs[0]?.products ?? []).map(productId).filter((id) => id !== null);
-  if (order.length === 0) return [];
+  return orderedEntries(payload, locale, order);
+}
+
+/**
+ * The shop products among `ids`, in that hand-made order (collections, the home page's
+ * featured products). Archived, hidden or packaging products drop out (F-024 edge case).
+ */
+export async function orderedEntries(
+  payload: Payload,
+  locale: Locale,
+  ids: readonly number[],
+): Promise<Entry[]> {
+  if (ids.length === 0) return [];
   const found = new Map(
-    (await entries(payload, locale, { id: { in: order } })).map((entry) => [entry.id, entry]),
+    (await entries(payload, locale, { id: { in: [...ids] } })).map((entry) => [entry.id, entry]),
   );
-  return order.flatMap((id) => {
+  return ids.flatMap((id) => {
     const entry = found.get(id);
     return entry ? [entry] : [];
   });

@@ -3,10 +3,9 @@ import { expect, test, visit } from "./fixtures";
 test.describe("placeholder page", () => {
   test("CA-3/CA-4: renders the heading with no axe violations", async ({ page }) => {
     await visit(page, "/");
-    // F-027: the hero headline replaced the placeholder name.
-    await expect(
-      page.getByRole("heading", { level: 1, name: "The calm of things made by hand." }),
-    ).toBeVisible();
+    // The F-027 hero, or the F-024 home page once one is published (breeze and home specs check
+    // which): either way, the page has its one main heading.
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page).toHaveTitle(/Sijôu/);
   });

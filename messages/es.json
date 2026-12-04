@@ -8,7 +8,20 @@
     "title": "La calma de lo <em>hecho a mano</em>.",
     "lede": "Cremas, aceites y velas de karité, caléndula y cera de soja. Ingredientes que puedes nombrar, elaborados sin prisa.",
     "cta": "Descubrir la colección",
-    "tagline": "Cosmética natural, muy pronto. Estamos preparando nuestra tienda online."
+    "tagline": "Cosmética natural, muy pronto. Estamos preparando nuestra tienda online.",
+    "carousel": "Novedades",
+    "carouselRole": "carrusel",
+    "slideRole": "diapositiva",
+    "slideOf": "{current} de {total}",
+    "pause": "Pausar el banner",
+    "play": "Reanudar el banner",
+    "previous": "Diapositiva anterior",
+    "next": "Diapositiva siguiente",
+    "shopTitle": "Sijôu, cosmética botánica",
+    "viewCollection": "Ver la colección «{name}»",
+    "previewNotice": "Vista previa del borrador: así se verá la portada al publicarla.",
+    "previewExit": "Salir de la vista previa",
+    "announcement": "Aviso"
   },
   "LocaleSwitcher": {
     "label": "Idioma",

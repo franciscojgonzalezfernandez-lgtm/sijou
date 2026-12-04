@@ -8,7 +8,20 @@
     "title": "Die Ruhe des <em>Handgemachten</em>.",
     "lede": "Cremes, Öle und Kerzen aus Sheabutter, Ringelblume und Sojawachs. Zutaten, die du benennen kannst, ohne Eile hergestellt.",
     "cta": "Kollektion entdecken",
-    "tagline": "Naturkosmetik, bald online. Wir bereiten unseren Onlineshop vor."
+    "tagline": "Naturkosmetik, bald online. Wir bereiten unseren Onlineshop vor.",
+    "carousel": "Neuheiten",
+    "carouselRole": "Karussell",
+    "slideRole": "Folie",
+    "slideOf": "{current} von {total}",
+    "pause": "Banner anhalten",
+    "play": "Banner fortsetzen",
+    "previous": "Vorherige Folie",
+    "next": "Nächste Folie",
+    "shopTitle": "Sijôu, botanische Kosmetik",
+    "viewCollection": "Kollektion „{name}“ ansehen",
+    "previewNotice": "Entwurfsvorschau: So sieht die Startseite nach dem Veröffentlichen aus.",
+    "previewExit": "Vorschau verlassen",
+    "announcement": "Hinweis"
   },
   "LocaleSwitcher": {
     "label": "Sprache",

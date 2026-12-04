@@ -62,7 +62,8 @@ async function auditRows(page: Page, where: Record<string, string>): Promise<Aud
 }
 
 // Payload reopens the tab used last, so the tab buttons are what proves the form is there.
-const settingsReady = (p: Page) => p.getByRole("button", { name: "Tienda" });
+// The «Tienda» tab of the form (the admin menu has a «Tienda» group too, F-024).
+const settingsReady = (p: Page) => p.getByRole("main").getByRole("button", { name: "Tienda" });
 
 test.describe("F-018 settings and audit log", () => {
   test.skip(!hasTestAdmin, "needs the seeded test admin (previews and local only)");

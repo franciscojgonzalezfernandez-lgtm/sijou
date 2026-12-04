@@ -5,6 +5,7 @@ import {
   type DemoCatalog,
   type DemoCategory,
   type DemoCollection,
+  type DemoHome,
   type DemoPromotion,
   type DemoImage,
   type DemoProduct,
@@ -551,6 +552,10 @@ class DemoWriter {
     });
   }
 
+  async home(home: DemoHome) {
+    await writeDemoHome(this.payload, home, this.media, this.products, this.report);
+  }
+
   /**
    * F-017: a promotion that started in the past and ends in about a year. The end only moves
    * when it gets close, so reruns do not rewrite it (same rule as the future collection).
@@ -599,6 +604,105 @@ class DemoWriter {
   }
 }
 
+/** F-024 D-6: marks the demo home page, so removal never empties the admin's own. */
+export const DEMO_HOME_KEY = "home";
+
+type Row = Record<string, unknown>;
+
+/**
+ * D-6: fills the home page only while it has no blocks. Texts go in one language at a time: es
+ * and en as drafts, de publishes (the publish rule needs all three). Reruns leave it alone.
+ */
+export async function writeDemoHome(
+  payload: Payload,
+  home: DemoHome,
+  media: ReadonlyMap<string, number>,
+  products: ReadonlyMap<string, number>,
+  report: DemoReport,
+): Promise<void> {
+  const stored = (await payload.findGlobal({
+    slug: "home",
+    draft: true,
+    depth: 0,
+  })) as unknown as Row;
+  // The admin's own home page, or the demo's already published: leave it.
+  const filled = Array.isArray(stored.blocks) && stored.blocks.length > 0;
+  if (filled && stored.demoKey !== DEMO_HOME_KEY) return;
+  if (filled && stored._status === "published") return;
+  const collection = await findDemo(payload, "product-collections", home.collection);
+  const ref = (map: ReadonlyMap<string, number>, key: string) => map.get(key) ?? null;
+  let ids: { block: string[]; slide: string[] } = { block: [], slide: [] };
+  const blocks = (l: ContentLocale) => {
+    const id = (i: number) => (ids.block[i] ? { id: ids.block[i] } : {});
+    return [
+      {
+        ...id(0),
+        blockType: "hero",
+        slides: home.slides.map((slide, i) => ({
+          ...(ids.slide[i] ? { id: ids.slide[i] } : {}),
+          image: ref(media, slide.image),
+          title: slide.title[l],
+          text: slide.text[l],
+          buttonLabel: slide.button[l],
+          link: { type: "product", product: ref(products, slide.product) },
+        })),
+      },
+      {
+        ...id(1),
+        blockType: "featuredProducts",
+        title: home.featured.title[l],
+        products: home.featured.products.flatMap((key) => products.get(key) ?? []),
+      },
+      { ...id(2), blockType: "featuredCollection", collection: collection?.id ?? null, limit: 8 },
+      {
+        ...id(3),
+        blockType: "textImage",
+        image: ref(media, home.story.image),
+        imageSide: "left",
+        title: home.story.title[l],
+        text: home.story.text[l],
+      },
+    ];
+  };
+  for (const locale of contentLocales) {
+    const publish = locale === contentLocales.at(-1);
+    const saved = (await payload.updateGlobal({
+      slug: "home",
+      locale,
+      draft: !publish,
+      depth: 0,
+      overrideAccess: true,
+      data: {
+        blocks: blocks(locale),
+        demoKey: DEMO_HOME_KEY,
+        _status: publish ? "published" : "draft",
+      } as never,
+    })) as unknown as Row;
+    const rows = (saved.blocks ?? []) as Row[];
+    ids = {
+      block: rows.map((row) => String(row.id)),
+      slide: ((rows[0]?.slides ?? []) as Row[]).map((row) => String(row.id)),
+    };
+  }
+  report.created.push("home");
+}
+
+/** D-6: empties the home page only when it is still the demo's. */
+export async function removeDemoHome(payload: Payload, report: RemovalReport): Promise<void> {
+  const stored = (await payload.findGlobal({
+    slug: "home",
+    draft: true,
+    depth: 0,
+  })) as unknown as Row;
+  if (stored.demoKey !== DEMO_HOME_KEY) return;
+  await payload.updateGlobal({
+    slug: "home",
+    overrideAccess: true,
+    data: { blocks: [], demoKey: null, _status: "published" } as never,
+  });
+  report.deleted.push("home");
+}
+
 /** F-017: the demo promotion is running since before the demo catalogue went live. */
 const DEMO_PROMOTION_START = "2026-11-01T00:00:00.000Z";
 
@@ -616,6 +720,7 @@ export async function seedDemo(
   for (const product of catalog.products) await writer.product(product);
   for (const collection of catalog.collections) await writer.collection(collection);
   for (const promotion of catalog.promotions) await writer.promotion(promotion);
+  if (catalog.home) await writer.home(catalog.home);
   return writer.report;
 }
 
@@ -643,6 +748,9 @@ export async function removeDemo(payload: Payload): Promise<RemovalReport> {
       });
     }
   }
+
+  // F-024: before the photos and products it shows.
+  await removeDemoHome(payload, report);
 
   for (const promotion of await allDemo(payload, "promotions")) {
     await payload.delete({ collection: "promotions", id: promotion.id, overrideAccess: true });
