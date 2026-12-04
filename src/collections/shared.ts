@@ -90,8 +90,9 @@ export function slugField(collection: CollectionSlug): TextField {
 export const demoKeyField: TextField = {
   name: "demoKey",
   type: "text",
+  label: "Clave de demostración",
   unique: true,
-  admin: { hidden: true },
+  admin: { hidden: true, disableListColumn: true, disableListFilter: true },
   access: { create: () => false, update: () => false },
 };
 

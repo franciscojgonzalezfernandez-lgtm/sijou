@@ -6,6 +6,7 @@ import { PAGE_SEGMENT, splitCategoryPage } from "./domain/catalog/listing";
 import { reservedSegments } from "./domain/catalog/tree";
 import { defaultLocale, isLocale, locales, type Locale } from "./i18n/locales";
 import { routing } from "./i18n/routing";
+import { adminLoginRedirect, SESSION_COOKIE } from "./lib/admin-gate";
 import { isCategoryPath } from "./lib/category-gate";
 import { productRoute } from "./lib/product-gate";
 
@@ -45,6 +46,17 @@ function decoded(segment: string): string {
 
 export default async function proxy(request: NextRequest) {
   const [first = "", ...rest] = request.nextUrl.pathname.split("/").filter(Boolean);
+  // The admin panel only passes through here for the login redirect; next-intl never sees it.
+  if (first === "admin") {
+    const target = adminLoginRedirect({
+      method: request.method,
+      pathname: request.nextUrl.pathname,
+      search: request.nextUrl.search,
+      hasSessionCookie: request.cookies.has(SESSION_COOKIE),
+      isRsc: request.headers.has("rsc"),
+    });
+    return target ? NextResponse.redirect(new URL(target, request.url), 307) : NextResponse.next();
+  }
   // F-003: an unsupported language answers 404 at once. Redirected to `/en/fr`, it would reach the
   // category route (F-012), whose not-found page streams with a 200 on its first visit.
   if (LANGUAGE_PREFIX.test(first) && !isLocale(first)) return notFoundPage();
@@ -78,7 +90,8 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except the admin panel, the API, Next/Vercel internals, files with an extension and
-  // the generated icons (F-004 CA-10), which have no extension in their URL.
-  matcher: ["/((?!api|admin|_next|_vercel|icon|apple-icon|.*\\..*).*)"],
+  // Everything except the API, Next/Vercel internals, files with an extension and the generated
+  // icons (F-004 CA-10), which have no extension in their URL. The admin panel comes through only
+  // for the login redirect (`admin-gate.ts`).
+  matcher: ["/((?!api|_next|_vercel|icon|apple-icon|.*\\..*).*)"],
 };

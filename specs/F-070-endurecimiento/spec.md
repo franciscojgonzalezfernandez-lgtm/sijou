@@ -24,6 +24,8 @@ Una revisión de seguridad completa antes de abrir la tienda.
 - **CA-8** Los webhooks y los endpoints de cron están protegidos con firma o secreto.
 - **CA-9** Análisis de seguridad exhaustivo asistido por modelos de IA (código, configuración, dependencias y flujos de pago y autenticación), con el informe y los hallazgos resueltos documentados.
 
+> **Adelantado tras la auditoría de producción (03-12-2026):** `next.config.ts` ya envía `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy` y una CSP mínima sin nonces (`frame-ancestors 'self'; base-uri 'self'; object-src 'none'`), con su E2E en `e2e/admin.spec.ts`. Queda para esta feature la CSP estricta con nonces (`script-src`, `style-src`, `connect-src`…) y su lista de servicios permitidos.
+
 ## Estrategia de pruebas
 - E2E: comprobación de las cabeceras, prueba de permisos sobre todas las acciones del panel y prueba de límites de intentos.
 
