@@ -28,7 +28,8 @@ import type { Media } from "@/payload-types";
 interface Taxonomy {
   name: string;
   description: SerializedEditorState | null;
-  seoTitle: string;
+  /** `seo.title` written in the admin, used as is (F-025 CA-1); null for the automatic one. */
+  seoTitle: string | null;
   /** `seo.description`, else the first paragraph of the text, else nothing. */
   seoDescription: string | null;
   image: (ResponsiveImage & { alt: string }) | null;
@@ -80,7 +81,7 @@ function texts(doc: Doc): Taxonomy {
   return {
     name: doc.name as string,
     description,
-    seoTitle: seo.title?.trim() || (doc.name as string),
+    seoTitle: seo.title?.trim() || null,
     seoDescription: seo.description?.trim() || firstParagraph(description),
     image: headerImage(doc.headerImage),
   };
@@ -182,7 +183,8 @@ export async function getVisibleCollection(
 }
 
 export interface CollectionHead {
-  seoTitle: string;
+  name: string;
+  seoTitle: string | null;
   seoDescription: string | null;
   slugs: Record<Locale, string>;
 }
@@ -219,8 +221,8 @@ export async function getCollectionHead(
   });
   const slugs = (all.slug ?? {}) as unknown as Partial<Record<Locale, string>>;
   if (locales.some((l) => !slugs[l])) return null;
-  const { seoTitle, seoDescription } = texts(doc as unknown as Doc);
-  return { seoTitle, seoDescription, slugs: slugs as Record<Locale, string> };
+  const { name, seoTitle, seoDescription } = texts(doc as unknown as Doc);
+  return { name, seoTitle, seoDescription, slugs: slugs as Record<Locale, string> };
 }
 
 /** Slugs of collections visible now in one language, for `generateStaticParams`. */

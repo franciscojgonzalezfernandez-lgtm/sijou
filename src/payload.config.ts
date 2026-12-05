@@ -20,6 +20,7 @@ import { Products } from "./collections/Products";
 import { Users } from "./collections/Users";
 import { Variants } from "./collections/Variants";
 import { withExplicitSslMode } from "./db-url";
+import { SlugHistory } from "./collections/SlugHistory";
 import { Announcement } from "./globals/Announcement";
 import { Home } from "./globals/Home";
 import { Settings } from "./globals/Settings";
@@ -69,6 +70,7 @@ export default buildConfig({
     Media,
     Users,
     AuditLog,
+    SlugHistory,
   ],
   globals: [Home, Announcement, Settings],
   // AccessibleNameFeature: names the editable area after its field label (constitution II).
