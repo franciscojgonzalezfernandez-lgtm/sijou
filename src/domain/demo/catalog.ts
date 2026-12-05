@@ -120,12 +120,21 @@ export interface DemoPromotion {
   products: string[];
 }
 
+/** F-024 D-6: a demo home page, written only while the home page is empty or still the demo's. */
+export interface DemoHome {
+  slides: { image: string; title: Texts; text: Texts; button: Texts; product: string }[];
+  featured: { title: Texts; products: string[] };
+  collection: string;
+  story: { image: string; title: Texts; text: Texts };
+}
+
 export interface DemoCatalog {
   images: DemoImage[];
   categories: DemoCategory[];
   collections: DemoCollection[];
   products: DemoProduct[];
   promotions: DemoPromotion[];
+  home?: DemoHome;
 }
 
 /** CA-7: every demo name starts with this, in every language. */
@@ -674,4 +683,52 @@ const promotions: DemoPromotion[] = [
   },
 ];
 
-export const demoCatalog: DemoCatalog = { images, categories, collections, products, promotions };
+const home: DemoHome = {
+  slides: [
+    {
+      image: "jar-large",
+      title: demo("Crema de lavanda", "Lavender cream", "Lavendelcreme"),
+      text: texts(
+        "Banner de demostración: así se ve una campaña en la portada.",
+        "Demo banner: this is how a campaign looks on the home page.",
+        "Demo-Banner: So sieht eine Kampagne auf der Startseite aus.",
+      ),
+      button: texts("Ver el producto", "See the product", "Produkt ansehen"),
+      product: "lavender-cream",
+    },
+    {
+      image: "candle",
+      title: demo("Velas de soja", "Soy candles", "Sojakerzen"),
+      text: texts(
+        "Segunda diapositiva de demostración.",
+        "Second demo slide.",
+        "Zweite Demo-Folie.",
+      ),
+      button: texts("Ver las velas", "See the candles", "Kerzen ansehen"),
+      product: "candle",
+    },
+  ],
+  featured: {
+    title: demo("Destacados", "Highlights", "Highlights"),
+    products: ["lavender-cream", "body-oil", "bath-ritual", "lip-balm"],
+  },
+  collection: "favourites",
+  story: {
+    image: "bowl",
+    title: demo("Hecho a mano", "Made by hand", "Handgemacht"),
+    text: texts(
+      "Bloque de texto con imagen de demostración.",
+      "Demo text and image block.",
+      "Demo-Block mit Text und Bild.",
+    ),
+  },
+};
+
+export const demoCatalog: DemoCatalog = {
+  images,
+  categories,
+  collections,
+  products,
+  promotions,
+  home,
+};

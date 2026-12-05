@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 
+import { adminSession } from "./admin-session";
+import { PROPAGATION, useToken } from "./catalog-helpers";
 import { expect, test, visit } from "./fixtures";
+import { emptyHome, restoreHome, snapshotHome } from "./home-helpers";
+import { withLock } from "./lock";
 
 // F-027: "Brisa" motion — falling olive leaves, the hero sprig in the wind, cards that rise in.
 const HOME = {
@@ -10,18 +14,53 @@ const HOME = {
 } as const;
 
 const leaves = (page: Page) => page.locator("canvas[data-breeze]");
+const sprig = (page: Page) => page.locator("[data-breeze-sway]");
+
+const hasTestAdmin =
+  process.env.DEPLOY_ENV !== "Production" &&
+  Boolean(process.env.SEED_ADMIN_EMAIL && process.env.SEED_ADMIN_PASSWORD);
+
+/**
+ * The hero with the sprig shows only while no F-024 home page is published. With the test admin,
+ * the home page is emptied for `fn` and put back after; elsewhere (production, whose home page has
+ * blocks) the test is skipped.
+ */
+async function withBreezeHero(page: Page, path: string, fn: () => Promise<void>) {
+  if (!hasTestAdmin) {
+    await visit(page, path);
+    test.skip((await sprig(page).count()) === 0, "a published F-024 home page replaces the hero");
+    return fn();
+  }
+  // eslint-disable-next-line react-hooks/rules-of-hooks -- useToken is a test helper, not a hook.
+  useToken(await adminSession(page));
+  await withLock("home", async () => {
+    const before = await snapshotHome(page.request);
+    try {
+      await emptyHome(page.request);
+      await expect(async () => {
+        await visit(page, path);
+        await expect(sprig(page)).toHaveCount(1);
+      }).toPass(PROPAGATION);
+      await fn();
+    } finally {
+      await restoreHome(page.request, before);
+    }
+  });
+}
 
 test.describe("Brisa motion", () => {
   for (const [locale, home] of Object.entries(HOME)) {
     test(`CA-3: ${home.path} opens with the hero in its language and leads to the products`, async ({
       page,
     }) => {
-      await visit(page, home.path);
-      await expect(page.locator("html")).toHaveAttribute("lang", locale);
-      const main = page.getByRole("main");
-      await expect(main.getByRole("heading", { level: 1, name: home.title })).toBeVisible();
-      await main.getByRole("link", { name: home.cta }).click();
-      await expect(page).toHaveURL(/\/(products|produkte|productos)$/);
+      test.setTimeout(120_000);
+      await withBreezeHero(page, home.path, async () => {
+        await expect(page.locator("html")).toHaveAttribute("lang", locale);
+        const main = page.getByRole("main");
+        await expect(main.getByRole("heading", { level: 1, name: home.title })).toBeVisible();
+        await main.getByRole("link", { name: home.cta }).click();
+        await expect(page).toHaveURL(/\/(products|produkte|productos)$/);
+      });
     });
   }
 
@@ -43,23 +82,26 @@ test.describe("Brisa motion", () => {
     });
     expect(style).toEqual({ position: "fixed", pointer: "none", z: expect.any(Number) });
     expect(style.z).toBeLessThan(0);
-    const cta = page.getByRole("main").getByRole("link", { name: HOME.en.cta });
+    // A link of the page (the header's logo: the home page's own links depend on its F-024 blocks).
+    const cta = page.getByRole("banner").getByRole("link").first();
+    const name = (await cta.textContent())?.trim();
     await cta.scrollIntoViewIfNeeded();
     const box = (await cta.boundingBox())!;
     const hit = await page.evaluate(
-      ({ x, y }) => document.elementFromPoint(x, y)?.closest("a")?.textContent,
+      ({ x, y }) => document.elementFromPoint(x, y)?.closest("a")?.textContent?.trim(),
       { x: box.x + box.width / 2, y: box.y + box.height / 2 },
     );
-    expect(hit).toBe(HOME.en.cta);
+    expect(hit).toBe(name);
   });
 
   test("CA-2: the hero sprig sways with the wind", async ({ page }) => {
-    await visit(page, HOME.es.path);
-    await expect(leaves(page)).toHaveAttribute("data-state", "running", { timeout: 10_000 });
-    const sprig = page.locator("[data-breeze-sway]");
-    const first = await sprig.getAttribute("transform");
-    expect(first).toMatch(/^rotate\(/);
-    await expect.poll(() => sprig.getAttribute("transform")).not.toBe(first);
+    test.setTimeout(120_000);
+    await withBreezeHero(page, HOME.es.path, async () => {
+      await expect(leaves(page)).toHaveAttribute("data-state", "running", { timeout: 10_000 });
+      const first = await sprig(page).getAttribute("transform");
+      expect(first).toMatch(/^rotate\(/);
+      await expect.poll(() => sprig(page).getAttribute("transform")).not.toBe(first);
+    });
   });
 
   test("CA-6: the animation pauses while the tab is hidden", async ({ page }) => {
@@ -82,7 +124,10 @@ test.describe("Brisa motion", () => {
     // Give the idle callback time to run: it must not start anything.
     await page.waitForTimeout(3500);
     await expect(canvas).toHaveAttribute("data-state", "off");
-    await expect(page.locator("[data-breeze-sway]")).not.toHaveAttribute("transform", /.*/);
+    // The sprig, if the hero shows (no F-024 home page), stays still.
+    for (const group of await sprig(page).all()) {
+      await expect(group).not.toHaveAttribute("transform", /.*/);
+    }
     const running = await page.evaluate(
       () =>
         document
