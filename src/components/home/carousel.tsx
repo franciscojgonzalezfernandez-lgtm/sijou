@@ -202,7 +202,8 @@ export function Carousel({
               onClick={() => show(i)}
             >
               <span className="carousel-track">
-                {enhanced && i === index && (
+                {/* With reduced motion nothing turns, so there is no time line to fill. */}
+                {enhanced && !reducedMotion && i === index && (
                   <span
                     // A new line for each slide restarts the fill.
                     key={index}
