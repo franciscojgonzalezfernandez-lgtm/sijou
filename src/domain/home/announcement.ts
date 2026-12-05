@@ -80,3 +80,26 @@ export function announcementProblems(bar: AnnouncementInput): string[] {
   }
   return problems;
 }
+
+/**
+ * Next leaves a cache entry that expires within 5 minutes out of the prerendered shell, and its
+ * renders log "Unexpected cache miss" (and can fail a client navigation). Never expire sooner.
+ */
+export const MIN_CACHE_EXPIRE_SECONDS = 300;
+
+/**
+ * Cache life for data that changes at a known time `seconds` away (CA-3). Further than 5 minutes,
+ * the entry expires exactly then. Closer, it goes stale then and expires 5 minutes after it was
+ * made, so the change shows at most 5 minutes late.
+ */
+export function timedCacheLife(seconds: number): {
+  stale: number;
+  revalidate: number;
+  expire: number;
+} {
+  return {
+    stale: seconds,
+    revalidate: seconds,
+    expire: Math.max(seconds + 1, MIN_CACHE_EXPIRE_SECONDS),
+  };
+}

@@ -14,6 +14,7 @@ import {
   announcementCacheSeconds,
   type AnnouncementInput,
   announcementVisible,
+  timedCacheLife,
 } from "@/domain/home/announcement";
 import { COLLECTION_LIMITS } from "@/domain/home/blocks";
 import { type LinkInput, type LinkTarget, type LinkTargets, resolveLink } from "@/domain/home/link";
@@ -272,7 +273,7 @@ export async function getHome(locale: Locale): Promise<HomePage> {
   );
   if (seconds.length) {
     const s = Math.min(...seconds);
-    cacheLife({ stale: s, revalidate: s, expire: s + 1 });
+    cacheLife(timedCacheLife(s));
   }
 
   const link = (value: unknown, label: unknown): HomeLink | null => {
@@ -375,9 +376,7 @@ export async function getAnnouncement(locale: Locale): Promise<AnnouncementBar |
   };
   const now = new Date();
   const seconds = announcementCacheSeconds(bar, now);
-  // Expires (not just goes stale) at the next start or end, so the bar changes on time without a
-  // save (CA-3). Within 5 minutes of one, Next leaves it out of the prerendered shell.
-  cacheLife({ stale: seconds, revalidate: seconds, expire: seconds + 1 });
+  cacheLife(timedCacheLife(seconds));
 
   const text = str(doc.text);
   if (!text || !announcementVisible(bar, now)) return null;

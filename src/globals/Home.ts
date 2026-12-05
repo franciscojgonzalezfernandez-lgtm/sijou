@@ -262,7 +262,9 @@ const enforceReadiness: GlobalBeforeChangeHook = async ({ data, req }) => {
   if (problems.length > 0) {
     throw new ValidationError({
       global: "home",
-      errors: problems.map((message) => ({ path: "blocks", message })),
+      // The reason also goes in the label, so it is in the message itself: Payload's REST response can
+      // drop `data` when the error class comes from another bundle copy (seen in production builds).
+      errors: problems.map((message) => ({ path: "blocks", message, label: message })),
       req,
     });
   }

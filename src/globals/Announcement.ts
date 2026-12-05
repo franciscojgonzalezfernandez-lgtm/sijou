@@ -55,7 +55,8 @@ const enforceRules: GlobalBeforeChangeHook = async ({ data, originalDoc, req }) 
   if (problems.length > 0) {
     throw new ValidationError({
       global: "announcement",
-      errors: problems.map((message) => ({ path: "active", message })),
+      // The reason also goes in the label, so it is in the message: Payload can drop `data` (see Home.ts).
+      errors: problems.map((message) => ({ path: "active", message, label: message })),
       req,
     });
   }

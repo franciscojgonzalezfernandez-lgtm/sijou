@@ -5,6 +5,7 @@ import {
   announcementProblems,
   announcementVisible,
   MAX_ANNOUNCEMENT_CACHE_SECONDS,
+  timedCacheLife,
 } from "./announcement";
 import { formatHomeMissing, homeReadiness, missingLocales, type ReadinessBlock } from "./blocks";
 import { nextSlide, previousSlide, shouldAutoplay } from "./carousel";
@@ -264,6 +265,12 @@ describe("announcement bar (CA-3)", () => {
     expect(announcementCacheSeconds({ ...bar, active: false }, at("2026-12-10T07:59:30Z"))).toBe(
       MAX_ANNOUNCEMENT_CACHE_SECONDS,
     );
+  });
+
+  it("CA-3: the cache expires at the change, never within 5 minutes of being made", () => {
+    expect(timedCacheLife(3_600)).toEqual({ stale: 3_600, revalidate: 3_600, expire: 3_601 });
+    expect(timedCacheLife(299)).toEqual({ stale: 299, revalidate: 299, expire: 300 });
+    expect(timedCacheLife(30)).toEqual({ stale: 30, revalidate: 30, expire: 300 });
   });
 
   it("CA-2: to switch it on, its text in the 3 languages and a complete link", () => {
