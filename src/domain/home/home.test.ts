@@ -8,7 +8,14 @@ import {
   timedCacheLife,
 } from "./announcement";
 import { formatHomeMissing, homeReadiness, missingLocales, type ReadinessBlock } from "./blocks";
-import { nextSlide, previousSlide, shouldAutoplay } from "./carousel";
+import {
+  nextSlide,
+  previousSlide,
+  shouldAutoplay,
+  SLIDE_INTERVAL_MS,
+  SWIPE_THRESHOLD_PX,
+  swipeTarget,
+} from "./carousel";
 import { hasLink, isExternalUrl, isLinkComplete, type LinkTargets, resolveLink } from "./link";
 
 const all = (text: string) => ({ es: `${text} es`, en: `${text} en`, de: `${text} de` });
@@ -304,6 +311,18 @@ describe("carousel (CA-6)", () => {
     expect(previousSlide(2, 3)).toBe(1);
     expect(nextSlide(0, 0)).toBe(0);
     expect(previousSlide(0, 0)).toBe(0);
+  });
+
+  it("a slide stays 5 s", () => {
+    expect(SLIDE_INTERVAL_MS).toBe(5_000);
+  });
+
+  it("a swipe to the left shows the next slide, to the right the previous one", () => {
+    expect(swipeTarget(0, 3, -120)).toBe(1);
+    expect(swipeTarget(2, 3, -SWIPE_THRESHOLD_PX)).toBe(0);
+    expect(swipeTarget(0, 3, 120)).toBe(2);
+    expect(swipeTarget(1, 3, SWIPE_THRESHOLD_PX - 1)).toBe(1);
+    expect(swipeTarget(1, 3, 0)).toBe(1);
   });
 
   it("WCAG 2.2.2: stops when paused, pointed at, focused or with reduced motion", () => {
