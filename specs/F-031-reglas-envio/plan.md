@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado (05-12-2026) |
+| Estado | Implementado (05-12-2026, PR #81) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026; los valores siguen pendientes de N-08 / TA-01) |
 | Rama | `feat/F-031-reglas-envio` |
 
@@ -135,3 +135,14 @@ Ninguna. Los nombres de los países salen de `Intl.DisplayNames` (Node y los nav
 - **Países que Stripe no admite en `shipping_address_collection.allowed_countries`:** F-032 cruza `shippableCountries` con la lista de Stripe y avisa en el panel si alguno no se puede usar. Se anota en F-032.
 - **Nombres de país distintos entre Node y el navegador:** solo se calculan en el servidor, así que la página siempre usa los de Node.
 - **Liechtenstein:** comparte tarifas con Suiza en Swiss Post. Los datos de demostración la ponen en la zona de Suiza; la decisión real es de la clienta (N-08).
+
+## Notas de la implementación
+- **Reglas:** `src/domain/shipping/countries.ts` (`COUNTRY_CODES` con los 249 códigos, `normalizeCountry`, `countryName`, `sortCountries`) y `src/domain/shipping/shipping.ts` (`resolveShippingRules`, `zoneOf`, `shippableCountries`, `quoteShipping`, `resolveCountry`, `shippingRulesErrors`), al 100 % de ramas.
+- **Global:** `src/globals/Shipping.ts`, grupo **Ventas**. La validación (`shippingRulesErrors`) corre en `beforeChange` y lanza un `ValidationError` con el motivo también en `label`. Guardar con un usuario (el panel o la API) borra `demoKey`.
+- **Corrección sobre el plan (base de datos nueva):** la tarifa es obligatoria también en la base de datos, así que «una zona Suiza sin tarifa» solo existe como valor inicial del formulario del panel. En una base de datos nueva no hay ninguna zona guardada y la tienda no ofrece ningún país hasta que se guarde la sección (o corra `pnpm demo`). `pnpm demo --remove` vuelve a ese estado escribiendo directamente en la base de datos, porque sin zonas no se cumple CA-7.
+- **Corrección sobre el plan (migración):** `20261205_190750_add_shipping` crea las tablas, copia el umbral de `settings` y borra la columna. Al deshacerla (`down`) el umbral vuelve a `settings`, pero el valor `shipping` del enum de la auditoría **se queda**: el registro es de solo inserción (F-018 CA-6) y sus filas de «Envíos» no se pueden borrar. La copia del umbral se probó a mano (subir, bajar y volver a subir) sobre una base de datos con umbral 80; no hay prueba automática, porque las migraciones ya han corrido cuando empiezan las pruebas de integración.
+- **Panel:** `CountryPicker` (casillas nativas, filtro sin acentos ni mayúsculas, países elegidos como botones «Quitar …», contador en una región `aria-live`) y `ZoneRowLabel` («Europa · 2 países») en `src/components/admin/`.
+- **Servidor:** `src/lib/shipping.ts`: `getShippingRules()` (con caché, etiqueta `shipping`), `readShippingRules(payload)` (sin caché, para F-032 y F-033), `shippingCountries(locale)` y `quoteFor(country, subtotal, { paidBy })`.
+- **Demostración (D-6):** «Demo · Suiza y Liechtenstein» (CH, LI; 8,50 CHF), «Demo · Europa» (DE, AT, FR, IT, ES, NL, BE, LU; 19 CHF, gratis desde 150 CHF), umbral general 80 CHF. Estado nuevo `shipping` en `missingStates`.
+- **Pruebas:** `src/domain/shipping/*.test.ts`, `src/lib/shipping.integration.test.ts` (validación, países y presupuesto según lo guardado, bloqueo, auditoría, demostración) y `e2e/shipping.spec.ts` (zona nueva con `CountryPicker`, países ocupados y Suiza bloqueados, Suiza no puede salir de todas las zonas, bloquear Austria). `e2e/settings-audit.spec.ts` ya no busca la pestaña Envíos de Configuración (D-2).
+- **Pendiente en otras features:** el selector de país y las líneas «Envío» y «Te faltan…» en el carrito, con su E2E (F-030, D-1); la dirección limitada a `shippableCountries` cruzada con los países que admite Stripe y la revalidación con `readShippingRules` (F-032); el envío pagado por la tienda con `paidBy: "store"` (F-060, F-044); comprobar antes del lanzamiento que `demoKey` está vacío (F-072).

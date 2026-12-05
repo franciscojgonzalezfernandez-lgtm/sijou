@@ -4,6 +4,7 @@ import { AUDITED_ENTITIES } from "@/domain/audit/entities";
 import { Announcement } from "@/globals/Announcement";
 import { Home } from "@/globals/Home";
 import { Settings } from "@/globals/Settings";
+import { Shipping } from "@/globals/Shipping";
 
 import { auditedEntities } from "./audit";
 import { AuditLog } from "./AuditLog";
@@ -22,7 +23,17 @@ describe("audited entities (F-018 CA-3)", () => {
       Settings.slug,
       Home.slug,
       Announcement.slug,
-    ]).toEqual(["products", "variants", "lots", "promotions", "settings", "home", "announcement"]);
+      Shipping.slug,
+    ]).toEqual([
+      "products",
+      "variants",
+      "lots",
+      "promotions",
+      "settings",
+      "home",
+      "announcement",
+      "shipping",
+    ]);
     expect([...auditedEntities].sort()).toEqual(Object.keys(AUDITED_ENTITIES).sort());
     const entity = AuditLog.fields
       .flatMap((field) => ("fields" in field ? field.fields : [field]))

@@ -31,7 +31,6 @@ describe("resolveSettings (F-018 CA-1, CA-2)", () => {
         offerDaysBeforeExpiry: 0,
         expiryWarningDays: 14,
         alertEmails: [{ email: "a@example.com" }, { email: " " }, { email: null }],
-        freeShippingThreshold: 0,
       }),
     ).toEqual({
       storeName: "Tienda",
@@ -42,7 +41,6 @@ describe("resolveSettings (F-018 CA-1, CA-2)", () => {
       offerDaysBeforeExpiry: 0,
       expiryWarningDays: 14,
       alertEmails: ["a@example.com"],
-      freeShippingThreshold: 0,
     });
   });
 
@@ -50,11 +48,9 @@ describe("resolveSettings (F-018 CA-1, CA-2)", () => {
     const settings = resolveSettings({
       lowStockThreshold: -1,
       offerDaysBeforeExpiry: 1.5,
-      freeShippingThreshold: -5,
     });
     expect(settings.lowStockThreshold).toBe(5);
     expect(settings.offerDaysBeforeExpiry).toBe(30);
-    expect(settings.freeShippingThreshold).toBeNull();
   });
 
   it("alerts go to the contact email when no alert email is set", () => {
