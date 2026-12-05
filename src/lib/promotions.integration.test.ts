@@ -68,7 +68,7 @@ describe.runIf(url)("promotions in Postgres (F-017)", () => {
 
   it("CA-6, D-2: a live promotion on the parent category reaches the variant, read fresh", async () => {
     expect(await linePrice(variant)).toMatchObject({ price: 29.9, promotion: null });
-    const promo = await make<{ id: number }>("promotions", {
+    const promo = await make<{ id: number; endsAt: string }>("promotions", {
       name: `${tag} 20 %`,
       type: "percentage",
       value: 20,
@@ -83,7 +83,8 @@ describe.runIf(url)("promotions in Postgres (F-017)", () => {
       discountPercent: 32,
       original: 29.9,
       discount: 6,
-      promotion: { id: promo.id, name: `${tag} 20 %` },
+      // F-025 CA-6: the end date becomes the JSON-LD `priceValidUntil`.
+      promotion: { id: promo.id, name: `${tag} 20 %`, endsAt: promo.endsAt },
     });
   });
 

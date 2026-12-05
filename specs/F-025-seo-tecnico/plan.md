@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado (04-12-2026, con D-1…D-8) |
+| Estado | Implementado (05-12-2026, PR #74) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-025-seo-tecnico` |
 
@@ -98,3 +98,12 @@ Ninguna (`next/og` viene con Next.js).
 - **Fotos antiguas sin tamaño `og`:** cubierto con el tamaño mayor y el script (D-6).
 - **Proxy:** las búsquedas en el historial solo se hacen cuando el slug no existe (camino del 404), con la misma caché corta que las de F-022; el camino normal no hace consultas nuevas.
 - **Alternativa descartada para CA-7:** imagen generada por petición con `next/og` (gasta funciones y cuota de Vercel). **Para CA-8:** guardar «URL antigua → URL nueva» (obliga a reescribir cadenas y a recalcular las rutas de las subcategorías).
+
+## Notas de la implementación
+- **Títulos:** `pageTitle()` (`src/lib/seo.ts`) construye «{nombre} · Sijôu» con la marca de los mensajes (`Metadata.brand`). En las páginas 2… de un listado el número de página va dentro del límite de 60 caracteres (se corta el nombre, no el número) y no se usa el título del panel tal cual. Las categorías y colecciones ya tenían `seo.title`/`seo.description` (F-012): `seoTitle` es ahora solo el título escrito en el panel.
+- **JSON-LD:** componente `src/components/seo/json-ld.tsx`. La URL de cada `Offer` lleva `?v={sku}`, el mismo parámetro que usa el selector de variantes (F-022); el canonical de la ficha no lo lleva. `PromotedPrice.promotion` incluye ahora `endsAt` para `priceValidUntil`. El logo de `Organization` es `/apple-icon` (PNG 180×180).
+- **Sitemaps:** `sitemapPages()` (`src/lib/sitemap.ts`) lee productos, categorías y colecciones con `locale: "all"` y reutiliza los listados cacheados para saber si una categoría o colección tiene productos. `lastmod` es el `updatedAt` del documento; el inicio y «Destacados» no lo llevan. La caché dura como mucho una hora, por las fechas de visibilidad de las colecciones.
+- **Indexación:** `isIndexable()` lee `VERCEL_ENV` y `SITE_INDEXABLE` **en el build** (cabeceras de `next.config.ts` y `robots.txt` estático). Activar `SITE_INDEXABLE=on` en el lanzamiento (F-072) requiere un nuevo despliegue.
+- **Redirecciones (D-7):** `src/lib/slug-gate.ts` consulta `slug_history` solo en el camino del 404, con la misma caché corta de 5 s. `resolveCategoryPath()` acepta el historial y resuelve cada nivel por su slug actual o por uno antiguo de una categoría que siga en ese nivel. La redirección conserva la consulta (`?v=`) y la página del listado. Un slug recuperado deja de redirigir (vuelve a ser el actual). Al borrar un documento se borra su historial (`afterDelete`).
+- **Colecciones:** nueva puerta en el proxy: un slug que no es de ninguna colección ni está en el historial responde un 404 real.
+- **Checkout:** aún no existe; F-032 lleva la nota de añadirlo a `robots.txt`.

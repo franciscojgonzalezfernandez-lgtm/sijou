@@ -22,6 +22,7 @@
     "generate": "payload generate:types && payload generate:importmap",
     "seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
     "demo": "tsx --env-file-if-exists=.env.local scripts/demo.ts",
+    "media:og": "tsx --env-file-if-exists=.env.local scripts/media-og.ts",
     "vercel-build": "sh scripts/vercel-build.sh"
   },
   "dependencies": {

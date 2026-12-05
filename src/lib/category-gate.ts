@@ -13,6 +13,8 @@ import {
 import type { Locale } from "@/i18n/locales";
 import { serverEnv } from "@/env";
 
+import { oldSlugs } from "./slug-gate";
+
 /**
  * F-020 D-5: lets the proxy answer a real 404 for a path that is no category. With Cache
  * Components the category page sends its shell (status 200) before it can call `notFound()`, so
@@ -128,6 +130,29 @@ export async function firstVisibleCategoryPath(
     }
     await refresh();
     return found();
+  } catch (error) {
+    console.error("category gate: could not read the categories", error);
+    return null;
+  }
+}
+
+/**
+ * F-025 CA-8 (plan D-7): where a path with old slugs leads now, level by level: the visible
+ * category's current slug path, or null when there is none (the URL stays a 404).
+ */
+export async function movedCategoryPath(
+  locale: Locale,
+  segments: string[],
+): Promise<string[] | null> {
+  try {
+    if (!tree || Date.now() - loadedAt > MAX_AGE_MS) await refresh();
+    const history = await oldSlugs("category", locale, segments);
+    if (history.size === 0) return null;
+    const current = tree as CategoryTree;
+    const node = resolveCategoryPath(current, locale, segments, history);
+    if (!node || !isCategoryVisible(current, node.id, locale)) return null;
+    const path = buildBreadcrumbs(current, node.id, locale).at(-1)?.path ?? null;
+    return path && path.join("/") !== segments.join("/") ? path : null;
   } catch (error) {
     console.error("category gate: could not read the categories", error);
     return null;
