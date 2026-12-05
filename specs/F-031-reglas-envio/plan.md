@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (05-12-2026), pendiente de aprobar las decisiones D-1…D-7 |
+| Estado | Aprobado (05-12-2026) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026; los valores siguen pendientes de N-08 / TA-01) |
 | Rama | `feat/F-031-reglas-envio` |
 
@@ -98,7 +98,7 @@ Los importes son inventados, solo para ver el comportamiento; el panel los prese
 ## Dependencias nuevas
 Ninguna. Los nombres de los países salen de `Intl.DisplayNames` (Node y los navegadores ya traen los datos ICU completos).
 
-## Decisiones (pendientes de aprobar)
+## Decisiones (aprobadas el 05-12-2026)
 - **D-1 (propuesta: la parte del cliente se conecta en las features de compra):** el carrito (F-030) aún es una página vacía. F-031 entrega el panel, las reglas, el cálculo y las funciones del servidor; el E2E de la spec («crear una zona → el carrito muestra la tarifa → umbral → bloquear un país → desaparece del selector») se completa en **F-030**, que ya lo pide en su E2E («cambiar de país (cambia el envío)»). En F-031 la parte de la tienda se prueba con integración contra Postgres (`shippingCountries`, `quoteFor`). *Alternativa:* hacer F-030 primero y F-031 después, con el selector incluido.
 - **D-2 (propuesta: el umbral general pasa de Configuración a Envíos):** CA-1 pide una sola sección con zonas, tarifas, umbral y países bloqueados. Hoy el umbral general vive en la pestaña Envíos de Configuración (F-018) y nadie lo lee todavía. La migración copia el valor guardado. *Alternativa:* dejarlo en Configuración y enlazarlo desde Envíos (dos pantallas para un mismo tema).
 - **D-3 (propuesta: «supera» = igual o mayor; el subtotal es lo que se paga por los productos):** con un umbral de 80 CHF, un carrito de 80,00 CHF ya tiene envío gratis, como dice la etiqueta «Envío gratis a partir de» de F-018. El subtotal es el de los productos **después** de promociones y códigos de descuento, **sin** packaging ni envío: el cliente no alcanza el envío gratis sumando una caja de regalo. *Alternativa:* estrictamente mayor, o contar el subtotal antes de descuentos.
