@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado (05-12-2026) |
+| Estado | Implementado (05-12-2026, PR #81) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026; los valores siguen pendientes de N-08 / TA-01) |
 | Rama | `feat/F-031-reglas-envio` |
 
