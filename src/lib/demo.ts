@@ -6,6 +6,7 @@ import {
   type DemoCategory,
   type DemoCollection,
   type DemoHome,
+  type DemoShipping,
   type DemoPromotion,
   type DemoImage,
   type DemoProduct,
@@ -705,6 +706,47 @@ export async function removeDemoHome(payload: Payload, report: RemovalReport): P
   report.deleted.push("home");
 }
 
+/** F-031 D-6: marks demo shipping rules, so removal never touches the client's own. */
+export const DEMO_SHIPPING_KEY = "shipping";
+
+/**
+ * Shipping rules of a fresh database: nothing saved (the panel then offers Switzerland's zone,
+ * waiting for its rate).
+ */
+const EMPTY_SHIPPING = { zones: [], freeShippingThreshold: null, blockedCountries: [] };
+
+/** D-6: writes the demo shipping rules only while no zone has a rate (never the client's own). */
+export async function writeDemoShipping(
+  payload: Payload,
+  shipping: DemoShipping,
+  report: DemoReport,
+): Promise<void> {
+  const stored = (await payload.findGlobal({ slug: "shipping", depth: 0 })) as unknown as Row;
+  const zones = (stored.zones ?? []) as Row[];
+  if (stored.demoKey === DEMO_SHIPPING_KEY) return;
+  if (zones.some((zone) => typeof zone.rate === "number")) return;
+  await payload.updateGlobal({
+    slug: "shipping",
+    depth: 0,
+    overrideAccess: true,
+    data: { ...shipping, demoKey: DEMO_SHIPPING_KEY },
+  });
+  report.created.push("shipping");
+}
+
+/** D-6: back to a fresh database's rules, only while they are still the demo's. */
+export async function removeDemoShipping(payload: Payload, report: RemovalReport): Promise<void> {
+  const stored = (await payload.findGlobal({ slug: "shipping", depth: 0 })) as unknown as Row;
+  if (stored.demoKey !== DEMO_SHIPPING_KEY) return;
+  // No zone at all fails the panel's rules on purpose (Switzerland needs one, CA-7), so this
+  // write goes straight to the database.
+  await payload.db.updateGlobal({
+    slug: "shipping",
+    data: { ...EMPTY_SHIPPING, demoKey: null },
+  });
+  report.deleted.push("shipping");
+}
+
 /** F-017: the demo promotion is running since before the demo catalogue went live. */
 const DEMO_PROMOTION_START = "2026-11-01T00:00:00.000Z";
 
@@ -723,6 +765,7 @@ export async function seedDemo(
   for (const collection of catalog.collections) await writer.collection(collection);
   for (const promotion of catalog.promotions) await writer.promotion(promotion);
   if (catalog.home) await writer.home(catalog.home);
+  if (catalog.shipping) await writeDemoShipping(payload, catalog.shipping, writer.report);
   return writer.report;
 }
 
@@ -753,6 +796,7 @@ export async function removeDemo(payload: Payload): Promise<RemovalReport> {
 
   // F-024: before the photos and products it shows.
   await removeDemoHome(payload, report);
+  await removeDemoShipping(payload, report);
 
   for (const promotion of await allDemo(payload, "promotions")) {
     await payload.delete({ collection: "promotions", id: promotion.id, overrideAccess: true });
