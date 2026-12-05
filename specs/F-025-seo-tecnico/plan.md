@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado (04-12-2026, con D-1…D-8) |
+| Estado | Implementado (05-12-2026, PR #74) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-025-seo-tecnico` |
 
