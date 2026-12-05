@@ -116,11 +116,13 @@ export interface Config {
   globals: {
     home: Home;
     announcement: Announcement;
+    shipping: Shipping;
     settings: Setting;
   };
   globalsSelect: {
     home: HomeSelect<false> | HomeSelect<true>;
     announcement: AnnouncementSelect<false> | AnnouncementSelect<true>;
+    shipping: ShippingSelect<false> | ShippingSelect<true>;
     settings: SettingsSelect<false> | SettingsSelect<true>;
   };
   locale: 'es' | 'en' | 'de';
@@ -656,7 +658,7 @@ export interface AuditLog {
    */
   actorEmail?: string | null;
   actorId?: number | null;
-  entity: 'products' | 'variants' | 'lots' | 'promotions' | 'settings' | 'home' | 'announcement';
+  entity: 'products' | 'variants' | 'lots' | 'promotions' | 'settings' | 'home' | 'announcement' | 'shipping';
   entityId?: string | null;
   entityLabel?: string | null;
   action: 'create' | 'update' | 'delete' | 'status';
@@ -1317,6 +1319,44 @@ export interface Announcement {
   createdAt?: string | null;
 }
 /**
+ * A qué países se envía y cuánto cuesta. Tarifa fija por pedido según la zona del país.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "shipping".
+ */
+export interface Shipping {
+  id: number;
+  /**
+   * Un país solo puede estar en una zona. Suiza tiene que estar en una.
+   */
+  zones?:
+    | {
+        name: string;
+        countries: string[];
+        /**
+         * Precio fijo por pedido, en CHF. 0 = gratis.
+         */
+        rate: number;
+        /**
+         * Vacío = se usa el general.
+         */
+        freeShippingThreshold?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Para todas las zonas sin umbral propio. Vacío = sin envío gratis.
+   */
+  freeShippingThreshold?: number | null;
+  /**
+   * No se envía a estos países aunque estén en una zona. Suiza no se puede bloquear: es necesaria para TWINT.
+   */
+  blockedCountries?: string[] | null;
+  demoKey?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "settings".
  */
@@ -1356,10 +1396,6 @@ export interface Setting {
         id?: string | null;
       }[]
     | null;
-  /**
-   * Vacío = sin envío gratis.
-   */
-  freeShippingThreshold?: number | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -1465,6 +1501,27 @@ export interface AnnouncementSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "shipping_select".
+ */
+export interface ShippingSelect<T extends boolean = true> {
+  zones?:
+    | T
+    | {
+        name?: T;
+        countries?: T;
+        rate?: T;
+        freeShippingThreshold?: T;
+        id?: T;
+      };
+  freeShippingThreshold?: T;
+  blockedCountries?: T;
+  demoKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "settings_select".
  */
 export interface SettingsSelect<T extends boolean = true> {
@@ -1481,7 +1538,6 @@ export interface SettingsSelect<T extends boolean = true> {
         email?: T;
         id?: T;
       };
-  freeShippingThreshold?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

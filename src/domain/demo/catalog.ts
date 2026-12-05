@@ -128,6 +128,16 @@ export interface DemoHome {
   story: { image: string; title: Texts; text: Texts };
 }
 
+/**
+ * F-031 D-6: demo shipping rules, written only while no zone has a rate. Made-up amounts in CHF,
+ * replaced by the client's own values (N-08) before launch.
+ */
+export interface DemoShipping {
+  zones: { name: string; countries: string[]; rate: number; freeShippingThreshold?: number }[];
+  freeShippingThreshold: number | null;
+  blockedCountries: string[];
+}
+
 export interface DemoCatalog {
   images: DemoImage[];
   categories: DemoCategory[];
@@ -135,6 +145,7 @@ export interface DemoCatalog {
   products: DemoProduct[];
   promotions: DemoPromotion[];
   home?: DemoHome;
+  shipping?: DemoShipping;
 }
 
 /** CA-7: every demo name starts with this, in every language. */
@@ -724,6 +735,20 @@ const home: DemoHome = {
   },
 };
 
+const shipping: DemoShipping = {
+  zones: [
+    { name: "Demo · Suiza y Liechtenstein", countries: ["CH", "LI"], rate: 8.5 },
+    {
+      name: "Demo · Europa",
+      countries: ["DE", "AT", "FR", "IT", "ES", "NL", "BE", "LU"],
+      rate: 19,
+      freeShippingThreshold: 150,
+    },
+  ],
+  freeShippingThreshold: 80,
+  blockedCountries: [],
+};
+
 export const demoCatalog: DemoCatalog = {
   images,
   categories,
@@ -731,4 +756,5 @@ export const demoCatalog: DemoCatalog = {
   products,
   promotions,
   home,
+  shipping,
 };

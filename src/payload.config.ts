@@ -24,6 +24,7 @@ import { SlugHistory } from "./collections/SlugHistory";
 import { Announcement } from "./globals/Announcement";
 import { Home } from "./globals/Home";
 import { Settings } from "./globals/Settings";
+import { Shipping } from "./globals/Shipping";
 import { contentLocales } from "./domain/products/readiness";
 import { serverEnv, trustedOrigins } from "./env";
 
@@ -72,7 +73,7 @@ export default buildConfig({
     AuditLog,
     SlugHistory,
   ],
-  globals: [Home, Announcement, Settings],
+  globals: [Home, Announcement, Shipping, Settings],
   // AccessibleNameFeature: names the editable area after its field label (constitution II).
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [...defaultFeatures, AccessibleNameFeature()],

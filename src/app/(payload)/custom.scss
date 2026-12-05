@@ -482,3 +482,69 @@
     flex-wrap: wrap;
   }
 }
+
+// F-031: country picker (zones and blocked countries).
+.country-picker {
+  margin: 0 0 var(--base);
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: calc(var(--base) * 0.5);
+  }
+}
+
+.country-picker__count {
+  margin: 0 0 calc(var(--base) * 0.5);
+}
+
+.country-picker__chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--base) * 0.25);
+  margin: 0 0 calc(var(--base) * 0.5);
+  padding: 0;
+  list-style: none;
+}
+
+.country-picker__chip {
+  min-height: 24px;
+  padding: 2px calc(var(--base) * 0.5);
+  border: 1px solid var(--theme-elevation-400);
+  border-radius: 999px;
+  background: var(--theme-elevation-50);
+  color: var(--theme-text);
+  cursor: pointer;
+}
+
+.country-picker__filter-label {
+  display: block;
+  margin-bottom: calc(var(--base) * 0.25);
+}
+
+.country-picker__filter {
+  width: 100%;
+  max-width: 24rem;
+  min-height: 32px;
+  margin-bottom: calc(var(--base) * 0.5);
+  padding: 0 calc(var(--base) * 0.5);
+  border: 1px solid var(--theme-elevation-400);
+  background: var(--theme-input-bg);
+  color: var(--theme-text);
+}
+
+.country-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--base) * 0.25);
+  max-height: 18rem;
+  margin: 0;
+  padding: calc(var(--base) * 0.25);
+  overflow-y: auto;
+  border: 1px solid var(--theme-elevation-150);
+  list-style: none;
+}
+
+.country-picker__reason {
+  color: var(--theme-elevation-650);
+}
