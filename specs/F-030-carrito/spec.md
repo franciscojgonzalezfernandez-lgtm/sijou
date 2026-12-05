@@ -5,7 +5,7 @@
 | Estado | Aprobada (23-11-2026) |
 | Prioridad | P0 |
 | Requisitos PRD | RF-CHK-02, RF-CHK-03; constitución IV |
-| Depende de | F-022 |
+| Depende de | F-022, F-031 (CA-4), F-007 (fusión al iniciar sesión, CA-1) |
 
 ## Contexto
 El carrito guarda lo que el cliente quiere comprar y calcula los totales en el servidor, sin reservar stock.
