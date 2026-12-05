@@ -9,7 +9,20 @@
     "title": "The calm of things <em>made by hand</em>.",
     "lede": "Creams, oils and candles of shea, calendula and soy wax. Ingredients you can name, made without hurry.",
     "cta": "Discover the collection",
-    "tagline": "Natural cosmetics, coming soon. We are preparing our online shop."
+    "tagline": "Natural cosmetics, coming soon. We are preparing our online shop.",
+    "carousel": "What's new",
+    "carouselRole": "carousel",
+    "slideRole": "slide",
+    "slideOf": "{current} of {total}",
+    "pause": "Pause the banner",
+    "play": "Play the banner",
+    "previous": "Previous slide",
+    "next": "Next slide",
+    "shopTitle": "Sijôu, botanical cosmetics",
+    "viewCollection": "See the “{name}” collection",
+    "previewNotice": "Draft preview: this is how the home page will look once published.",
+    "previewExit": "Leave the preview",
+    "announcement": "Notice"
   },
   "LocaleSwitcher": {
     "label": "Language",
