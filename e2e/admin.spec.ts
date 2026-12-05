@@ -71,6 +71,7 @@ test.describe("admin panel", () => {
 
 test("CA-8: robots.txt keeps /admin and /api out of search engines", async ({ request }) => {
   const body = await (await request.get("/robots.txt")).text();
-  expect(body).toMatch(/Disallow: \/admin/);
-  expect(body).toMatch(/Disallow: \/api/);
+  // F-025 D-4: until launch every environment disallows everything («Disallow: /»).
+  expect(body).toMatch(/^Disallow: \/(admin)?$/m);
+  expect(body).toMatch(/^Disallow: \/(api)?$/m);
 });

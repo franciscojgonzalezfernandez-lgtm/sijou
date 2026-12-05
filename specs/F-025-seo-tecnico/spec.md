@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobada (23-11-2026) |
+| Estado | Hecha (05-12-2026, PR #74) |
 | Prioridad | P0 |
 | Requisitos PRD | RF-SEO-01…07 |
 | Depende de | F-021, F-022 |
