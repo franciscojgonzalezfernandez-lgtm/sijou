@@ -143,15 +143,19 @@ export function Carousel({
       from = null;
     };
     const cancel = () => (from = null);
+    // A drag of the photo or a link would start the browser's own drag and cancel the swipe.
+    const noDrag = (event: DragEvent) => event.preventDefault();
     el.addEventListener("keydown", key);
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", cancel);
+    el.addEventListener("dragstart", noDrag);
     return () => {
       el.removeEventListener("keydown", key);
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", cancel);
+      el.removeEventListener("dragstart", noDrag);
     };
   }, [enhanced, index, count, show]);
 
