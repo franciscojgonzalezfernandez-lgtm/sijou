@@ -28,6 +28,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | N-07 | Cerrar los temas abiertos del PRD (TA-01…TA-16) | Clienta + técnico | Según el TA | ⬜ |
 | N-08 | Tarifas y países de envío (TA-01) | Clienta | F-031 | ⬜ |
 | N-09 | Contenido inicial: 3 productos traducidos, páginas, primeros artículos | Clienta | Lanzamiento | ⬜ |
+| N-10 | Cuenta de Sentry (región UE, plan gratuito) e invitación al técnico ([docs/observability.md](../docs/observability.md)) | Clienta | F-005 (en producción) | ⬜ |
 
 ---
 

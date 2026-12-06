@@ -1,4 +1,5 @@
 import { withPayload } from "@payloadcms/next/withPayload";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import createNextIntlPlugin from "next-intl/plugin";
 import type { NextConfig } from "next";
 import {
@@ -47,7 +48,24 @@ const RUNTIME_PHASES = new Set([
   PHASE_PRODUCTION_SERVER,
 ]);
 
+// F-005: source maps are uploaded only with SENTRY_AUTH_TOKEN (Vercel build, D-7) and deleted
+// from the deployment afterwards; without the token none are generated, so none go public.
+const uploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
+
 export default function config(phase: string): NextConfig {
   if (RUNTIME_PHASES.has(phase)) serverEnv();
-  return withPayload(withNextIntl(nextConfig), { devBundleServerPackages: false });
+  return withSentryConfig(
+    withPayload(withNextIntl(nextConfig), { devBundleServerPackages: false }),
+    {
+      // SENTRY_ORG, SENTRY_PROJECT and SENTRY_AUTH_TOKEN are read from the environment.
+      silent: !process.env.CI,
+      telemetry: false,
+      sourcemaps: { disable: !uploadSourceMaps, deleteSourcemapsAfterUpload: true },
+      release: { create: uploadSourceMaps },
+      widenClientFileUpload: true,
+      // D-6: errors only. No build-time tracing instrumentation, no route manifest, no tunnel.
+      buildTimeInstrumentation: false,
+      routeManifestInjection: false,
+    },
+  );
 }

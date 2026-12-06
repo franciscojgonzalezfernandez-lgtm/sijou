@@ -12,6 +12,13 @@ describe("parseServerEnv", () => {
     expect(parseServerEnv(valid)).toEqual(valid);
   });
 
+  it("F-005: accepts an optional Sentry DSN, treating an empty one as unset", () => {
+    const dsn = "https://public@o1.ingest.de.sentry.io/2";
+    expect(parseServerEnv({ ...valid, SENTRY_DSN: dsn })).toEqual({ ...valid, SENTRY_DSN: dsn });
+    expect(parseServerEnv({ ...valid, SENTRY_DSN: "" })).toEqual(valid);
+    expect(() => parseServerEnv({ ...valid, SENTRY_DSN: "not a dsn" })).toThrow(/SENTRY_DSN: /);
+  });
+
   it("CA-6: names the missing variable", () => {
     const { PAYLOAD_SECRET: _omit, ...rest } = valid;
     expect(() => parseServerEnv(rest)).toThrow(/PAYLOAD_SECRET: missing/);
