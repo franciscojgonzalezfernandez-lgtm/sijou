@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobada (23-11-2026) |
+| Estado | Hecha (06-12-2026). La parte con cuenta de CA-1 se conecta en F-007 (plan D-2) |
 | Prioridad | P0 |
 | Requisitos PRD | RF-CHK-02, RF-CHK-03; constitución IV |
 | Depende de | F-022, F-031 (CA-4), F-007 (fusión al iniciar sesión, CA-1) |
