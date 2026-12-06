@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (06-12-2026), pendiente de aprobar D-1…D-8 |
+| Estado | Aprobado (06-12-2026) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-005-observabilidad` |
 
@@ -80,7 +80,7 @@ Todas opcionales: sin DSN, Sentry no se inicia y la app funciona igual (caso lí
 
 `next.config.ts` pasa por `withSentryConfig` (subida de source maps, `widenClientFileUpload`, borrar los `.map` del navegador tras subirlos para que no queden públicos). Sin `tunnelRoute` (D-6).
 
-## Decisiones (propuestas, pendientes de aprobar)
+## Decisiones (aprobadas el 06-12-2026)
 - **D-1 (propuesta: SDK del navegador diferido hasta el primer error):** coste 0 en la carga inicial, así que CA-5 se cumple de sobra y el presupuesto de 200 kB queda para la tienda (React y Next ya usan ~180 kB). Se pierde lo que Sentry recoge *antes* de un error (breadcrumbs de clics y navegación) y los errores de la primera milésima antes de hidratar. *Alternativa:* SDK completo en `instrumentation-client.ts` (~25-30 kB más en cada página, con breadcrumbs).
 - **D-2 (propuesta: cuenta de Sentry de la clienta, región UE, plan gratuito):** igual que con Vercel (N-03), la cuenta es de la clienta y el técnico entra como invitado. Plan Developer (gratis: 5.000 errores al mes y alertas por email); se cambia de plan si hiciera falta. Organización en **de.sentry.io** (Frankfurt), como pide ADR-12. Nueva tarea no técnica **N-10** en el BACKLOG: crear la cuenta e invitar al técnico. *Alternativa:* cuenta del técnico y traspaso al lanzar (Sentry no traspasa proyectos entre regiones, y los traspasos se olvidan).
 - **D-3 (propuesta: las alertas de CA-3 son reglas de alerta de Sentry):** un evento con la etiqueta `alert` dispara un email a la dirección del responsable técnico (y a la de la clienta si quiere), con un límite de un email cada 10 minutos por tipo. No hace falta F-006 (Resend) para avisar, y si los emails de la tienda fallan, el aviso llega igual. La regla se crea a mano en Sentry (documentada en `docs/observability.md`) y se comprueba una vez en producción con la ruta de prueba. *Alternativa:* emails propios con Resend (depende de F-006 y del dominio N-01, y no avisaría justo cuando fallan los emails).
