@@ -29,6 +29,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | N-08 | Tarifas y países de envío (TA-01) | Clienta | F-031 | ⬜ |
 | N-09 | Contenido inicial: 3 productos traducidos, páginas, primeros artículos | Clienta | Lanzamiento | ⬜ |
 | N-10 | Cuenta de Sentry (región UE, plan gratuito) e invitación al técnico ([docs/observability.md](../docs/observability.md)) | Clienta | F-005 (en producción) | ⬜ |
+| N-11 | Cuenta de Resend (región UE) de la clienta, dominio añadido y registros SPF, DKIM y DMARC en el DNS (con N-01) | Clienta + técnico | F-006 (envío real) | ⬜ |
 
 ---
 
@@ -41,7 +42,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | [F-003](./F-003-i18n-base/spec.md) | **i18n base**: next-intl, rutas `/[locale]`, detección del idioma del navegador, EN por defecto, selector, mapa de slugs traducidos | RF-I18N | F-002 | P0 | ✅ |
 | [F-004](./F-004-sistema-diseno/spec.md) | **Sistema de diseño accesible**: tokens, paleta AA/AAA, tipografía, componentes base (botón, campo, diálogo, toast, skeleton) | RNF-03 | F-002, N-04 | P0 | ✅ |
 | [F-005](./F-005-observabilidad/spec.md) | **Observabilidad**: Sentry (UE), Vercel Analytics y Speed Insights | ADR-12 | F-002 | P0 | 🔨 |
-| [F-006](./F-006-emails/spec.md) | **Emails transaccionales**: Resend, dominio autenticado (SPF, DKIM, DMARC), cola de envíos con reintentos (cron), plantillas React Email en 3 idiomas | RNF-13, ADR-07 | F-002, N-01 | P0 | 📝 |
+| [F-006](./F-006-emails/spec.md) | **Emails transaccionales**: Resend, dominio autenticado (SPF, DKIM, DMARC), cola de envíos con reintentos (cron), plantillas React Email en 3 idiomas | RNF-13, ADR-07 | F-002, N-01 | P0 | 📐 |
 | [F-007](./F-007-autenticacion/spec.md) | **Autenticación**: Better Auth (Google, Apple, email y contraseña, verificación, recuperación), roles cliente y admin, acceso al panel | RF-CLI-02, RF-ADM-01 | F-002, F-006 | P0 | 📝 |
 | [F-008](./F-008-datos-demo/spec.md) | **Datos de demostración en producción**: catálogo con todos los estados de producto y de stock, restaurado en cada despliegue, retirado al lanzar (F-072) | — | F-002, F-012, F-013 | P0 | ✅ |
 
