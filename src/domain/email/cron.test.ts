@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { isCronAuthorized } from "./cron";
 
-const SECRET = "0123456789abcdef-secret";
+const SECRET = "x".repeat(24); // test value, not a real secret
 
 describe("isCronAuthorized", () => {
   it("accepts the exact bearer header", () => {
