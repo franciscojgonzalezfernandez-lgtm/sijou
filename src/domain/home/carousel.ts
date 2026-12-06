@@ -1,5 +1,11 @@
 /** Time each banner slide stays before the next one (F-024 CA-6). */
-export const SLIDE_INTERVAL_MS = 7_000;
+export const SLIDE_INTERVAL_MS = 5_000;
+
+/** Length of the «brisa» gust that carries one slide out and the next one in. */
+export const GUST_MS = 1_100;
+
+/** A horizontal swipe shorter than this (px) is a tap or a wobble, not a turn. */
+export const SWIPE_THRESHOLD_PX = 40;
 
 /** The slide after `index`, back to the first after the last. */
 export function nextSlide(index: number, count: number): number {
@@ -9,6 +15,15 @@ export function nextSlide(index: number, count: number): number {
 /** The slide before `index`, round to the last before the first. */
 export function previousSlide(index: number, count: number): number {
   return count <= 0 ? 0 : (index - 1 + count) % count;
+}
+
+/**
+ * The slide a horizontal swipe of `dx` pixels leads to: a swipe to the left shows the next one,
+ * to the right the previous one, and a short one stays put.
+ */
+export function swipeTarget(index: number, count: number, dx: number): number {
+  if (Math.abs(dx) < SWIPE_THRESHOLD_PX) return index;
+  return dx < 0 ? nextSlide(index, count) : previousSlide(index, count);
 }
 
 export interface AutoplayState {

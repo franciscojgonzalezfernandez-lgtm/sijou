@@ -104,7 +104,7 @@ function Slide({
       data-total={total}
     >
       <div className="page-gutter mx-auto grid w-full max-w-(--content-max) items-center gap-6 py-8 md:grid-cols-2 md:gap-10 md:py-14">
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="slide-text flex min-w-0 flex-col gap-5">
           <Heading className="type-hero text-brand wrap-anywhere hyphens-auto">
             {slide.title}
           </Heading>
@@ -116,7 +116,7 @@ function Slide({
           )}
         </div>
         {slide.image && (
-          <div className="bg-surface -order-1 aspect-[4/3] overflow-hidden rounded-lg md:order-none">
+          <div className="slide-photo bg-surface -order-1 aspect-[4/3] overflow-hidden rounded-lg md:order-none">
             <Photo
               image={slide.image}
               sizes={HERO_SIZES}
@@ -164,8 +164,7 @@ async function HeroBanner({
           labels={{
             pause: t("pause"),
             play: t("play"),
-            previous: t("previous"),
-            next: t("next"),
+            goTo: section.slides.map((_, i) => t("goTo", { number: i + 1 })),
           }}
         >
           {slides}

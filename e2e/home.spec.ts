@@ -160,18 +160,32 @@ test.describe("F-024 home page", () => {
           await expect(carousel(page)).toHaveAttribute("data-carousel-state", "stopped");
         });
 
-        await test.step("previous and next move by one slide, round the ends", async () => {
-          await banner.getByRole("button", { name: "Next slide" }).click();
+        await test.step("the capsule jumps to any slide; arrow keys and swipes turn by one", async () => {
+          const third = banner.getByRole("button", { name: "Go to slide 3" });
+          await third.click();
           await expect(carousel(page)).toHaveAttribute("data-slide", "2");
-          await banner.getByRole("button", { name: "Next slide" }).click();
+          await expect(third).toHaveAttribute("aria-current", "true");
+          // Only the slide on show is reachable; the others are inert.
+          await expect(banner.getByRole("group", { name: "3 of 3" })).toBeVisible();
+          await expect(banner.getByRole("group", { name: "1 of 3" })).toBeHidden();
+          const stage = carousel(page).locator("[aria-live]");
+          await stage.focus();
+          await page.keyboard.press("ArrowRight");
           await expect(carousel(page)).toHaveAttribute("data-slide", "0");
-          await banner.getByRole("button", { name: "Previous slide" }).click();
+          await page.keyboard.press("ArrowLeft");
           await expect(carousel(page)).toHaveAttribute("data-slide", "2");
+          const box = (await stage.boundingBox())!;
+          const y = box.y + box.height / 2;
+          await page.mouse.move(box.x + box.width * 0.7, y);
+          await page.mouse.down();
+          await page.mouse.move(box.x + box.width * 0.3, y, { steps: 5 });
+          await page.mouse.up();
+          await expect(carousel(page)).toHaveAttribute("data-slide", "0");
         });
 
         await test.step("WCAG 2.2.2: focus inside stops it; reduced motion never starts it", async () => {
           await visit(page, "/en");
-          await banner.getByRole("button", { name: "Next slide" }).focus();
+          await banner.getByRole("button", { name: "Go to slide 2" }).focus();
           await expect(carousel(page)).toHaveAttribute("data-carousel-state", "stopped");
           await page.emulateMedia({ reducedMotion: "reduce" });
           await visit(page, "/en");

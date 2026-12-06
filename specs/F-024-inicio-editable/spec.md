@@ -20,7 +20,7 @@ La administradora cambia la portada (banners, destacados, avisos) sin ayuda téc
 - **CA-3** Barra de avisos: texto y enlace traducibles, fechas opcionales de inicio y fin, y activa o inactiva.
 - **CA-4** Se puede previsualizar antes de publicar.
 - **CA-5** La imagen del banner principal es el LCP y se carga con prioridad. La portada saca ≥ 90 en las 4 categorías de Lighthouse en móvil.
-- **CA-6** Los banners rotan solos, y cada uno se configura con imagen y texto. Para cumplir WCAG 2.2.2: hay un botón visible de pausa y reproducción, la rotación se detiene con el ratón encima o el foco dentro, y no rota si el usuario tiene activado `prefers-reduced-motion`.
+- **CA-6** Los banners rotan solos (cada diapositiva dura 5 s y pasa a la siguiente con una transición tipo «brisa»), y cada uno se configura con imagen y texto. Los controles son una cápsula con el botón de pausa y una línea por diapositiva que se llena mientras corre su tiempo y lleva a esa diapositiva; también se pasa con las flechas del teclado y deslizando el dedo. Para cumplir WCAG 2.2.2: hay un botón visible de pausa y reproducción, la rotación se detiene con el ratón encima o el foco dentro, y no rota si el usuario tiene activado `prefers-reduced-motion`.
 - **CA-7** La portada tendrá un diseño con efectos de scroll (parallax) para hacerla muy visual. Se define en la fase de diseño, respetando `prefers-reduced-motion` y Lighthouse ≥ 90.
 
 ## Estrategia de pruebas
