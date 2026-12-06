@@ -12,6 +12,7 @@ import {
 } from "@/domain/products/product-page";
 import type { Attribute, Combination } from "@/domain/products/variant-options";
 import { addToCart } from "@/lib/cart-actions";
+import { notifyCartChange } from "@/lib/cart-count";
 
 /** Codes only: the labels are already in the server's HTML. */
 export type PickerOption = Pick<PageOption, "attribute"> & { values: { code: string }[] };
@@ -101,7 +102,11 @@ export function VariantPicker({
     const onSubmit = (event: SubmitEvent) => {
       event.preventDefault();
       say("");
-      void addToCart(new FormData(form, event.submitter)).then((result) => say(result.message));
+      void addToCart(new FormData(form, event.submitter)).then((result) => {
+        say(result.message);
+        // F-030 CA-10: the header's count follows.
+        if (result.count !== undefined) notifyCartChange(result.count);
+      });
     };
 
     // Zoom without Invoker Commands (`commandfor`): the same, by hand.

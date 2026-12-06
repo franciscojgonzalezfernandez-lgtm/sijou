@@ -310,10 +310,10 @@ test.describe("F-022 product page", () => {
       await expect(zoom).toBeFocused();
     });
 
-    await test.step("CA-5/D-3: the button checks on the server and says the cart is coming", async () => {
+    await test.step("CA-5/D-3: the button checks on the server and adds to the cart (F-030)", async () => {
       await page.getByRole("spinbutton", { name: "Cantidad" }).fill("2");
       await page.getByRole("button", { name: "Añadir al carrito" }).click();
-      await expect(status(page)).toHaveText("El carrito llega pronto.");
+      await expect(status(page)).toHaveText("Añadido al carrito.");
     });
 
     await test.step("CA-1: the same page in English and German", async () => {

@@ -77,7 +77,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 
 | ID | Feature | PRD | Depende de | Prio | Estado |
 |---|---|---|---|---|---|
-| [F-030](./F-030-carrito/spec.md) | **Carrito**: añadir y quitar, país de envío, recálculo en servidor de precios, promociones y stock | RF-CHK-02/03 | F-022, F-031, F-007 (solo fusionar al iniciar sesión, CA-1) | P0 | 📐 |
+| [F-030](./F-030-carrito/spec.md) | **Carrito**: añadir y quitar, país de envío, recálculo en servidor de precios, promociones y stock | RF-CHK-02/03 | F-022, F-031, F-007 (solo fusionar al iniciar sesión, CA-1) | P0 | ✅ |
 | [F-031](./F-031-reglas-envio/spec.md) | **Envíos**: zonas con tarifa fija, umbral de envío gratis, países bloqueables, sección en el panel | RF-CHK-03 | F-018, N-08 | P0 | ✅ |
 | [F-032](./F-032-checkout/spec.md) | **Checkout Stripe integrado** (tarjeta, TWINT, Apple Pay, Google Pay), packaging, compra como invitado y datos de empresa | RF-CHK-01/04/05, RF-CLI-01/04 | F-030, F-031, F-016, N-02 | P0 | 📝 |
 | [F-033](./F-033-webhook-pedido/spec.md) | **Webhook de pago → pedido**: idempotente, descuento FEFO en transacción, gestión de stock insuficiente, email de confirmación | RF-STK-04, RF-CHK-05, ADR-06 | F-032, F-013, F-006 | P0 | 📝 |
