@@ -20,6 +20,12 @@ export const routing = defineRouting({
     "/catalog": { en: "/catalog", de: "/katalog", es: "/catalogo" },
     // F-020 CA-5: throws on purpose, to test the error page.
     "/catalog/error": { en: "/catalog/error", de: "/katalog/fehler", es: "/catalogo/error" },
+    // F-005 plan D-4: fails in the browser on purpose, only with OBSERVABILITY_TEST=on.
+    "/catalog/client-error": {
+      en: "/catalog/client-error",
+      de: "/katalog/client-fehler",
+      es: "/catalogo/error-cliente",
+    },
     // F-020 D-1: fixed menu links. F-021 turns them into full product grids.
     "/products": { en: "/products", de: "/produkte", es: "/productos" },
     "/featured": { en: "/featured", de: "/highlights", es: "/destacados" },

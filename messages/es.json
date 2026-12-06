@@ -147,7 +147,10 @@
     "paginationNav": "Páginas",
     "previous": "Anterior",
     "next": "Siguiente",
-    "page": "Página {page}"
+    "page": "Página {page}",
+    "clientErrorTitle": "Prueba de errores del navegador",
+    "clientErrorHandler": "Lanzar un error al pulsar",
+    "clientErrorRender": "Lanzar un error al renderizar"
   },
   "Category": {
     "breadcrumbs": "Estás aquí",

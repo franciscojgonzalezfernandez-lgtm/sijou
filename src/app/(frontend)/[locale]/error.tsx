@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 
 import { Logo } from "@/components/brand/logo";
+import { reportClientError } from "@/components/observability/error-reporter";
 import { buttonClasses } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import { Link as IntlLink } from "@/i18n/navigation";
@@ -19,6 +20,8 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
 
   useEffect(() => {
     console.error(error);
+    // F-005 CA-1: errors caught here never reach the window's error listener.
+    reportClientError(error);
   }, [error]);
 
   return (
