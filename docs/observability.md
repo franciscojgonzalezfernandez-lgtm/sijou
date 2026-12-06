@@ -5,36 +5,62 @@ Cómo se activa y se comprueba lo que entrega [F-005](../specs/F-005-observabili
 ## 1. Sentry (errores y alertas)
 
 ### Cuenta (N-10)
-1. La clienta crea una organización en **sentry.io** eligiendo la región de datos **UE (Frankfurt)**. La región no se puede cambiar después.
-2. Plan **Developer** (gratis: 5.000 errores al mes y alertas por email).
-3. Invita al técnico como miembro.
-4. Crea un proyecto de tipo **Next.js** llamado `sijou`.
+La cuenta es **del técnico**, no de la clienta (cambio del 06-12-2026, plan D-2): la clienta no es técnica y no va a mirar Sentry. El plan gratuito admite un solo usuario, que es el técnico.
 
-### Variables en Vercel (proyecto `sijou`)
+1. El técnico crea una organización en **sentry.io** eligiendo la región de datos **UE (Alemania, `de.sentry.io`)**. La región no se puede cambiar después.
+2. Plan **Developer** (gratis): 5.000 errores al mes, 1 usuario, 30 días de retención y alertas por email.
+3. Crea un proyecto de tipo **Next.js** llamado `sijou` (el asistente de instalación se salta: el código ya está).
+
+### Cuota del plan gratuito
+La configuración ya está pensada para no gastar la cuota (plan D-6):
+- **Solo errores:** `tracesSampleRate: 0`, sin Replay, sin profiling, sin sesiones ni feedback. Solo cuentan los errores.
+- **Navegador:** como mucho 5 eventos por carga de página (`MAX_BROWSER_EVENTS`), y nada de extensiones del navegador.
+- **Solo producción:** las variables de Sentry van solo en **Production**, no en Preview. Así los despliegues de prueba no gastan cuota.
+- En Sentry, **Settings → Projects → sijou → Inbound Filters**: activar «Filter out errors known to be caused by browser extensions», «… legacy browsers» y «… web crawlers».
+- **Spike Protection** (Settings → Subscription) viene activada: si un fallo se repite en bucle, Sentry corta antes de agotar el mes.
+
+Si un mes se llega a los 5.000 errores, Sentry deja de aceptar eventos hasta el mes siguiente; la tienda sigue funcionando igual.
+
+### Variables en Vercel (proyecto `sijou`, equipo de la clienta)
+Las pone el técnico en **Settings → Environment Variables**, solo en **Production**:
+
 | Variable | Entornos | Valor |
 |---|---|---|
-| `SENTRY_DSN` | Production, Preview | El DSN del proyecto (Settings → Client Keys). Termina en `ingest.de.sentry.io/…`. |
-| `SENTRY_ORG` | Production, Preview | El slug de la organización. |
-| `SENTRY_PROJECT` | Production, Preview | `sijou`. |
-| `SENTRY_AUTH_TOKEN` | Production, Preview | **Secreto.** Un token de organización con permiso para subir source maps (Settings → Auth Tokens). Lo pone una persona en el panel de Vercel; nunca va en el repositorio ni en un chat. |
+| `SENTRY_DSN` | Production | El DSN del proyecto (Settings → Projects → sijou → Client Keys (DSN)). Termina en `ingest.de.sentry.io/…`. Lo usan el servidor y el navegador (el layout se lo pasa al navegador); no hace falta `NEXT_PUBLIC_SENTRY_DSN`. |
+| `SENTRY_ORG` | Production | El slug de la organización (aparece en la URL: `https://<slug>.sentry.io`). |
+| `SENTRY_PROJECT` | Production | `sijou`. |
+| `SENTRY_AUTH_TOKEN` | Production, marcada como **Sensitive** | **Secreto.** Un token de organización (Settings → Developer Settings → **Organization Tokens** → Create New Token). Ya lleva el permiso para subir source maps y la URL de la región UE, así que no hace falta `SENTRY_URL`. Lo pone el técnico en el panel de Vercel; nunca va en el repositorio ni en un chat. |
+
+Después hay que **volver a desplegar producción** (Deployments → último de producción → Redeploy, sin caché de build).
 
 Con `SENTRY_AUTH_TOKEN`, cada build sube los source maps y los borra del despliegue (plan D-7). Sin él, el build avisa y sigue, y las trazas salen minificadas.
 
-### Regla de alerta (CA-3, plan D-3)
-En Sentry: **Alerts → Create Alert → Issues**:
+### Reglas de alerta (CA-3, plan D-3)
+Las alertas llegan por email a la cuenta del técnico (el único usuario del plan gratuito). En Sentry: **Alerts → Create Alert → Issues**, proyecto `sijou`, entorno `production`.
+
+**Regla 1 · «Sijôu · alertas (webhooks y emails)»** (CA-3):
 - **When:** «A new issue is created» y «The issue changes state from resolved to unresolved» y «The issue is seen more than 0 times in 1 minute».
 - **If:** «The event's tags match `alert` is set» (cualquier valor: `stripe-webhook`, `email-failed`).
-- **Then:** «Send a notification to» los miembros elegidos (el técnico y, si quiere, la clienta).
+- **Then:** «Send a notification to Member» → el técnico.
 - **Action interval:** 10 minutos.
-- Nombre: «Sijôu · alertas (webhooks y emails)».
 
-El código envía estas alertas con `reportAlert(kind, message)` (`src/lib/observability.ts`). F-033 la llama cuando falla un webhook de Stripe, y F-006 cuando un email se marca como fallido tras agotar sus reintentos.
+**Regla 2 · «Sijôu · errores nuevos»:**
+- **When:** «A new issue is created» y «The issue changes state from resolved to unresolved».
+- **If:** nada.
+- **Then:** «Send a notification to Member» → el técnico.
+- **Action interval:** 1 hora.
+
+Al crear el proyecto, Sentry suele añadir una regla por defecto («Send a notification for high priority issues»): se puede borrar, porque la regla 2 ya la cubre.
+
+El código envía las alertas de la regla 1 con `reportAlert(kind, message)` (`src/lib/observability.ts`). F-033 la llama cuando falla un webhook de Stripe, y F-006 cuando un email se marca como fallido tras agotar sus reintentos.
 
 ### Comprobación tras el despliegue
-1. En Sentry, **Issues**: un error real de producción (o el que se provoque a propósito) llega con `environment: production`, la versión (commit) y la etiqueta `route`, y su traza se lee con el código original.
-2. Ningún evento lleva emails, teléfonos, direcciones ni tokens: aparecen como `[email]`, `[phone]`, `[redacted]` o `[token]`.
-3. Las rutas de prueba **no existen** en producción (404): `/api/test/observability` y `/en/catalog/client-error`.
-4. La regla de alerta se prueba con **«Send Test Notification»** en la propia regla.
+1. **Build:** en el log del despliegue de producción en Vercel aparece la subida de source maps a Sentry (sin el aviso de «no auth token»). En Sentry, **Settings → Projects → sijou → Source Maps** muestra un paquete de artefactos con la versión (commit) del despliegue.
+2. **Un error de prueba:** abrir la tienda en producción, abrir la consola del navegador y ejecutar `setTimeout(() => { throw new Error("Sentry test") })`. El componente que escucha errores carga el SDK y lo envía. En Sentry, **Issues**, aparece en menos de un minuto con `environment: production`, la versión (commit) y la etiqueta `route`, y llega el email de la regla 2. Después se marca como **Resolved**.
+3. **Trazas legibles:** el primer error real de producción (o, si llega antes, cualquiera de la tienda) muestra en su traza los nombres de archivo y el código original (`src/…`), no `chunks/…js` minificado.
+4. Ningún evento lleva emails, teléfonos, direcciones ni tokens: aparecen como `[email]`, `[phone]`, `[redacted]` o `[token]`.
+5. Las rutas de prueba **no existen** en producción (404): `/api/test/observability` y `/en/catalog/client-error`.
+6. La regla 1 se prueba con **«Send Test Notification»** en la propia regla.
 
 ## 2. Vercel Web Analytics y Speed Insights (CA-4)
 
