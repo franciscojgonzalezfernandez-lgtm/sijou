@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado (06-12-2026): D-1…D-6 aceptadas tal como se proponen |
+| Estado | Implementado (06-12-2026). D-1…D-6 aprobadas el 06-12-2026 |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-030-carrito` |
 | Depende de | F-022 ✅, F-015 ✅, F-016 ✅, F-017 ✅; **F-031 implementada** (CA-4); F-007 para la parte con cuenta de CA-1 (D-2) |
@@ -96,3 +96,19 @@ Ninguna.
 - **Consultas por línea:** un carrito grande podría hacer muchas consultas. Mitigado con `linePrices` y `availabilityOf` por lotes: el número de consultas no depende del número de líneas.
 - **Carrito en otro dispositivo:** un invitado no lo verá en otro dispositivo. Es lo esperado sin cuenta; con cuenta lo resuelve F-007 (D-2).
 - **Precio visto manipulado en la cookie:** solo sirve para mostrar el aviso de cambio de precio; el precio que cuenta es siempre el del servidor.
+
+## Notas de la implementación
+- **Reglas:** `src/domain/cart/cart.ts` (`parseCart`, `serializeCart`, `cartCount`, `addLine`, `setQuantity`, `removeLine`, `setCountry`, `setPackaging`, `mergeCarts`, `reconcile`, `merchandise`, `cartTotals`), al 100 % de ramas. Cada línea reconciliada lleva además `limit` (lo más que puede tener ahora: stock y 99), que usa el campo de cantidad.
+- **Totales:** `cartTotals` se parte en dos pasos, `merchandise(lines)` (subtotal y descuentos) y `cartTotals(merchandise, packaging, envío)`, porque el envío se calcula sobre subtotal − descuentos.
+- **Servidor:** `src/lib/cart.ts`: `readCart`, `writeCart` (las dos cookies; `Secure` cuando el sitio va por HTTPS, así funciona en `http://localhost`; un carrito vacío borra `cart`), `readCartCatalog` (variantes, productos, stock y precios con un número fijo de consultas), `reconcileCart` y `cartView`. En `src/lib/promotions.ts`, `pricesFor(payload, variantes)` y `linePrices(ids)`; `linePrice` pasa a usarlas.
+- **Acciones:** `addToCart`, `submitToCart`, una sola `changeCart` para los formularios del carrito (el botón dice qué hacer: `intent` = `update`, `remove`, `country` o `packaging`), `submitCart` y `acknowledgeCart`.
+- **País por defecto:** si el cliente no ha elegido país, el resumen calcula el envío a Suiza (si se envía allí). No estaba en el plan.
+- **Corrección sobre el plan (sin JavaScript):** la página del carrito no usa `<Suspense>`. Con Cache Components el contenido de un `<Suspense>` llega en streaming y necesita un script para mostrarse, así que sin JavaScript se quedaba el esqueleto. La página lleva `export const instant = false` y se genera entera en cada petición (`ƒ` en el build).
+- **Corrección sobre el plan (sin JavaScript en la ficha):** `submitToCart` lleva al carrito cuando la línea se añade; sin JavaScript la ficha no tenía forma de decir que se había añadido.
+- **Corrección sobre el plan (país y packaging):** los dos formularios mantienen su botón («Calcular el envío», «Guardar el packaging») también con JavaScript. Enviar al cambiar el desplegable o el botón de radio haría un envío por cada flecha del teclado.
+- **Corrección sobre el plan (fotos):** las miniaturas usan `<img>` con los tamaños de Payload, como el resto de la tienda (F-010 D-2), no `next/image`.
+- **Isla:** `src/components/cart/cart-enhancer.tsx` intercepta los envíos de los formularios `data-cart-form`, llama a `changeCart`, pone el mensaje en su región `role="status"` (visible), llama a `notifyCartChange` y, al quitar una línea, lleva el foco al campo de cantidad de la siguiente (o la anterior). Al cargar, si la página trae `data-stale`, llama a `acknowledgeCart` (D-4). La ficha (`variant-picker.tsx`) llama a `notifyCartChange` con el número que devuelve `addToCart`.
+- **Recarga tras la acción:** Next.js vuelve a pintar la página después de una Server Action que escribe cookies. En la ficha, el `<title>` desaparece un instante mientras llega; el E2E espera a que vuelva antes de pasar axe.
+- **Lighthouse (D-6):** `lighthouse-warmup.cjs` corre ahora siempre. Vacía el carrito antes de cada URL y, para `/en/cart?lines=2`, `/de/warenkorb?lines=2` y `/es/carrito?lines=2`, añade la crema y el pack de demostración como un cliente sin JavaScript. Solo con el catálogo de demostración.
+- **Pruebas:** `src/domain/cart/cart.test.ts`; `src/lib/cart.integration.test.ts` (añadir con el stock del carrito sumado, sin movimientos de stock, packaging que no es línea, vista y totales, cambiar y quitar, país y packaging no ofrecidos, producto oculto y stock vendido, cambio de precio, `linePrices` igual que `linePrice`); `e2e/cart.spec.ts` (añadir tres productos desde la ficha con el número de la cabecera, el stock del carrito sumado, líneas con foto y subtotal, cantidad y quitar con teclado y el foco, envío a Suiza y Alemania con las reglas propias bajo el candado `shipping`, packaging, producto oculto, cookie de 30 días y el flujo sin JavaScript). `e2e/product-page.spec.ts` espera ahora «Añadido al carrito.».
+- **Pendiente en otras features:** guardar el carrito en la cuenta y llamar a `mergeCarts` al iniciar sesión, con su E2E (F-007, D-2); el botón «Pagar» (F-032); la cookie `cart` en la política de cookies como estrictamente necesaria (F-053).

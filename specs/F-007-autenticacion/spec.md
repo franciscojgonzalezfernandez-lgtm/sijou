@@ -36,6 +36,9 @@ Los clientes crean cuenta con Google, Apple o email. Los dos administradores ent
 - Si un enlace de verificación caducado o ya usado se vuelve a abrir, se muestra un mensaje y la opción de reenviarlo.
 - Si se registra un email que ya existe, el mensaje no revela si la cuenta existe.
 
+## Notas de otras features
+- **F-030 (plan D-2):** el carrito de invitado vive en la cookie `cart`. F-007 guarda el carrito en la cuenta y, al iniciar sesión, lo fusiona con el de la cookie con `mergeCarts` (`src/domain/cart/cart.ts`, ya probada): suma las cantidades y conserva el país y el packaging de la cuenta. Su E2E prueba «añadir como invitado → iniciar sesión → se fusiona» (F-030 CA-1).
+
 ## Fuera de alcance
 - 2FA (decisión del negocio).
 
