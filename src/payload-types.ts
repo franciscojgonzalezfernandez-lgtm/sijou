@@ -80,6 +80,7 @@ export interface Config {
     users: User;
     'audit-log': AuditLog;
     'slug-history': SlugHistory;
+    emails: Email;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -104,6 +105,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
     'slug-history': SlugHistorySelect<false> | SlugHistorySelect<true>;
+    emails: EmailsSelect<false> | EmailsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -687,6 +689,44 @@ export interface SlugHistory {
   createdAt: string;
 }
 /**
+ * Todos los emails que envía la tienda. Fuera de producción, y hasta verificar el dominio, se capturan: no salen, pero se ven aquí tal como llegarían.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "emails".
+ */
+export interface Email {
+  id: number;
+  to: string;
+  status: 'pending' | 'sending' | 'sent' | 'captured' | 'failed' | 'bounced';
+  subject?: string | null;
+  template: 'test' | 'admin-password-reset';
+  locale: 'es' | 'en' | 'de';
+  attempts: number;
+  nextAttemptAt?: string | null;
+  sentAt?: string | null;
+  lastError?: string | null;
+  idempotencyKey: string;
+  resendOf?: (number | null) | Email;
+  /**
+   * Quién lo reenvió o pidió la prueba desde el panel.
+   */
+  requestedBy?: string | null;
+  providerId?: string | null;
+  data?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  lockedUntil?: string | null;
+  sensitive?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -1121,6 +1161,30 @@ export interface SlugHistorySelect<T extends boolean = true> {
   locale?: T;
   slug?: T;
   doc?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "emails_select".
+ */
+export interface EmailsSelect<T extends boolean = true> {
+  to?: T;
+  status?: T;
+  subject?: T;
+  template?: T;
+  locale?: T;
+  attempts?: T;
+  nextAttemptAt?: T;
+  sentAt?: T;
+  lastError?: T;
+  idempotencyKey?: T;
+  resendOf?: T;
+  requestedBy?: T;
+  providerId?: T;
+  data?: T;
+  lockedUntil?: T;
+  sensitive?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -302,5 +302,15 @@
     "previous": "Previous",
     "next": "Next",
     "page": "Page {page}"
+  },
+  "Email": {
+    "brand": "Sijôu",
+    "footerWhy": "You are receiving this email because of something you did at the {store} shop.",
+    "footerContact": "Any questions? Write to us at {email}.",
+    "footerReply": "Any questions? Just reply to this email.",
+    "testSubject": "Test email from {store}",
+    "testHeading": "Emails are working",
+    "testBody": "If you can read this, the shop can send emails in English.",
+    "testSentAt": "Sent on {date}."
   }
 }

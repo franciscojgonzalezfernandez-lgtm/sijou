@@ -13,6 +13,7 @@ import { Categories } from "./collections/Categories";
 import { Lots } from "./collections/Lots";
 import { StockMovements } from "./collections/StockMovements";
 import { DiscountCodes, DiscountCodeUses } from "./collections/DiscountCodes";
+import { Emails } from "./collections/Emails";
 import { Promotions } from "./collections/Promotions";
 import { ProductCollections } from "./collections/ProductCollections";
 import { Media } from "./collections/Media";
@@ -20,6 +21,7 @@ import { Products } from "./collections/Products";
 import { Users } from "./collections/Users";
 import { Variants } from "./collections/Variants";
 import { withExplicitSslMode } from "./db-url";
+import { outboxEmailAdapter } from "./lib/email/payload-adapter";
 import { SlugHistory } from "./collections/SlugHistory";
 import { Announcement } from "./globals/Announcement";
 import { Home } from "./globals/Home";
@@ -72,7 +74,10 @@ export default buildConfig({
     Users,
     AuditLog,
     SlugHistory,
+    Emails,
   ],
+  // F-006: every email goes through the outbox (ADR-07).
+  email: outboxEmailAdapter,
   globals: [Home, Announcement, Shipping, Settings],
   // AccessibleNameFeature: names the editable area after its field label (constitution II).
   editor: lexicalEditor({
