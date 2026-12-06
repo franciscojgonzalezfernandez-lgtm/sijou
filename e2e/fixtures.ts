@@ -78,7 +78,8 @@ export async function visit(
 export async function expectAccessible(page: Page): Promise<void> {
   // Audit the settled page: mid-fade elements report false colour-contrast failures.
   // Infinite animations (skeleton pulse, spinners) never finish, so they are not awaited; nor are
-  // scroll-driven ones (F-027 card reveal), which finish only when scrolled.
+  // scroll-driven ones (F-027 card reveal), which finish only when scrolled; nor paused ones (the
+  // banner's time line while the pointer rests on it), which finish only when resumed.
   await page.evaluate(() =>
     Promise.all(
       document
@@ -86,6 +87,7 @@ export async function expectAccessible(page: Page): Promise<void> {
         .filter(
           (animation) =>
             animation.timeline instanceof DocumentTimeline &&
+            animation.playState !== "paused" &&
             animation.effect?.getTiming().iterations !== Infinity,
         )
         .map((animation) => animation.finished.catch(() => null)),
