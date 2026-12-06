@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobada (23-11-2026) |
+| Estado | En curso (06-12-2026). Plan: [plan.md](./plan.md) |
 | Prioridad | P0 |
 | Requisitos PRD | RNF-13, RF-I18N-04; ADR-07 |
 | Depende de | F-002, N-01 |

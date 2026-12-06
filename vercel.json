@@ -1,5 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "regions": ["fra1"]
+  "regions": ["fra1"],
+  "schedules": {
+    "email-outbox": {
+      "schedule": "*/10 * * * *",
+      "path": "/api/email/process",
+      "requestMethod": "GET"
+    }
+  }
 }

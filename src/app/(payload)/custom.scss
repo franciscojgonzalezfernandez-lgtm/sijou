@@ -142,6 +142,47 @@
   }
 }
 
+/* F-006: email log (preview, resend, test email). */
+.email-preview {
+  margin-block: 0 1.5rem;
+
+  &__frame {
+    width: 100%;
+    min-height: 32rem;
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: 4px;
+    background: #fff;
+  }
+
+  &__note {
+    font-weight: 600;
+  }
+
+  &__status.error {
+    color: var(--theme-error-650);
+  }
+}
+
+.test-email {
+  margin-block: 0 1.5rem;
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  &__row select {
+    min-height: 44px;
+    max-width: 12rem;
+  }
+
+  &__status.error {
+    color: var(--theme-error-650);
+  }
+}
+
 .upload-progress {
   margin-block: 0.5rem 1rem;
 
