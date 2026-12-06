@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (06-12-2026), pendiente de aprobar D-1…D-10 |
+| Estado | Aprobado (06-12-2026) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-006-emails` |
 
@@ -115,7 +115,7 @@ Resend se usa por su API REST con `fetch`, sin SDK (D-2). La firma de Svix se ve
 
 `src/env.ts` valida el formato de `EMAIL_FROM` si está. Los secretos no se validan más allá de existir cuando `EMAIL_DELIVERY=on`.
 
-## Decisiones (propuestas, pendientes de aprobar)
+## Decisiones (aprobadas el 06-12-2026)
 - **D-1 (propuesta: la bandeja de salida es una colección de Payload escrita con SQL):** igual que los lotes y los movimientos de F-013. El panel la lista gratis, y la escritura en SQL permite encolar dentro de la transacción de quien llama (CA-2) y bloquear filas con `SKIP LOCKED`, cosas que la Local API de Payload no hace. *Alternativa:* la cola de trabajos de Payload (`jobs`): no admite la transacción de otro ni la clave de idempotencia propia.
 - **D-2 (propuesta: Resend por REST, cuenta de la clienta, región UE):** igual que Vercel (N-03) y Sentry (N-10), la cuenta es de la clienta. El dominio se registra en la región **eu-west-1** (Irlanda), por la nLPD y el RGPD. Plan gratuito (3.000 emails al mes, 100 al día), que basta al principio. Nueva tarea no técnica **N-11**: crear la cuenta, añadir el dominio y poner los registros DNS (SPF, DKIM, DMARC) que da Resend. Va junto con N-01. *Alternativa:* el SDK `resend` (una dependencia más para una sola llamada HTTP).
 - **D-3 (propuesta: enviar al momento y reintentar cada 10 minutos):** `after()` manda el email en cuanto se confirma la transacción, y la tarea programada de 10 minutos (ADR-07) recoge los reintentos y los envíos cortados. La espera entre intentos es de 10 min, 30 min, 1 h, 3 h y 12 h. *Alternativa:* solo la tarea programada (hasta 10 minutos de retraso en cada confirmación de pedido).

@@ -29,6 +29,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | N-08 | Tarifas y países de envío (TA-01) | Clienta | F-031 | ⬜ |
 | N-09 | Contenido inicial: 3 productos traducidos, páginas, primeros artículos | Clienta | Lanzamiento | ⬜ |
 | N-10 | Cuenta de Sentry (región UE, plan gratuito) e invitación al técnico ([docs/observability.md](../docs/observability.md)) | Clienta | F-005 (en producción) | ⬜ |
+| N-11 | Cuenta de Resend (región UE) de la clienta, dominio añadido y registros SPF, DKIM y DMARC en el DNS (con N-01) | Clienta + técnico | F-006 (envío real) | ⬜ |
 
 ---
 
