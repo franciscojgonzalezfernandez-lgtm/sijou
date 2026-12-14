@@ -1440,6 +1440,10 @@ export interface Setting {
    */
   featuredCollection?: (number | null) | ProductCollection;
   /**
+   * Lo que cae o flota detrás de toda la tienda. La automática cambia sola el 21 de marzo, el 21 de junio, el 23 de septiembre y el 21 de diciembre.
+   */
+  season: 'auto' | 'autumn' | 'winter' | 'spring' | 'summer' | 'off';
+  /**
    * Se avisa cuando una variante baja de estas unidades.
    */
   lowStockThreshold?: number | null;
@@ -1593,6 +1597,7 @@ export interface SettingsSelect<T extends boolean = true> {
   contactEmail?: T;
   impressumAddress?: T;
   featuredCollection?: T;
+  season?: T;
   lowStockThreshold?: T;
   offerDaysBeforeExpiry?: T;
   expiryWarningDays?: T;

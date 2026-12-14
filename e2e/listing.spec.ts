@@ -210,3 +210,18 @@ test.describe("F-021 listings", () => {
     await expectNotFound(page, `${base}/pagina/3`);
   });
 });
+
+// The collection's body is streamed after the page frame. Without JavaScript it never replaces its
+// placeholder, so this sees what the first paint may show: the footer must already be below the
+// screen, or the products push it down when they arrive (layout shift, constitution I).
+test.describe("collection before its products arrive", () => {
+  test.use({ javaScriptEnabled: false });
+  test.skip(process.env.DEPLOY_ENV === "Production", "needs the sample collection");
+
+  test("the footer starts below the screen", async ({ page }) => {
+    // eslint-disable-next-line no-restricted-syntax -- axe cannot run without JavaScript.
+    await page.goto("/en/collections/favourites");
+    await expect(page.locator("footer")).toHaveCount(1);
+    await expect(page.locator("footer")).not.toBeInViewport();
+  });
+});
