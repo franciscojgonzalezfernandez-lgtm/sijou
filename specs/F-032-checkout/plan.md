@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (14-12-2026). D-1…D-9 pendientes de aprobación |
+| Estado | Aprobado (14-12-2026). D-1…D-9 aprobadas el 14-12-2026 |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-032-checkout` |
 | Depende de | F-030 ✅, F-031 ✅, F-016 ✅; N-02 (cuenta de Stripe: basta el modo de prueba para desarrollar, D-1); F-007 para la parte con cuenta de CA-2 y CA-6 (D-8) |
@@ -88,7 +88,7 @@ Espacio `Checkout` en es, en y de: títulos, aviso de modo de prueba, estados, e
 
 Stripe.js se carga con una etiqueta `<script>` desde `js.stripe.com` (Stripe exige cargarlo desde su dominio; no se empaqueta). Es la **única librería de terceros en la parte pública** (constitución I): solo se descarga en `/checkout`, después de pintar la página. Se mide antes y después en Lighthouse CI.
 
-## Decisiones (pendientes de aprobación)
+## Decisiones (aprobadas el 14-12-2026)
 - **D-1 (propuesta: producción usa un *sandbox* de Stripe hasta el lanzamiento):** los productos son de demostración y la web no está indexada. Así se prueba el recorrido completo en producción con tarjetas de prueba. Mientras tanto, la página de pago enseña el aviso de modo de prueba. El paso a claves reales es F-072 (CA-2). *Riesgo:* que alguien intente comprar de verdad antes del lanzamiento; no se le cobra, y el aviso lo dice. *Alternativa:* dejar el pago apagado en producción hasta F-072 y probar solo en local y en el CI.
 - **D-2 (propuesta: clave restringida, no la clave secreta):** si la clave se filtra, solo sirve para lo que hace la tienda. *Alternativa:* `sk_…`, más simple de crear pero con acceso a toda la cuenta.
 - **D-3 (propuesta: los métodos de pago se activan en el panel de Stripe, no en el código):** la sesión no fija `payment_method_types`. Tarjeta, Apple Pay y Google Pay vienen activos; TWINT lo activa la clienta en la cuenta real (N-02) y aparece solo, con CHF, Suiza y hasta 5000 CHF. *Alternativa:* lista fija en el código (hay que desplegar para cada cambio).

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (14-12-2026). D-1…D-8 pendientes de aprobación |
+| Estado | Aprobado (14-12-2026). D-1…D-8 aprobadas el 14-12-2026 |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-033-webhook-pedido` |
 | Depende de | F-032 (plan en este mismo PR), F-013 ✅, F-015 ✅, F-016 ✅; **F-006 fusionada** (PR #87) para CA-6; F-060 para CA-5b (D-6) |
@@ -88,7 +88,7 @@ Acceso: los administradores leen; nadie crea, edita ni borra desde el panel (lo 
 ## Dependencias nuevas
 Ninguna (el SDK `stripe` llega con F-032).
 
-## Decisiones (pendientes de aprobación)
+## Decisiones (aprobadas el 14-12-2026)
 - **D-1 (propuesta: el pedido se construye desde la sesión de Stripe, no desde el carrito):** lo que cuenta es lo que el cliente pagó. Los metadatos de cada línea dicen qué variante y qué promoción era. *Alternativa:* guardar un borrador del pedido en nuestra base de datos al abrir el pago (una escritura por cada clic en «Pagar», y hay que limpiar los que no se pagan).
 - **D-2 (propuesta: el `event.id` se apunta en la misma transacción que el pedido):** o quedan los dos, o ninguno. Si el proceso se corta a medias, Stripe reintenta y no hay ni pedido duplicado ni evento «gastado» sin pedido. El `stripeSessionId` único cubre el caso de dos eventos distintos para la misma sesión (`completed` y `async_payment_succeeded`).
 - **D-3 (propuesta: si no queda stock de ninguna línea, se devuelve todo y el pedido nace cancelado):** se guarda el pedido `cancelled` con sus líneas reembolsadas, para que quede rastro y el cliente reciba su email. Si queda al menos una línea, el envío y el packaging **no** se devuelven. *Alternativa:* no crear pedido y solo reembolsar (sin rastro en el panel).
