@@ -120,12 +120,32 @@ export interface DemoPromotion {
   products: string[];
 }
 
+/** F-024 D-6: a demo home page, written only while the home page is empty or still the demo's. */
+export interface DemoHome {
+  slides: { image: string; title: Texts; text: Texts; button: Texts; product: string }[];
+  featured: { title: Texts; products: string[] };
+  collection: string;
+  story: { image: string; title: Texts; text: Texts };
+}
+
+/**
+ * F-031 D-6: demo shipping rules, written only while no zone has a rate. Made-up amounts in CHF,
+ * replaced by the client's own values (N-08) before launch.
+ */
+export interface DemoShipping {
+  zones: { name: string; countries: string[]; rate: number; freeShippingThreshold?: number }[];
+  freeShippingThreshold: number | null;
+  blockedCountries: string[];
+}
+
 export interface DemoCatalog {
   images: DemoImage[];
   categories: DemoCategory[];
   collections: DemoCollection[];
   products: DemoProduct[];
   promotions: DemoPromotion[];
+  home?: DemoHome;
+  shipping?: DemoShipping;
 }
 
 /** CA-7: every demo name starts with this, in every language. */
@@ -674,4 +694,67 @@ const promotions: DemoPromotion[] = [
   },
 ];
 
-export const demoCatalog: DemoCatalog = { images, categories, collections, products, promotions };
+const home: DemoHome = {
+  slides: [
+    {
+      image: "jar-large",
+      title: demo("Crema de lavanda", "Lavender cream", "Lavendelcreme"),
+      text: texts(
+        "Banner de demostración: así se ve una campaña en la portada.",
+        "Demo banner: this is how a campaign looks on the home page.",
+        "Demo-Banner: So sieht eine Kampagne auf der Startseite aus.",
+      ),
+      button: texts("Ver el producto", "See the product", "Produkt ansehen"),
+      product: "lavender-cream",
+    },
+    {
+      image: "candle",
+      title: demo("Velas de soja", "Soy candles", "Sojakerzen"),
+      text: texts(
+        "Segunda diapositiva de demostración.",
+        "Second demo slide.",
+        "Zweite Demo-Folie.",
+      ),
+      button: texts("Ver las velas", "See the candles", "Kerzen ansehen"),
+      product: "candle",
+    },
+  ],
+  featured: {
+    title: demo("Destacados", "Highlights", "Highlights"),
+    products: ["lavender-cream", "body-oil", "bath-ritual", "lip-balm"],
+  },
+  collection: "favourites",
+  story: {
+    image: "bowl",
+    title: demo("Hecho a mano", "Made by hand", "Handgemacht"),
+    text: texts(
+      "Bloque de texto con imagen de demostración.",
+      "Demo text and image block.",
+      "Demo-Block mit Text und Bild.",
+    ),
+  },
+};
+
+const shipping: DemoShipping = {
+  zones: [
+    { name: "Demo · Suiza y Liechtenstein", countries: ["CH", "LI"], rate: 8.5 },
+    {
+      name: "Demo · Europa",
+      countries: ["DE", "AT", "FR", "IT", "ES", "NL", "BE", "LU"],
+      rate: 19,
+      freeShippingThreshold: 150,
+    },
+  ],
+  freeShippingThreshold: 80,
+  blockedCountries: [],
+};
+
+export const demoCatalog: DemoCatalog = {
+  images,
+  categories,
+  collections,
+  products,
+  promotions,
+  home,
+  shipping,
+};

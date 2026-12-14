@@ -8,6 +8,7 @@ import { buildAlternates } from "@/i18n/alternates";
 import type { Locale } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
 import { pagedPaths } from "@/i18n/paths";
+import { pageTitle } from "@/lib/seo";
 import { getAllProductsListing, getFeaturedListing, type Listing } from "@/lib/listing";
 
 import { ListingPage } from "./listing-page";
@@ -55,13 +56,12 @@ export async function fixedListingMetadata(
   locale: Locale,
   page: number,
 ): Promise<Metadata> {
-  const [t, l, listing] = await Promise.all([
+  const [t, listing] = await Promise.all([
     getTranslations({ locale, namespace: NAMESPACES[kind] }),
-    getTranslations({ locale, namespace: "Listing" }),
     load(kind, locale, page),
   ]);
   return {
-    title: page === 1 ? t("title") : l("pageTitle", { title: t("title"), page }),
+    title: await pageTitle(locale, t("title"), { page }),
     alternates: buildAlternates(locale, pagedPaths(hrefOf(kind), page)),
     // CA-7: an empty listing is not worth indexing.
     ...(listing.total === 0 && { robots: { index: false } }),

@@ -79,6 +79,7 @@ export interface Config {
     media: Media;
     users: User;
     'audit-log': AuditLog;
+    'slug-history': SlugHistory;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -102,6 +103,7 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
+    'slug-history': SlugHistorySelect<false> | SlugHistorySelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -112,9 +114,15 @@ export interface Config {
   };
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('es' | 'en' | 'de') | ('es' | 'en' | 'de')[];
   globals: {
+    home: Home;
+    announcement: Announcement;
+    shipping: Shipping;
     settings: Setting;
   };
   globalsSelect: {
+    home: HomeSelect<false> | HomeSelect<true>;
+    announcement: AnnouncementSelect<false> | AnnouncementSelect<true>;
+    shipping: ShippingSelect<false> | ShippingSelect<true>;
     settings: SettingsSelect<false> | SettingsSelect<true>;
   };
   locale: 'es' | 'en' | 'de';
@@ -192,6 +200,16 @@ export interface Product {
     };
     [k: string]: unknown;
   } | null;
+  seo?: {
+    /**
+     * Si lo dejas vacío, se usa «nombre · Sijôu». Google muestra unos 60 caracteres.
+     */
+    title?: string | null;
+    /**
+     * Si la dejas vacía, se usa la descripción corta. Google muestra unos 155 caracteres.
+     */
+    description?: string | null;
+  };
   /**
    * Hasta 10. La primera es la principal. Reordénalas arrastrando o con el menú de cada foto. Marca las variantes que muestra cada foto; sin marcar, vale para todas.
    */
@@ -360,6 +378,14 @@ export interface Media {
       filename?: string | null;
     };
     w1440?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    og?: {
       url?: string | null;
       width?: number | null;
       height?: number | null;
@@ -632,7 +658,7 @@ export interface AuditLog {
    */
   actorEmail?: string | null;
   actorId?: number | null;
-  entity: 'products' | 'variants' | 'lots' | 'promotions' | 'settings';
+  entity: 'products' | 'variants' | 'lots' | 'promotions' | 'settings' | 'home' | 'announcement' | 'shipping';
   entityId?: string | null;
   entityLabel?: string | null;
   action: 'create' | 'update' | 'delete' | 'status';
@@ -646,6 +672,19 @@ export interface AuditLog {
     | number
     | boolean
     | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-history".
+ */
+export interface SlugHistory {
+  id: number;
+  kind: 'product' | 'category' | 'collection';
+  locale: string;
+  slug: string;
+  doc: number;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -768,6 +807,12 @@ export interface ProductsSelect<T extends boolean = true> {
   slug?: T;
   shortDescription?: T;
   description?: T;
+  seo?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
   gallery?:
     | T
     | {
@@ -1017,6 +1062,16 @@ export interface MediaSelect<T extends boolean = true> {
               filesize?: T;
               filename?: T;
             };
+        og?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
       };
 }
 /**
@@ -1059,6 +1114,18 @@ export interface AuditLogSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-history_select".
+ */
+export interface SlugHistorySelect<T extends boolean = true> {
+  kind?: T;
+  locale?: T;
+  slug?: T;
+  doc?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -1096,6 +1163,198 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   batch?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * Guarda un borrador, míralo con «Vista previa» y publícalo cuando esté en los 3 idiomas.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "home".
+ */
+export interface Home {
+  id: number;
+  demoKey?: string | null;
+  /**
+   * Se muestran en este orden; arrastra para reordenarlos. Si no hay ninguno, la portada muestra la presentación de la marca.
+   */
+  blocks?:
+    | (
+        | {
+            /**
+             * De 1 a 5. Con más de una, rotan solas y se pueden pausar. Siempre es el primer bloque, y su primera foto es la que antes carga.
+             */
+            slides?:
+              | {
+                  /**
+                   * Su texto alternativo, en los 3 idiomas, se edita en Fotos.
+                   */
+                  image?: (number | null) | Media;
+                  title?: string | null;
+                  /**
+                   * Opcional. Si lo pones, en los 3 idiomas.
+                   */
+                  text?: string | null;
+                  /**
+                   * Obligatorio si hay enlace.
+                   */
+                  buttonLabel?: string | null;
+                  link?: {
+                    /**
+                     * Vacío = sin enlace.
+                     */
+                    type?: ('product' | 'category' | 'collection' | 'page' | 'url') | null;
+                    product?: (number | null) | Product;
+                    category?: (number | null) | Category;
+                    collection?: (number | null) | ProductCollection;
+                    page?: ('products' | 'featured' | 'offers') | null;
+                    /**
+                     * Completa, empezando por https://
+                     */
+                    url?: string | null;
+                  };
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
+          }
+        | {
+            title?: string | null;
+            /**
+             * Hasta 12, en este orden. Los que no estén publicados no se muestran.
+             */
+            products?: (number | Product)[] | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'featuredProducts';
+          }
+        | {
+            /**
+             * Muestra su nombre, su descripción y sus primeros productos, en su orden.
+             */
+            collection?: (number | null) | ProductCollection;
+            limit?: number | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'featuredCollection';
+          }
+        | {
+            /**
+             * Su texto alternativo, en los 3 idiomas, se edita en Fotos.
+             */
+            image?: (number | null) | Media;
+            imageSide?: ('left' | 'right') | null;
+            title?: string | null;
+            /**
+             * Opcional. Si lo pones, en los 3 idiomas.
+             */
+            text?: string | null;
+            /**
+             * Obligatorio si hay enlace.
+             */
+            linkLabel?: string | null;
+            link?: {
+              /**
+               * Vacío = sin enlace.
+               */
+              type?: ('product' | 'category' | 'collection' | 'page' | 'url') | null;
+              product?: (number | null) | Product;
+              category?: (number | null) | Category;
+              collection?: (number | null) | ProductCollection;
+              page?: ('products' | 'featured' | 'offers') | null;
+              /**
+               * Completa, empezando por https://
+               */
+              url?: string | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'textImage';
+          }
+      )[]
+    | null;
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * Un aviso corto encima de la cabecera de todas las páginas.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "announcement".
+ */
+export interface Announcement {
+  id: number;
+  /**
+   * Para activarla, el texto tiene que estar en los 3 idiomas.
+   */
+  active?: boolean | null;
+  /**
+   * Hasta 120 caracteres.
+   */
+  text?: string | null;
+  link?: {
+    /**
+     * Vacío = sin enlace.
+     */
+    type?: ('product' | 'category' | 'collection' | 'page' | 'url') | null;
+    product?: (number | null) | Product;
+    category?: (number | null) | Category;
+    collection?: (number | null) | ProductCollection;
+    page?: ('products' | 'featured' | 'offers') | null;
+    /**
+     * Completa, empezando por https://
+     */
+    url?: string | null;
+  };
+  /**
+   * Opcional. Hora de Zúrich.
+   */
+  startsAt?: string | null;
+  /**
+   * Opcional. Hora de Zúrich. Desaparece sola a esa hora.
+   */
+  endsAt?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * A qué países se envía y cuánto cuesta. Tarifa fija por pedido según la zona del país.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "shipping".
+ */
+export interface Shipping {
+  id: number;
+  /**
+   * Un país solo puede estar en una zona. Suiza tiene que estar en una.
+   */
+  zones?:
+    | {
+        name: string;
+        countries: string[];
+        /**
+         * Precio fijo por pedido, en CHF. 0 = gratis.
+         */
+        rate: number;
+        /**
+         * Vacío = se usa el general.
+         */
+        freeShippingThreshold?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Para todas las zonas sin umbral propio. Vacío = sin envío gratis.
+   */
+  freeShippingThreshold?: number | null;
+  /**
+   * No se envía a estos países aunque estén en una zona. Suiza no se puede bloquear: es necesaria para TWINT.
+   */
+  blockedCountries?: string[] | null;
+  demoKey?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1137,12 +1396,129 @@ export interface Setting {
         id?: string | null;
       }[]
     | null;
-  /**
-   * Vacío = sin envío gratis.
-   */
-  freeShippingThreshold?: number | null;
   updatedAt?: string | null;
   createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "home_select".
+ */
+export interface HomeSelect<T extends boolean = true> {
+  demoKey?: T;
+  blocks?:
+    | T
+    | {
+        hero?:
+          | T
+          | {
+              slides?:
+                | T
+                | {
+                    image?: T;
+                    title?: T;
+                    text?: T;
+                    buttonLabel?: T;
+                    link?:
+                      | T
+                      | {
+                          type?: T;
+                          product?: T;
+                          category?: T;
+                          collection?: T;
+                          page?: T;
+                          url?: T;
+                        };
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        featuredProducts?:
+          | T
+          | {
+              title?: T;
+              products?: T;
+              id?: T;
+              blockName?: T;
+            };
+        featuredCollection?:
+          | T
+          | {
+              collection?: T;
+              limit?: T;
+              id?: T;
+              blockName?: T;
+            };
+        textImage?:
+          | T
+          | {
+              image?: T;
+              imageSide?: T;
+              title?: T;
+              text?: T;
+              linkLabel?: T;
+              link?:
+                | T
+                | {
+                    type?: T;
+                    product?: T;
+                    category?: T;
+                    collection?: T;
+                    page?: T;
+                    url?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+      };
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "announcement_select".
+ */
+export interface AnnouncementSelect<T extends boolean = true> {
+  active?: T;
+  text?: T;
+  link?:
+    | T
+    | {
+        type?: T;
+        product?: T;
+        category?: T;
+        collection?: T;
+        page?: T;
+        url?: T;
+      };
+  startsAt?: T;
+  endsAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "shipping_select".
+ */
+export interface ShippingSelect<T extends boolean = true> {
+  zones?:
+    | T
+    | {
+        name?: T;
+        countries?: T;
+        rate?: T;
+        freeShippingThreshold?: T;
+        id?: T;
+      };
+  freeShippingThreshold?: T;
+  blockedCountries?: T;
+  demoKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1162,7 +1538,6 @@ export interface SettingsSelect<T extends boolean = true> {
         email?: T;
         id?: T;
       };
-  freeShippingThreshold?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

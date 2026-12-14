@@ -49,7 +49,8 @@ export interface PromotedPrice {
   original: number;
   /** CHF taken off `original`. */
   discount: number;
-  promotion: { id: number; name: string } | null;
+  /** `endsAt` (ISO) is when this price ends: the JSON-LD `priceValidUntil` (F-025 CA-6). */
+  promotion: { id: number; name: string; endsAt: string } | null;
 }
 
 /** CA-1: a percentage in (0, 100] or a positive CHF amount, both with at most 2 decimals. */
@@ -145,7 +146,11 @@ export function promotedPrice(
     discountPercent: Math.round(((struck - best.rappen) * 100) / struck),
     original: variant.price,
     discount: (original - best.rappen) / 100,
-    promotion: { id: best.promotion.id, name: best.promotion.name },
+    promotion: {
+      id: best.promotion.id,
+      name: best.promotion.name,
+      endsAt: best.promotion.endsAt,
+    },
   };
 }
 

@@ -6,7 +6,6 @@ import {
   alertEmailsError,
   DEFAULT_SETTINGS,
   isNonNegativeInteger,
-  isValidAmount,
   isValidEmail,
   MAX_ALERT_EMAILS,
 } from "@/domain/settings/settings";
@@ -124,22 +123,6 @@ export const Settings: GlobalConfig = {
               fields: [
                 { name: "email", type: "email", label: "Email", required: true, validate: email },
               ],
-            },
-          ],
-        },
-        {
-          label: "Envíos",
-          fields: [
-            {
-              name: "freeShippingThreshold",
-              type: "number",
-              label: "Envío gratis a partir de (CHF)",
-              min: 0,
-              admin: { step: 0.05, description: "Vacío = sin envío gratis." },
-              validate: (value: number | null | undefined) =>
-                value === null || value === undefined || isValidAmount(value)
-                  ? true
-                  : "Importe en CHF, 0 o mayor, con 2 decimales como máximo.",
             },
           ],
         },

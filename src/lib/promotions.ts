@@ -115,6 +115,41 @@ export async function promotionTargets(
   return targets;
 }
 
+/** A variant as the price rules need it: its own prices and its product. */
+export interface PricedVariant {
+  id: number;
+  price: number;
+  compareAtPrice?: number | null;
+  product: unknown;
+}
+
+/**
+ * F-030: the prices of several variants already read, right now and without any cache. Two
+ * queries in all (promotions and the products' targets), whatever the number of variants.
+ */
+export async function pricesFor(
+  payload: Payload,
+  variants: readonly PricedVariant[],
+  now: number = Date.now(),
+): Promise<Map<number, PromotedPrice>> {
+  const prices = new Map<number, PromotedPrice>();
+  const products = [...new Set(variants.map((variant) => idOf(variant.product)))].filter(
+    (id): id is number => id !== null,
+  );
+  if (products.length === 0) return prices;
+  const [promotions, targets] = await Promise.all([
+    readPromotions(payload),
+    promotionTargets(payload, products),
+  ]);
+  for (const variant of variants) {
+    const product = idOf(variant.product);
+    if (product === null) continue;
+    const target = targets.get(product) ?? { product, categories: [], collections: [] };
+    prices.set(variant.id, promotedPrice(variant, target, promotions, now));
+  }
+  return prices;
+}
+
 /**
  * CA-6, CA-7, D-1: the price of one variant right now, read without any cache. The cart (F-030),
  * the checkout (F-032) and the payment webhook (F-033) call it, and an order line stores the
@@ -124,16 +159,21 @@ export async function linePrice(
   variantId: number,
   now: number = Date.now(),
 ): Promise<PromotedPrice | null> {
+  return (await linePrices([variantId], now)).get(variantId) ?? null;
+}
+
+/** F-030: `linePrice` for several variants, with three queries in all. Missing ones are left out. */
+export async function linePrices(
+  variantIds: readonly number[],
+  now: number = Date.now(),
+): Promise<Map<number, PromotedPrice>> {
+  if (variantIds.length === 0) return new Map();
   const payload = await getPayload({ config });
-  const variant = await payload
-    .findByID({ collection: "variants", id: variantId, depth: 0 })
-    .catch(() => null);
-  const product = idOf(variant?.product);
-  if (!variant || product === null) return null;
-  const [promotions, targets] = await Promise.all([
-    readPromotions(payload),
-    promotionTargets(payload, [product]),
-  ]);
-  const target = targets.get(product) ?? { product, categories: [], collections: [] };
-  return promotedPrice(variant, target, promotions, now);
+  const { docs } = await payload.find({
+    collection: "variants",
+    where: { id: { in: [...variantIds] } },
+    depth: 0,
+    pagination: false,
+  });
+  return pricesFor(payload, docs, now);
 }

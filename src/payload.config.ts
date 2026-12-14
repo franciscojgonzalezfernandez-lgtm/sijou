@@ -20,7 +20,11 @@ import { Products } from "./collections/Products";
 import { Users } from "./collections/Users";
 import { Variants } from "./collections/Variants";
 import { withExplicitSslMode } from "./db-url";
+import { SlugHistory } from "./collections/SlugHistory";
+import { Announcement } from "./globals/Announcement";
+import { Home } from "./globals/Home";
 import { Settings } from "./globals/Settings";
+import { Shipping } from "./globals/Shipping";
 import { contentLocales } from "./domain/products/readiness";
 import { serverEnv, trustedOrigins } from "./env";
 
@@ -37,6 +41,8 @@ export default buildConfig({
   admin: {
     user: Users.slug,
     importMap: { baseDir: path.resolve(dirname) },
+    // F-024: names for controls Payload leaves unnamed (axe).
+    components: { providers: ["/components/admin/AccessibleControls#AccessibleControls"] },
     meta: {
       titleSuffix: " · Sijôu",
       // F-002 CA-8: the admin panel must never be indexed.
@@ -65,8 +71,9 @@ export default buildConfig({
     Media,
     Users,
     AuditLog,
+    SlugHistory,
   ],
-  globals: [Settings],
+  globals: [Home, Announcement, Shipping, Settings],
   // AccessibleNameFeature: names the editable area after its field label (constitution II).
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [...defaultFeatures, AccessibleNameFeature()],

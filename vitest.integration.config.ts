@@ -13,5 +13,8 @@ export default defineConfig({
     include: ["src/**/*.integration.test.ts"],
     environment: "node",
     testTimeout: 30_000,
+    // F-024: the home page and the announcement bar are single rows that the demo and the home
+    // tests both write; files run one after another so they never race.
+    fileParallelism: false,
   },
 });

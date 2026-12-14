@@ -23,6 +23,7 @@ Artículos sobre las propiedades de los ingredientes, el uso de los productos y 
 - **CA-6** JSON-LD `Article`, breadcrumbs, Open Graph y tiempo de lectura.
 - **CA-7** No hay lista automática de palabras de riesgo. Las alegaciones de salud (L-07) se controlan en la revisión editorial.
 - **CA-8** Cada artículo saca ≥ 90 en las 4 categorías de Lighthouse.
+- **Viene de F-025 (D-1):** los artículos usan `metaTitle()` y `metaDescription()` de `src/domain/seo`, llevan `Article` en JSON-LD, entran en el sitemap de su idioma y guardan su historial de slugs para las redirecciones 301.
 
 ## Estrategia de pruebas
 - Unitarias: tiempo de lectura y publicación programada.

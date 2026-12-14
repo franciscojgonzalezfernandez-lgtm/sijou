@@ -41,10 +41,23 @@ export default defineConfig({
   // Without BASE_URL we serve a production build locally (F-001 temporary deviation until F-002).
   webServer: process.env.BASE_URL
     ? undefined
-    : {
-        command: `pnpm start --port ${PORT}`,
-        url: baseURL,
-        reuseExistingServer: false,
-        timeout: 120_000,
-      },
+    : [
+        {
+          command: `pnpm start --port ${PORT}`,
+          url: baseURL,
+          reuseExistingServer: false,
+          timeout: 120_000,
+        },
+        // F-005 plan D-4: the fake Sentry the build's SENTRY_DSN points at (e2e/fake-sentry.ts).
+        ...(process.env.OBSERVABILITY_TEST === "on"
+          ? [
+              {
+                command: "pnpm exec tsx e2e/fake-sentry.ts",
+                url: `http://127.0.0.1:${process.env.FAKE_SENTRY_PORT ?? 3199}/health`,
+                reuseExistingServer: false,
+                timeout: 30_000,
+              },
+            ]
+          : []),
+      ],
 });

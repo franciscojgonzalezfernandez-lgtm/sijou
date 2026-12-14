@@ -62,7 +62,8 @@ async function auditRows(page: Page, where: Record<string, string>): Promise<Aud
 }
 
 // Payload reopens the tab used last, so the tab buttons are what proves the form is there.
-const settingsReady = (p: Page) => p.getByRole("button", { name: "Tienda" });
+// The «Tienda» tab of the form (the admin menu has a «Tienda» group too, F-024).
+const settingsReady = (p: Page) => p.getByRole("main").getByRole("button", { name: "Tienda" });
 
 test.describe("F-018 settings and audit log", () => {
   test.skip(!hasTestAdmin, "needs the seeded test admin (previews and local only)");
@@ -95,10 +96,8 @@ test.describe("F-018 settings and audit log", () => {
         ).toBeVisible();
         await page.getByRole("button", { name: "Avisos" }).click();
         await expect(page.getByText("Emails que reciben los avisos")).toBeVisible();
-        await page.getByRole("button", { name: "Envíos" }).click();
-        await expect(
-          page.getByRole("spinbutton", { name: /Envío gratis a partir de/ }),
-        ).toBeVisible();
+        // F-031 D-2: the free-shipping threshold moved to the «Envíos» section.
+        await expect(page.getByRole("main").getByRole("button", { name: "Envíos" })).toHaveCount(0);
       });
 
       await test.step("CA-2: a negative threshold and an invalid email are rejected", async () => {

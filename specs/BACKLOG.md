@@ -28,6 +28,8 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | N-07 | Cerrar los temas abiertos del PRD (TA-01…TA-16) | Clienta + técnico | Según el TA | ⬜ |
 | N-08 | Tarifas y países de envío (TA-01) | Clienta | F-031 | ⬜ |
 | N-09 | Contenido inicial: 3 productos traducidos, páginas, primeros artículos | Clienta | Lanzamiento | ⬜ |
+| N-10 | Cuenta de Sentry (región UE, plan gratuito) e invitación al técnico ([docs/observability.md](../docs/observability.md)) | Clienta | F-005 (en producción) | ⬜ |
+| N-11 | Cuenta de Resend (región UE) de la clienta, dominio añadido y registros SPF, DKIM y DMARC en el DNS (con N-01) | Clienta + técnico | F-006 (envío real) | ⬜ |
 
 ---
 
@@ -39,8 +41,8 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | [F-002](./F-002-esqueleto-app/spec.md) | **Esqueleto de la app**: Next.js + Payload 3 + Neon (Frankfurt) + Vercel (fra1), base de datos de preview compartida (ADR-15), variables de entorno | ADR-02/03 | F-001 | P0 | ✅ |
 | [F-003](./F-003-i18n-base/spec.md) | **i18n base**: next-intl, rutas `/[locale]`, detección del idioma del navegador, EN por defecto, selector, mapa de slugs traducidos | RF-I18N | F-002 | P0 | ✅ |
 | [F-004](./F-004-sistema-diseno/spec.md) | **Sistema de diseño accesible**: tokens, paleta AA/AAA, tipografía, componentes base (botón, campo, diálogo, toast, skeleton) | RNF-03 | F-002, N-04 | P0 | ✅ |
-| [F-005](./F-005-observabilidad/spec.md) | **Observabilidad**: Sentry (UE), Vercel Analytics y Speed Insights | ADR-12 | F-002 | P0 | 📝 |
-| [F-006](./F-006-emails/spec.md) | **Emails transaccionales**: Resend, dominio autenticado (SPF, DKIM, DMARC), cola de envíos con reintentos (cron), plantillas React Email en 3 idiomas | RNF-13, ADR-07 | F-002, N-01 | P0 | 📝 |
+| [F-005](./F-005-observabilidad/spec.md) | **Observabilidad**: Sentry (UE), Vercel Analytics y Speed Insights | ADR-12 | F-002 | P0 | 🔨 |
+| [F-006](./F-006-emails/spec.md) | **Emails transaccionales**: Resend, dominio autenticado (SPF, DKIM, DMARC), cola de envíos con reintentos (cron), plantillas React Email en 3 idiomas | RNF-13, ADR-07 | F-002, N-01 | P0 | 📐 |
 | [F-007](./F-007-autenticacion/spec.md) | **Autenticación**: Better Auth (Google, Apple, email y contraseña, verificación, recuperación), roles cliente y admin, acceso al panel | RF-CLI-02, RF-ADM-01 | F-002, F-006 | P0 | 📝 |
 | [F-008](./F-008-datos-demo/spec.md) | **Datos de demostración en producción**: catálogo con todos los estados de producto y de stock, restaurado en cada despliegue, retirado al lanzar (F-072) | — | F-002, F-012, F-013 | P0 | ✅ |
 
@@ -65,9 +67,9 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | [F-020](./F-020-estructura-publica/spec.md) | **Estructura pública**: cabecera, pie, navegación por categorías, selector de idioma, 404 y página de error por idioma | RF-NAV, RF-I18N | F-003, F-004 | P0 | ✅ |
 | [F-021](./F-021-listados/spec.md) | **Listados** de categoría y colección (orden por defecto según TA-11), estados de stock en la tarjeta | RF-NAV-02/03/04 | F-012, F-020 | P0 | ✅ |
 | [F-022](./F-022-ficha-producto/spec.md) | **Ficha de producto**: selector de variantes, galería con zoom, "Solo quedan X" (≤5), "Agotado", precio de promoción, precio por unidad | RF-CAT-05/09/10, L-05 | F-011, F-017, F-020 | P0 | ✅ |
-| [F-023](./F-023-busqueda/spec.md) | **Búsqueda** tolerante a errores en el idioma activo (índice en memoria, D-1 del plan) | RF-NAV-05 | F-010 | P0 | 🔨 |
-| [F-024](./F-024-inicio-editable/spec.md) | **Inicio editable**: banners, destacados y barra de avisos | RF-CMS-01 | F-020 | P0 | 📝 |
-| [F-025](./F-025-seo-tecnico/spec.md) | **SEO técnico**: metadatos automáticos, canonical, hreflang, sitemaps por idioma, robots, datos estructurados (Product, Offer, Breadcrumb, Article, Organization, FAQ), Open Graph, redirecciones 301 al cambiar un slug | RF-SEO-01…07 | F-021, F-022 | P0 | 📝 |
+| [F-023](./F-023-busqueda/spec.md) | **Búsqueda** tolerante a errores en el idioma activo (índice en memoria, D-1 del plan) | RF-NAV-05 | F-010 | P0 | ✅ |
+| [F-024](./F-024-inicio-editable/spec.md) | **Inicio editable**: banners, destacados y barra de avisos | RF-CMS-01 | F-020 | P0 | ✅ |
+| [F-025](./F-025-seo-tecnico/spec.md) | **SEO técnico**: metadatos automáticos, canonical, hreflang, sitemaps por idioma, robots, datos estructurados (Product, Offer, Breadcrumb, Article, Organization, FAQ), Open Graph, redirecciones 301 al cambiar un slug | RF-SEO-01…07 | F-021, F-022 | P0 |✅ |
 | F-026 | **Diseño visual de la tienda**: aplicar la marca Sijôu (tokens de F-004) a las plantillas públicas (cabecera, pie, inicio, listados, ficha, carrito vacío, 404), composición de las fotos de producto y estados vacíos, sin bajar de Lighthouse (Rendimiento ≥ 85, resto ≥ 90) ni de WCAG 2.2 AA. Va después de F-025 para no alterar el orden natural | RNF-03 | F-004, F-021, F-022, F-024, F-025, N-04 | P0 | ⬜ |
 | [F-027](./F-027-movimiento-brisa/spec.md) | **Dirección de arte: movimiento «Brisa»**: hojas de olivo que caen, rama que se mece con el viento, hero de la portada y tarjetas que aparecen al bajar | RNF-02, RNF-03 | F-004, F-020 | P0 | ✅ |
 
@@ -75,8 +77,8 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 
 | ID | Feature | PRD | Depende de | Prio | Estado |
 |---|---|---|---|---|---|
-| [F-030](./F-030-carrito/spec.md) | **Carrito**: añadir y quitar, país de envío, recálculo en servidor de precios, promociones y stock | RF-CHK-02/03 | F-022 | P0 | 📝 |
-| [F-031](./F-031-reglas-envio/spec.md) | **Envíos**: zonas con tarifa fija, umbral de envío gratis, países bloqueables, sección en el panel | RF-CHK-03 | F-018, N-08 | P0 | 📝 |
+| [F-030](./F-030-carrito/spec.md) | **Carrito**: añadir y quitar, país de envío, recálculo en servidor de precios, promociones y stock | RF-CHK-02/03 | F-022, F-031, F-007 (solo fusionar al iniciar sesión, CA-1) | P0 | ✅ |
+| [F-031](./F-031-reglas-envio/spec.md) | **Envíos**: zonas con tarifa fija, umbral de envío gratis, países bloqueables, sección en el panel | RF-CHK-03 | F-018, N-08 | P0 | ✅ |
 | [F-032](./F-032-checkout/spec.md) | **Checkout Stripe integrado** (tarjeta, TWINT, Apple Pay, Google Pay), packaging, compra como invitado y datos de empresa | RF-CHK-01/04/05, RF-CLI-01/04 | F-030, F-031, F-016, N-02 | P0 | 📝 |
 | [F-033](./F-033-webhook-pedido/spec.md) | **Webhook de pago → pedido**: idempotente, descuento FEFO en transacción, gestión de stock insuficiente, email de confirmación | RF-STK-04, RF-CHK-05, ADR-06 | F-032, F-013, F-006 | P0 | 📝 |
 | [F-034](./F-034-cuenta-cliente/spec.md) | **Cuenta del cliente**: historial y seguimiento, direcciones, lista de deseos, repetir pedido, idioma, exportar y borrar datos | RF-CLI-03/05 | F-007, F-033 | P0 | 📝 |

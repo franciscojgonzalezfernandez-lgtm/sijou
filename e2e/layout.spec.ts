@@ -178,12 +178,21 @@ test.describe("F-020 keyboard", () => {
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page).getByRole("heading", { name: "Menú" })).toBeVisible();
     await expectAccessible(page);
-    const focusInDialog = () =>
-      page.evaluate(() => Boolean(document.activeElement?.closest("dialog[open]")));
-    for (let i = 0; i < 15; i++) await page.keyboard.press("Tab");
-    expect(await focusInDialog()).toBe(true);
-    for (let i = 0; i < 15; i++) await page.keyboard.press("Shift+Tab");
-    expect(await focusInDialog()).toBe(true);
+    // After the last item a modal dialog lets focus leave the page for the browser's own UI
+    // (`document.body` is then the active element), never for the page behind it. Checked after
+    // every key, so it holds whatever the number of menu items (other specs add categories).
+    const focusTrapped = () =>
+      page.evaluate(
+        () =>
+          document.activeElement === document.body ||
+          Boolean(document.activeElement?.closest("dialog[open]")),
+      );
+    for (const key of ["Tab", "Shift+Tab"]) {
+      for (let i = 0; i < 15; i++) {
+        await page.keyboard.press(key);
+        expect(await focusTrapped(), `${key} #${i + 1}`).toBe(true);
+      }
+    }
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toBeHidden();
     await expect(button).toBeFocused();

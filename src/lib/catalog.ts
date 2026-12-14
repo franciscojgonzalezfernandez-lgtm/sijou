@@ -9,7 +9,7 @@ import { CATALOG_TAG, shopProductWhere, stockTag } from "@/collections/shared";
 import { serverEnv } from "@/env";
 import { type CardPrice, cardPrice } from "@/domain/catalog/listing";
 import { buildBreadcrumbs, type Crumb, isCategoryVisible } from "@/domain/catalog/tree";
-import { responsiveImage, type ResponsiveImage } from "@/domain/products/images";
+import { openGraphImage, responsiveImage, type ResponsiveImage } from "@/domain/products/images";
 import { type PageOption, type PageVariant, sortByOptions } from "@/domain/products/product-page";
 import { contentLocales } from "@/domain/products/readiness";
 import type { RestockType } from "@/domain/products/status";
@@ -26,10 +26,14 @@ import { availabilityOf, type PackContentLine, packContents } from "./packs";
 export interface ProductPageVariant extends PageVariant {
   /** This variant's own price, «before» price and unit price (F-021 D-4). */
   price: CardPrice;
+  /** F-025 CA-6: ISO end of the promotion that sets the price, if any. */
+  priceValidUntil: string | null;
 }
 
 export interface ProductPhoto {
   image: ResponsiveImage & { alt: string };
+  /** F-025 CA-7: absolute URL of the 1200×630 crop (or the best size there is), for sharing. */
+  share: { url: string; width: number; height: number } | null;
   /** Variants this photo shows; empty = the whole product (F-011 CA-5). */
   variants: number[];
 }
@@ -38,6 +42,8 @@ export interface StoreProduct {
   id: number;
   name: string;
   shortDescription: string | null;
+  /** F-025 CA-1: title and description written in the admin, used before the automatic ones. */
+  seo: { title: string | null; description: string | null };
   description: SerializedEditorState | null;
   slugs: Record<Locale, string>;
   restockType: RestockType;
@@ -141,14 +147,14 @@ export async function getPublishedProduct(
   const variants = sortByOptions(
     variantDocs.map((doc): ProductPageVariant => {
       const available = stock.available.get(doc.id) ?? 0;
+      const promoted = promotedPrice(doc, target, promotions, now);
       return {
         id: doc.id,
         sku: doc.sku,
         values: valuesOf(doc),
         available,
-        price: cardPrice([
-          { ...doc, ...promotedPrice(doc, target, promotions, now), available },
-        ]) as CardPrice,
+        price: cardPrice([{ ...doc, ...promoted, available }]) as CardPrice,
+        priceValidUntil: promoted.promotion?.endsAt ?? null,
       };
     }),
     options,
@@ -160,7 +166,9 @@ export async function getPublishedProduct(
     const image = responsiveImage(media, origin);
     if (!image || !media) return [];
     const ids = (row.variants ?? []).map(idOf).filter((id) => id !== null);
-    return [{ image: { ...image, alt: media.alt ?? "" }, variants: ids }];
+    const og = openGraphImage(media);
+    const share = og && { ...og, url: new URL(og.url, origin).toString() };
+    return [{ image: { ...image, alt: media.alt ?? "" }, share, variants: ids }];
   });
 
   const main = (product.categories ?? [])
@@ -171,6 +179,7 @@ export async function getPublishedProduct(
     id: product.id,
     name: product.name,
     shortDescription: product.shortDescription ?? null,
+    seo: { title: product.seo?.title ?? null, description: product.seo?.description ?? null },
     description: (product.description as SerializedEditorState | null | undefined) ?? null,
     slugs: slugs as Record<Locale, string>,
     // F-015 CA-7: a sold-out pack promises no restock (no reservation, no «Avísame»).

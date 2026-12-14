@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado (02-12-2026, con D-1 y D-2) |
+| Estado | Implementado (03-12-2026, PR #70) |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-023-busqueda` |
 

@@ -15,8 +15,6 @@ export interface Settings {
   expiryWarningDays: number;
   /** Who gets stock and order alerts; falls back to `contactEmail` when empty. */
   alertEmails: string[];
-  /** CHF. `null` = no free shipping (D-3, decided by N-08 / TA-01). */
-  freeShippingThreshold: number | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -28,7 +26,6 @@ export const DEFAULT_SETTINGS: Settings = {
   offerDaysBeforeExpiry: 30,
   expiryWarningDays: 30,
   alertEmails: [],
-  freeShippingThreshold: null,
 };
 
 export const MAX_ALERT_EMAILS = 5;
@@ -44,7 +41,6 @@ export interface RawSettings {
   offerDaysBeforeExpiry?: number | null;
   expiryWarningDays?: number | null;
   alertEmails?: { email?: string | null }[] | null;
-  freeShippingThreshold?: number | null;
 }
 
 function text(value: string | null | undefined): string | null {
@@ -68,7 +64,6 @@ export function resolveSettings(raw: RawSettings | null | undefined): Settings {
     const email = text(row.email);
     return email ? [email] : [];
   });
-  const threshold = raw?.freeShippingThreshold;
   return {
     storeName: text(raw?.storeName) ?? DEFAULT_SETTINGS.storeName,
     contactEmail,
@@ -81,7 +76,6 @@ export function resolveSettings(raw: RawSettings | null | undefined): Settings {
     ),
     expiryWarningDays: count(raw?.expiryWarningDays, DEFAULT_SETTINGS.expiryWarningDays),
     alertEmails: alertEmails.length > 0 ? alertEmails : contactEmail ? [contactEmail] : [],
-    freeShippingThreshold: isValidAmount(threshold) ? threshold : null,
   };
 }
 

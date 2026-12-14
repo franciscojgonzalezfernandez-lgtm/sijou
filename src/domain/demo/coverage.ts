@@ -91,6 +91,8 @@ export function missingStates(catalog: DemoCatalog): string[] {
     ["pack", published.some((p) => (p.components?.length ?? 0) > 0)],
     ["packaging:offered", packaging.some((p) => total(p) > 0)],
     ["packaging:soldOut", packaging.some((p) => total(p) === 0)],
+    // F-031 D-6: the cart can offer countries only with shipping rules.
+    ["shipping", catalog.shipping?.zones.some((zone) => zone.countries.includes("CH")) ?? false],
     [
       "promotion:active",
       catalog.promotions.some((promotion) =>

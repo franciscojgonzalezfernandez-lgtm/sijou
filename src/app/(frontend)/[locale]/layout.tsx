@@ -4,7 +4,10 @@ import { Cormorant_Garamond, Montserrat } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 
+import { ErrorReporter } from "@/components/observability/error-reporter";
+import { VercelAnalytics } from "@/components/observability/vercel-analytics";
 import { SkipLink } from "@/components/ui/skip-link";
+import { sentryLabels } from "@/domain/observability/config";
 import { serverEnv } from "@/env";
 import { isLocale, locales } from "@/i18n/locales";
 import { getRootLocale } from "@/i18n/root-locale";
@@ -59,6 +62,7 @@ export default async function LocaleLayout({ children }: LayoutProps<"/[locale]"
     getTranslations({ locale, namespace: "Common" }),
     getMessages({ locale }),
   ]);
+  const sentryDsn = serverEnv().SENTRY_DSN;
   const clientMessages = Object.fromEntries(
     CLIENT_NAMESPACES.map((namespace) => [namespace, messages[namespace]]),
   );
@@ -72,6 +76,10 @@ export default async function LocaleLayout({ children }: LayoutProps<"/[locale]"
         {/* F-004: first focusable element; every page's <main> has id="main". */}
         <SkipLink label={t("skipToContent")} />
         <NextIntlClientProvider messages={clientMessages}>{children}</NextIntlClientProvider>
+        {/* F-005 CA-1, CA-5: browser errors; the Sentry SDK loads only after one (plan D-1). */}
+        {sentryDsn && <ErrorReporter dsn={sentryDsn} {...sentryLabels(process.env)} />}
+        {/* F-005 CA-4: cookie-free analytics, production only. */}
+        <VercelAnalytics />
       </body>
     </html>
   );

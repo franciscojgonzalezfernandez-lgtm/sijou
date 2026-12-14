@@ -256,6 +256,184 @@
   }
 }
 
+/*
+ * F-024 CA-6: the home banner turns with a «brisa» gust. Once the island loads, the slides stack
+ * in one grid cell (as tall as the tallest, so nothing shifts) and a soft front sweeps from right
+ * to left: the old slide is masked away under it while the new one is unveiled, its text rising
+ * in steps and its photo settling. Text only moves or unveils, never fades (axe contrast).
+ */
+@layer components {
+  .carousel-stage {
+    --gust: 1.1s;
+    position: relative;
+    display: grid;
+    overflow: hidden;
+    touch-action: pan-y;
+  }
+  .carousel-stage > * {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+  .carousel-stage > [data-state="active"],
+  .carousel-stage > [data-state="leaving"] {
+    visibility: visible;
+  }
+  .carousel-stage > [data-gust],
+  .carousel-stage > [data-state="leaving"] {
+    mask-image: linear-gradient(to right, transparent 40%, #000 60%);
+    mask-size: 250% 100%;
+    mask-position: 100% 0;
+    animation: gust-in var(--gust) var(--ease-out) both;
+  }
+  .carousel-stage > [data-state="leaving"] {
+    z-index: 1;
+    mask-image: linear-gradient(to right, #000 40%, transparent 60%);
+    animation-name: gust-out;
+    pointer-events: none;
+  }
+  .carousel-stage > [data-gust] .slide-text > * {
+    animation: gust-rise 0.9s var(--ease-out) both;
+  }
+  .carousel-stage > [data-gust] .slide-text > :nth-child(2) {
+    animation-delay: 0.12s;
+  }
+  .carousel-stage > [data-gust] .slide-text > :nth-child(3) {
+    animation-delay: 0.22s;
+  }
+  .carousel-stage > [data-gust] .slide-photo > img {
+    animation: gust-settle 1.4s var(--ease-out) both;
+  }
+  /* A faint light rides the front of the gust. */
+  .carousel-stage[data-gusting]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(
+      100deg,
+      transparent 42%,
+      color-mix(in oklab, var(--color-bg-raised) 45%, transparent) 50%,
+      transparent 58%
+    );
+    background-size: 250% 100%;
+    animation: gust-sheen var(--gust) var(--ease-out) both;
+  }
+
+  /* The capsule: pause, then one line per slide that fills as its time runs out. */
+  .carousel-capsule {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+    padding: 0.25rem 0.625rem 0.25rem 0.25rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in oklab, var(--color-border-subtle) 70%, transparent);
+    background: color-mix(in oklab, var(--color-bg-raised) 78%, transparent);
+    backdrop-filter: blur(10px);
+    box-shadow:
+      0 1px 2px rgb(52 45 34 / 0.06),
+      0 6px 20px rgb(52 45 34 / 0.08);
+  }
+  .carousel-toggle {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 999px;
+    background: var(--color-accent-subtle);
+    color: var(--color-brand);
+    transition: background-color var(--duration-base) var(--ease-out);
+  }
+  .carousel-toggle:hover {
+    background: var(--color-bg-surface-hover);
+  }
+  .carousel-dot {
+    display: grid;
+    align-items: center;
+    height: var(--target-min);
+    padding-inline: 0.3125rem;
+  }
+  .carousel-track {
+    display: block;
+    width: 0.875rem;
+    height: 3px;
+    overflow: hidden;
+    border-radius: 3px;
+    /* Non-text contrast (WCAG 1.4.11) against the capsule. */
+    background: var(--color-border-control);
+    transition: width 0.5s var(--ease-out);
+  }
+  .carousel-dot:hover .carousel-track {
+    background: var(--color-text-secondary);
+  }
+  .carousel-dot[aria-current="true"] .carousel-track {
+    width: 2.75rem;
+    background: color-mix(in oklab, var(--color-border-control) 45%, transparent);
+  }
+  .carousel-fill {
+    display: block;
+    height: 100%;
+    background: var(--color-accent-solid);
+    transform-origin: left;
+    animation: carousel-fill var(--slide-interval, 5s) linear both;
+  }
+  @media (forced-colors: active) {
+    .carousel-track,
+    .carousel-fill {
+      background: CanvasText;
+    }
+    .carousel-dot[aria-current="true"] .carousel-track {
+      outline: 1px solid CanvasText;
+    }
+  }
+}
+@keyframes gust-in {
+  from {
+    mask-position: 0 0;
+  }
+  to {
+    mask-position: 100% 0;
+  }
+}
+@keyframes gust-out {
+  from {
+    mask-position: 0 0;
+  }
+  to {
+    mask-position: 100% 0;
+    translate: -3% 0;
+  }
+}
+@keyframes gust-rise {
+  from {
+    translate: 1.25rem 0.5rem;
+  }
+}
+@keyframes gust-settle {
+  from {
+    scale: 1.06;
+    translate: 2% 0;
+  }
+}
+@keyframes gust-sheen {
+  from {
+    background-position: 0 0;
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    background-position: 100% 0;
+    opacity: 0;
+  }
+}
+@keyframes carousel-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
 /* F-027 CA-4: product cards rise into place as they scroll in; the photo blooms. Scroll-driven,
    no JavaScript; browsers without it show everything in place. */
 @supports (animation-timeline: view()) {

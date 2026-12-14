@@ -7,8 +7,10 @@ import { reservedSegments } from "./domain/catalog/tree";
 import { defaultLocale, isLocale, locales, type Locale } from "./i18n/locales";
 import { routing } from "./i18n/routing";
 import { adminLoginRedirect, SESSION_COOKIE } from "./lib/admin-gate";
-import { isCategoryPath } from "./lib/category-gate";
+import { isOutsideAdminVisit } from "./lib/admin-navigation";
+import { isCategoryPath, movedCategoryPath } from "./lib/category-gate";
 import { productRoute } from "./lib/product-gate";
+import { collectionExists, currentSlug } from "./lib/slug-gate";
 
 // F-003 CA-2, CA-3, CA-9: negotiate cookie → Accept-Language → EN and redirect unprefixed paths.
 const intl = createMiddleware(routing);
@@ -36,6 +38,24 @@ const PRODUCTS = Object.fromEntries(
   locales.map((locale) => [locale, routing.pathnames["/products"][locale].slice(1)]),
 ) as Record<Locale, string>;
 
+/** First segment of collection pages, per language ("/es/colecciones/{slug}"). */
+const COLLECTIONS = Object.fromEntries(
+  locales.map((locale) => [
+    locale,
+    routing.pathnames["/collections/[slug]"][locale].split("/")[1] as string,
+  ]),
+) as Record<Locale, string>;
+
+const pathOf = (locale: Locale, segments: readonly string[]) =>
+  `/${locale}/${segments.map(encodeURIComponent).join("/")}`;
+
+/** F-025 CA-8: a permanent move, keeping the query (`?v=` of a product). */
+function moved(request: NextRequest, pathname: string): NextResponse {
+  const url = new URL(pathname, request.url);
+  url.search = request.nextUrl.search;
+  return NextResponse.redirect(url, 301);
+}
+
 function decoded(segment: string): string {
   try {
     return decodeURIComponent(segment);
@@ -46,16 +66,25 @@ function decoded(segment: string): string {
 
 export default async function proxy(request: NextRequest) {
   const [first = "", ...rest] = request.nextUrl.pathname.split("/").filter(Boolean);
-  // The admin panel only passes through here for the login redirect; next-intl never sees it.
+  // The admin panel passes through here for two things only; next-intl never sees it.
   if (first === "admin") {
-    const target = adminLoginRedirect({
-      method: request.method,
-      pathname: request.nextUrl.pathname,
-      search: request.nextUrl.search,
+    const { method, headers, nextUrl } = request;
+    // Without a session: a real redirect to the login (lib/admin-gate.ts).
+    const login = adminLoginRedirect({
+      method,
+      pathname: nextUrl.pathname,
+      search: nextUrl.search,
       hasSessionCookie: request.cookies.has(SESSION_COOKIE),
-      isRsc: request.headers.has("rsc"),
+      isRsc: headers.has("rsc"),
     });
-    return target ? NextResponse.redirect(new URL(target, request.url), 307) : NextResponse.next();
+    if (login) return NextResponse.redirect(new URL(login, request.url), 307);
+    // Opened from a link on another site (lib/admin-navigation.ts).
+    if (!isOutsideAdminVisit({ method, pathname: nextUrl.pathname, headers })) {
+      return NextResponse.next();
+    }
+    const asTyped = new Headers(headers);
+    asTyped.set("sec-fetch-site", "none");
+    return NextResponse.next({ request: { headers: asTyped } });
   }
   // F-003: an unsupported language answers 404 at once. Redirected to `/en/fr`, it would reach the
   // category route (F-012), whose not-found page streams with a 200 on its first visit.
@@ -66,6 +95,12 @@ export default async function proxy(request: NextRequest) {
   if (isLocale(first) && rest[0] !== undefined && !FIXED_SEGMENTS[first].has(rest[0])) {
     const split = splitCategoryPage(rest.map(decoded), first);
     if (!split || !(await isCategoryPath(first, split.path))) {
+      // F-025 CA-8: a path with an old slug at any level moves to the category's current one.
+      const path = split && (await movedCategoryPath(first, split.path));
+      if (split && path) {
+        const page = split.page > 1 ? [PAGE_SEGMENT[first], String(split.page)] : [];
+        return moved(request, pathOf(first, [...path, ...page]));
+      }
       return NextResponse.rewrite(new URL(`/${first}/404`, request.url));
     }
   }
@@ -76,6 +111,10 @@ export default async function proxy(request: NextRequest) {
     if (slug !== PAGE_SEGMENT[first]) {
       const route = await productRoute(first, slug);
       if (route.kind === "missing") {
+        // F-025 CA-8: an old slug moves (one hop) to the product's current URL, which the next
+        // request checks like any other.
+        const current = await currentSlug("product", first, slug);
+        if (current) return moved(request, pathOf(first, [PRODUCTS[first], current]));
         return NextResponse.rewrite(new URL(`/${first}/404`, request.url));
       }
       if (route.kind === "moved") {
@@ -86,12 +125,26 @@ export default async function proxy(request: NextRequest) {
       }
     }
   }
+  // F-025 CA-8: a collection's old slug moves to its current one (pages 2… keep their number);
+  // a slug that never was a collection's is a real 404.
+  if (isLocale(first) && rest.length >= 2 && rest[0] === COLLECTIONS[first]) {
+    const slug = decoded(rest[1] as string);
+    if (!(await collectionExists(first, slug))) {
+      const current = await currentSlug("collection", first, slug);
+      if (current) {
+        return moved(
+          request,
+          pathOf(first, [COLLECTIONS[first], current, ...rest.slice(2).map(decoded)]),
+        );
+      }
+      return NextResponse.rewrite(new URL(`/${first}/404`, request.url));
+    }
+  }
   return intl(request);
 }
 
 export const config = {
   // Everything except the API, Next/Vercel internals, files with an extension and the generated
-  // icons (F-004 CA-10), which have no extension in their URL. The admin panel comes through only
-  // for the login redirect (`admin-gate.ts`).
-  matcher: ["/((?!api|_next|_vercel|icon|apple-icon|.*\\..*).*)"],
+  // icons (F-004 CA-10) and share image (F-025 CA-7), which have no extension in their URL.
+  matcher: ["/((?!api|_next|_vercel|icon|apple-icon|opengraph-image|.*\\..*).*)"],
 };

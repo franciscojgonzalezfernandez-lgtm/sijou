@@ -8,6 +8,9 @@ export const AUDITED_ENTITIES = {
   lots: "Lote",
   promotions: "Promoción",
   settings: "Configuración",
+  home: "Portada",
+  announcement: "Barra de avisos",
+  shipping: "Envíos",
 } as const;
 
 export type AuditedEntity = keyof typeof AUDITED_ENTITIES;

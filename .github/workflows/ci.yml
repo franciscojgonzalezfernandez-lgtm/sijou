@@ -112,6 +112,10 @@ jobs:
       NEXT_PUBLIC_SITE_URL: http://localhost:3100
       DEMO_DATA: "on"
       SEED_ADMIN_EMAIL: admin@example.test
+      # F-005 plan D-4: both SDKs report to the fake Sentry (e2e/fake-sentry.ts) and the
+      # observability test routes exist. Build and server read the same values.
+      SENTRY_DSN: http://public@127.0.0.1:3199/1
+      OBSERVABILITY_TEST: "on"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -181,6 +185,9 @@ jobs:
       SEED_ADMIN_EMAIL: admin@example.test
       LH_LOCALE: ${{ matrix.locale }}
       LH_DEMO: "1"
+      # F-005: measured with the browser error reporter on, as in production (nothing listens on
+      # this address; a page without errors never contacts it).
+      SENTRY_DSN: http://public@127.0.0.1:3199/1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

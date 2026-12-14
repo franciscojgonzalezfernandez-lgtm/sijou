@@ -6,14 +6,18 @@ import { getTranslations } from "next-intl/server";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { PurchaseForm } from "@/components/product/purchase-form";
 import { VariantPicker } from "@/components/product/variant-picker";
+import { JsonLd } from "@/components/seo/json-ld";
 import { PageShell } from "@/components/shell/page-shell";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Link } from "@/components/ui/link";
 import { defaultVariant, photosShown } from "@/domain/products/product-page";
+import { productJsonLd } from "@/domain/seo/json-ld";
+import { metaDescription } from "@/domain/seo/meta";
 import { buildAlternates, type LocalizedPaths } from "@/i18n/alternates";
 import { isLocale, locales, type Locale } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
 import { getPublishedProduct, getPublishedSlugs, type StoreProduct } from "@/lib/catalog";
+import { absoluteUrl, breadcrumbData, pageTitle } from "@/lib/seo";
 
 // Cache Components needs at least one param; this one never matches a product (404).
 const NO_PRODUCT = "__none__";
@@ -47,10 +51,34 @@ export async function generateMetadata({
   params,
 }: PageProps<"/[locale]/products/[slug]">): Promise<Metadata> {
   const { locale, product } = await load(params);
+  const title = await pageTitle(locale, product.name, { override: product.seo.title });
+  const description = metaDescription(product.seo.description, product.shortDescription);
+  const paths = productPaths(product.slugs);
+  // CA-7: the main photo, cropped to 1200×630; without photos, the brand image (opengraph-image).
+  const photo = product.photos[0];
+  const images = photo?.share
+    ? [{ ...photo.share, alt: photo.image.alt || product.name }]
+    : undefined;
   return {
-    title: product.name,
-    description: product.shortDescription ?? undefined,
-    alternates: buildAlternates(locale, productPaths(product.slugs)),
+    title,
+    description: description ?? undefined,
+    alternates: buildAlternates(locale, paths),
+    ...(images && {
+      openGraph: {
+        type: "website",
+        title,
+        description: description ?? undefined,
+        url: paths[locale],
+        locale,
+        images,
+      },
+      twitter: {
+        card: "summary_large_image",
+        title,
+        description: description ?? undefined,
+        images,
+      },
+    }),
   };
 }
 
@@ -127,7 +155,11 @@ const ROOT_ID = "product";
 /** The product page (F-022): gallery, variants, price, stock, purchase block and details. */
 export default async function ProductPage({ params }: PageProps<"/[locale]/products/[slug]">) {
   const { locale, product } = await load(params);
-  const c = await getTranslations({ locale: locale satisfies Locale, namespace: "Category" });
+  const [c, m] = await Promise.all([
+    getTranslations({ locale: locale satisfies Locale, namespace: "Category" }),
+    getTranslations({ locale, namespace: "Metadata" }),
+  ]);
+  const url = absoluteUrl(productPaths(product.slugs)[locale]);
   const current = defaultVariant(product.variants);
   const shown = current
     ? photosShown(
@@ -143,6 +175,25 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
         tabIndex={-1}
         className="page-gutter mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 py-8"
       >
+        <JsonLd
+          data={[
+            productJsonLd({
+              name: product.name,
+              description: metaDescription(product.shortDescription),
+              url,
+              images: product.photos.flatMap((photo) => (photo.share ? [photo.share.url] : [])),
+              brand: m("brand"),
+              offers: product.variants.map((variant) => ({
+                sku: variant.sku,
+                price: variant.price.amount,
+                available: variant.available,
+                url: `${url}?v=${encodeURIComponent(variant.sku)}`,
+                priceValidUntil: variant.priceValidUntil,
+              })),
+            }),
+            breadcrumbData(locale, c("home"), product.breadcrumbs, { name: product.name, url }),
+          ]}
+        />
         <Breadcrumbs
           label={c("breadcrumbs")}
           items={[

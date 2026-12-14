@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobada (23-11-2026). Valores bloqueados por N-08 |
+| Estado | Hecha (05-12-2026, PR #81). Los valores reales siguen pendientes de N-08: los rellena la clienta en el panel |
 | Prioridad | P0 |
 | Requisitos PRD | RF-CHK-03 |
 | Depende de | F-018, N-08 |

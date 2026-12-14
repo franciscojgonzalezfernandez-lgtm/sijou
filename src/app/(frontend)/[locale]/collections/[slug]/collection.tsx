@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { ListingPage } from "@/components/listing/listing-page";
 import { PageShell } from "@/components/shell/page-shell";
+import { metaDescription } from "@/domain/seo/meta";
 import { buildAlternates } from "@/i18n/alternates";
 import { isLocale, type Locale } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
@@ -16,6 +17,7 @@ import {
   getCollectionSlugs,
   getVisibleCollection,
 } from "@/lib/navigation";
+import { pageTitle } from "@/lib/seo";
 
 /** Shared by the collection's first page and its pages 2, 3… (F-012, F-021). */
 
@@ -63,15 +65,12 @@ export async function collectionMetadata(
   page: number,
 ): Promise<Metadata> {
   const loaded = await load(locale, slug);
-  const [t, listing] = await Promise.all([
-    getTranslations({ locale: loaded.locale, namespace: "Listing" }),
-    getCollectionListing(loaded.locale, loaded.slug, page),
-  ]);
+  const listing = await getCollectionListing(loaded.locale, loaded.slug, page);
   if (page > listing.pages) notFound();
   const { head } = loaded;
   return {
-    title: page === 1 ? head.seoTitle : t("pageTitle", { title: head.seoTitle, page }),
-    description: head.seoDescription ?? undefined,
+    title: await pageTitle(loaded.locale, head.name, { override: head.seoTitle, page }),
+    description: metaDescription(head.seoDescription) ?? undefined,
     alternates: buildAlternates(loaded.locale, pagedPaths(collectionHref(head.slugs), page)),
     ...(listing.total === 0 && { robots: { index: false } }),
   };

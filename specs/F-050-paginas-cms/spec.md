@@ -22,6 +22,7 @@ Las páginas de contenido las escribe y mantiene la administradora en los 3 idio
 - **CA-5** Glosario: entradas por ingrediente (nombre, nombre INCI, propiedades, enlaces a productos y artículos), ordenadas alfabéticamente y con índice por letra.
 - **CA-6** Se pueden previsualizar antes de publicar.
 - **CA-7** Se puede elegir qué páginas aparecen en el pie y en el menú.
+- **Viene de F-025 (D-1):** las páginas y las preguntas frecuentes usan `metaTitle()` y `metaDescription()` de `src/domain/seo`, entran en el sitemap de su idioma, llevan `FAQPage` en JSON-LD (las preguntas frecuentes) y guardan su historial de slugs para las redirecciones 301.
 
 ## Estrategia de pruebas
 - Unitarias: limpieza del HTML del editor y generación del JSON de las preguntas frecuentes.

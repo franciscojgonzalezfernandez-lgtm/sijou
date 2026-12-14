@@ -129,6 +129,19 @@ describe("breadcrumbs and paths (F-012 CA-1)", () => {
     expect(resolveCategoryPath(tree, "es", [])).toBeNull();
   });
 
+  it("F-025 CA-8: old slugs resolve at their own level only", () => {
+    const history = new Map([
+      ["cara", 1],
+      ["nocturna", 3],
+      ["aceite", 5],
+    ]);
+    expect(resolveCategoryPath(tree, "es", ["cara", "cremas", "nocturna"], history)?.id).toBe(3);
+    expect(resolveCategoryPath(tree, "es", ["rostro", "cremas"], history)?.id).toBe(2);
+    // «aceite» was a slug of Cuerpo › Aceites, not of a subcategory of Rostro.
+    expect(resolveCategoryPath(tree, "es", ["rostro", "aceite"], history)).toBeNull();
+    expect(resolveCategoryPath(tree, "es", ["cara", "otra"], history)).toBeNull();
+  });
+
   it("no breadcrumbs when a level lacks the language or the category is unknown", () => {
     const partial = buildTree([
       node(1, null, "Rostro", { slugs: { es: "rostro" } }),

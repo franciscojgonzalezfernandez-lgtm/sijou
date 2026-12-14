@@ -1,4 +1,5 @@
 import { withPayload } from "@payloadcms/next/withPayload";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import createNextIntlPlugin from "next-intl/plugin";
 import type { NextConfig } from "next";
 import {
@@ -7,6 +8,7 @@ import {
   PHASE_PRODUCTION_SERVER,
 } from "next/constants";
 
+import { isIndexable } from "./src/domain/seo/sitemap";
 import { serverEnv } from "./src/env";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
@@ -18,7 +20,7 @@ const noindex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
  * nonces is F-070 CA-1; until then the CSP only sets the directives that need no nonce, so it
  * cannot block a script or a style.
  */
-export const securityHeaders = [
+const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
@@ -43,13 +45,18 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  // F-002 CA-8: belt and braces on top of robots.txt.
+  // F-002 CA-8: belt and braces on top of robots.txt. F-025 CA-9 (plan D-4): every environment
+  // but the launched production one (`SITE_INDEXABLE=on`, F-072) is kept out of search engines.
   headers: () =>
     Promise.resolve([
       { source: "/:path*", headers: securityHeaders },
-      { source: "/admin/:path*", headers: noindex },
-      { source: "/admin", headers: noindex },
-      { source: "/api/:path*", headers: noindex },
+      ...(isIndexable(process.env)
+        ? [
+            { source: "/admin/:path*", headers: noindex },
+            { source: "/admin", headers: noindex },
+            { source: "/api/:path*", headers: noindex },
+          ]
+        : [{ source: "/:path*", headers: noindex }]),
     ]),
 };
 
@@ -61,7 +68,24 @@ const RUNTIME_PHASES = new Set([
   PHASE_PRODUCTION_SERVER,
 ]);
 
+// F-005: source maps are uploaded only with SENTRY_AUTH_TOKEN (Vercel build, D-7) and deleted
+// from the deployment afterwards; without the token none are generated, so none go public.
+const uploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
+
 export default function config(phase: string): NextConfig {
   if (RUNTIME_PHASES.has(phase)) serverEnv();
-  return withPayload(withNextIntl(nextConfig), { devBundleServerPackages: false });
+  return withSentryConfig(
+    withPayload(withNextIntl(nextConfig), { devBundleServerPackages: false }),
+    {
+      // SENTRY_ORG, SENTRY_PROJECT and SENTRY_AUTH_TOKEN are read from the environment.
+      silent: !process.env.CI,
+      telemetry: false,
+      sourcemaps: { disable: !uploadSourceMaps, deleteSourcemapsAfterUpload: true },
+      release: { create: uploadSourceMaps },
+      widenClientFileUpload: true,
+      // D-6: errors only. No build-time tracing instrumentation, no route manifest, no tunnel.
+      buildTimeInstrumentation: false,
+      routeManifestInjection: false,
+    },
+  );
 }

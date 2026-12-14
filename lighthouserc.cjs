@@ -38,6 +38,8 @@ const DEMO_PATHS = [
   "/es/colecciones/demo-favoritos",
 ];
 const withDemo = process.env.LH_DEMO === "1";
+// F-030 D-6: the cart with two demo products in it (lighthouse-warmup.cjs fills it).
+const CART_WITH_LINES = ["/en/cart?lines=2", "/de/warenkorb?lines=2", "/es/carrito?lines=2"];
 // F-020: the fixed menu pages (no sample data needed) and the noindex placeholders (search,
 // account, cart), which like the catalogue are only audited where is-crawlable is skipped.
 const FIXED_PATHS = [
@@ -78,6 +80,7 @@ const urlsFor = (base) =>
     ...(withDemo ? DEMO_PATHS : []),
     ...(likeDeployed ? [...CATALOG_PATHS, ...NOINDEX_PATHS] : []),
     ...(likeDeployed && withProducts ? SEARCH_PATHS : []),
+    ...(likeDeployed && withDemo ? CART_WITH_LINES : []),
   ]
     .filter(inLocale)
     .map((path) => new URL(path, base).toString());
@@ -99,7 +102,8 @@ module.exports = {
       numberOfRuns: 3,
       // Sets the bypass cookie (robots.txt is fetched with cookies, not extra headers) and warms
       // the edge cache, so measured page loads skip the set-cookie redirect and a cold cache.
-      ...(bypass && { puppeteerScript: "./lighthouse-warmup.cjs" }),
+      // F-030 D-6: also fills the cart for the `?lines=2` URLs and empties it for the rest.
+      puppeteerScript: "./lighthouse-warmup.cjs",
       settings: {
         ...(bypass && {
           extraHeaders: JSON.stringify({

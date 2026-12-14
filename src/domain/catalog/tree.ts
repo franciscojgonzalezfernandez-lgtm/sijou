@@ -141,11 +141,18 @@ export function resolveCategoryPath(
   tree: CategoryTree,
   locale: Locale,
   segments: readonly string[],
+  /** F-025 CA-8 (plan D-7): old slug → category, for segments that are no current slug. */
+  history: ReadonlyMap<string, number> = new Map(),
 ): CategoryNode | null {
   let parent: number | null = null;
   let found: CategoryNode | null = null;
   for (const segment of segments) {
     found = childrenOf(tree, parent).find((node) => node.slugs[locale] === segment) ?? null;
+    if (!found) {
+      // An old slug counts only at the level where its category still is.
+      const old = tree.get(history.get(segment) ?? Number.NaN);
+      found = old && old.parent === parent ? old : null;
+    }
     if (!found) return null;
     parent = found.id;
   }
