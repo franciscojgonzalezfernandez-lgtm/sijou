@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | En curso (06-12-2026). Plan: [plan.md](./plan.md) |
+| Estado | Hecha (14-12-2026). Sentry comprobado en producción. Analytics y Speed Insights (CA-4) están en el código, pendientes de activarse en Vercel. Plan: [plan.md](./plan.md) |
 | Prioridad | P0 |
 | Requisitos PRD | RNF-12, RF-MET-02; ADR-12 |
 | Depende de | F-002 |
