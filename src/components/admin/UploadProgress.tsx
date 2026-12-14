@@ -27,7 +27,13 @@ export function UploadProgress() {
       );
     }
     window.addEventListener("sijou:upload-progress", onProgress);
-    return () => window.removeEventListener("sijou:upload-progress", onProgress);
+    return () => {
+      window.removeEventListener("sijou:upload-progress", onProgress);
+      // The router keeps the form alive, hidden, after leaving it (cacheComponents): without this,
+      // the next new photo opened with the previous one's «100 %».
+      setProgress(null);
+      setAnnounced(0);
+    };
   }, []);
 
   if (!progress) return null;

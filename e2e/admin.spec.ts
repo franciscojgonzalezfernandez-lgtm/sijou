@@ -67,6 +67,32 @@ test.describe("admin panel", () => {
       await page.request.delete(`/api/users/${doc.id}`, { headers });
     }
   });
+
+  test("a link on another site opens the admin page when signed in, with no redirect loop", async ({
+    page,
+    baseURL,
+  }) => {
+    test.skip(!hasTestAdmin, "needs the seeded test admin (previews and local only)");
+    await adminSession(page);
+    await page.route("https://outside.example/", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<a href="${new URL("/admin/globals/home", baseURL).href}">Open the panel</a>`,
+      }),
+    );
+    // eslint-disable-next-line no-restricted-syntax -- a stand-in for someone else's site.
+    await page.goto("https://outside.example/");
+    let loginPageRequests = 0;
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/admin/login") loginPageRequests += 1;
+    });
+    await page.getByRole("link", { name: "Open the panel" }).click();
+    await expect(page.getByRole("heading", { name: "Portada", level: 1 })).toBeVisible();
+    // Long enough for a loop to show up.
+    await page.waitForTimeout(2_000);
+    expect(loginPageRequests).toBe(0);
+    await expect(page).toHaveURL(/\/admin\/globals\/home$/);
+  });
 });
 
 test("CA-8: robots.txt keeps /admin and /api out of search engines", async ({ request }) => {
