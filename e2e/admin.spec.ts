@@ -80,6 +80,7 @@ test.describe("admin panel", () => {
         body: `<a href="${new URL("/admin/globals/home", baseURL).href}">Open the panel</a>`,
       }),
     );
+    // eslint-disable-next-line no-restricted-syntax -- a stand-in for someone else's site.
     await page.goto("https://outside.example/");
     let loginPageRequests = 0;
     page.on("request", (request) => {
