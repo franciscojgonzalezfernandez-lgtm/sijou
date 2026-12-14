@@ -98,6 +98,9 @@ export async function expectAccessible(page: Page, exclude: string[] = []): Prom
         .map((animation) => animation.finished.catch(() => null)),
     ),
   );
+  // React swaps the <title> after a server action; for a moment the page has none. A page that
+  // really has no title still fails here.
+  await expect(page).toHaveTitle(/\S/);
   const builder = new AxeBuilder({ page }).withTags(AXE_TAGS);
   for (const selector of exclude) builder.exclude(selector);
   // A Server Action that sets a cookie refreshes the page, and React takes the <title> out for a
