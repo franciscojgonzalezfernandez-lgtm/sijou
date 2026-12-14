@@ -7,17 +7,19 @@ Cómo se activa y se comprueba lo que entrega [F-005](../specs/F-005-observabili
 ### Cuenta (N-10)
 La cuenta es **del técnico**, no de la clienta (cambio del 06-12-2026, plan D-2): la clienta no es técnica y no va a mirar Sentry. El plan gratuito admite un solo usuario, que es el técnico.
 
-1. El técnico crea una organización en **sentry.io** eligiendo la región de datos **UE (Alemania, `de.sentry.io`)**. La región no se puede cambiar después.
+1. El técnico usa su organización de **sentry.io** con la región de datos **UE** (comprobada el 14-12-2026 en Settings → General → Data Storage Region). La región no se puede cambiar después.
 2. Plan **Developer** (gratis): 5.000 errores al mes, 1 usuario, 30 días de retención y alertas por email.
-3. Crea un proyecto de tipo **Next.js** llamado `sijou` (el asistente de instalación se salta: el código ya está).
+3. La tienda tiene su propio proyecto **Next.js**, `sijou`, separado de cualquier otro proyecto del técnico (el asistente de instalación se salta: el código ya está).
 
 ### Cuota del plan gratuito
 La configuración ya está pensada para no gastar la cuota (plan D-6):
 - **Solo errores:** `tracesSampleRate: 0`, sin Replay, sin profiling, sin sesiones ni feedback. Solo cuentan los errores.
 - **Navegador:** como mucho 5 eventos por carga de página (`MAX_BROWSER_EVENTS`), y nada de extensiones del navegador.
 - **Solo producción:** las variables de Sentry van solo en **Production**, no en Preview. Así los despliegues de prueba no gastan cuota.
-- En Sentry, **Settings → Projects → sijou → Inbound Filters**: activar «Filter out errors known to be caused by browser extensions», «… legacy browsers» y «… web crawlers».
-- **Spike Protection** (Settings → Subscription) viene activada: si un fallo se repite en bucle, Sentry corta antes de agotar el mes.
+- En Sentry, **Settings → Projects → sijou → Inbound Filters**: los filtros de extensiones del navegador, navegadores antiguos y rastreadores web vienen activados en el proyecto.
+- **Spike Protection** (Settings → Projects → sijou → General) viene activada: si un fallo se repite en bucle, Sentry corta antes de agotar el mes.
+
+La cuota es de **toda la organización**: si el técnico tiene otros proyectos en ella, también la gastan.
 
 Si un mes se llega a los 5.000 errores, Sentry deja de aceptar eventos hasta el mes siguiente; la tienda sigue funcionando igual.
 
@@ -36,21 +38,19 @@ Después hay que **volver a desplegar producción** (Deployments → último de 
 Con `SENTRY_AUTH_TOKEN`, cada build sube los source maps y los borra del despliegue (plan D-7). Sin él, el build avisa y sigue, y las trazas salen minificadas.
 
 ### Reglas de alerta (CA-3, plan D-3)
-Las alertas llegan por email a la cuenta del técnico (el único usuario del plan gratuito). En Sentry: **Alerts → Create Alert → Issues**, proyecto `sijou`, entorno `production`.
+Las alertas llegan por email al técnico, el único usuario del plan gratuito. Están creadas desde el 14-12-2026 en **Monitors → Alerts**, para el proyecto `sijou` y todos los entornos (solo producción envía eventos).
 
 **Regla 1 · «Sijôu · alertas (webhooks y emails)»** (CA-3):
-- **When:** «A new issue is created» y «The issue changes state from resolved to unresolved» y «The issue is seen more than 0 times in 1 minute».
-- **If:** «The event's tags match `alert` is set» (cualquier valor: `stripe-webhook`, `email-failed`).
-- **Then:** «Send a notification to Member» → el técnico.
-- **Action interval:** 10 minutos.
+- **When:** «A new issue is created» o «An event or issue activity is captured».
+- **If:** «The event's `alert` tag is set» (cualquier valor: `stripe-webhook`, `email-failed`).
+- **Then:** «Notify Member» → el técnico.
+- **Action Throttle:** 10 minutos.
 
 **Regla 2 · «Sijôu · errores nuevos»:**
-- **When:** «A new issue is created» y «The issue changes state from resolved to unresolved».
-- **If:** nada.
-- **Then:** «Send a notification to Member» → el técnico.
-- **Action interval:** 1 hora.
-
-Al crear el proyecto, Sentry suele añadir una regla por defecto («Send a notification for high priority issues»): se puede borrar, porque la regla 2 ya la cubre.
+- **When:** «A new issue is created», «An issue escalates» o «A resolved issue regresses».
+- **If:** cualquier evento.
+- **Then:** «Notify Member» → el técnico.
+- **Action Throttle:** «Get notified on every trigger» (una incidencia repetida no vuelve a avisar salvo que escale o reaparezca).
 
 El código envía las alertas de la regla 1 con `reportAlert(kind, message)` (`src/lib/observability.ts`). F-033 la llama cuando falla un webhook de Stripe, y F-006 cuando un email se marca como fallido tras agotar sus reintentos.
 
