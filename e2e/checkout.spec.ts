@@ -1,0 +1,214 @@
+import type { FrameLocator, Page } from "@playwright/test";
+
+import { adminSession } from "./admin-session";
+import {
+  api,
+  createProduct,
+  createTaxonomy,
+  PROPAGATION,
+  texts,
+  uploadPhoto,
+  useToken,
+} from "./catalog-helpers";
+import { expect, expectAccessible, test, visit } from "./fixtures";
+
+// F-032: the checkout, against Stripe's test mode (constitution V). Needs the seeded test admin
+// (it makes its own products) and the sandbox keys; without them the payment tests skip.
+const email = process.env.SEED_ADMIN_EMAIL;
+const password = process.env.SEED_ADMIN_PASSWORD;
+const hasTestAdmin = process.env.DEPLOY_ENV !== "Production" && Boolean(email && password);
+const hasStripe = Boolean(
+  process.env.STRIPE_SECRET_KEY &&
+  process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY &&
+  process.env.STRIPE_WEBHOOK_SECRET &&
+  process.env.PAYMENTS === "on",
+);
+
+const inCart = { ready: (p: Page) => p.locator("#cart") };
+const total = (page: Page) => page.locator("[data-total]");
+/** Stripe's own form: never audited with axe (CA-9) and filled like a customer would. */
+const STRIPE_FRAME = "[data-stripe-checkout] iframe";
+const stripeForm = (page: Page): FrameLocator => page.frameLocator(STRIPE_FRAME).first();
+
+async function addFromPage(page: Page, slug: string, name: string, quantity: number) {
+  await expect(async () => {
+    await visit(page, `/es/productos/${slug}`, {
+      ready: (p) => p.locator("#product[data-enhanced]"),
+    });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  }).toPass(PROPAGATION);
+  await page.getByRole("spinbutton", { name: "Cantidad" }).fill(String(quantity));
+  await page.getByRole("button", { name: "Añadir al carrito" }).click();
+  await expect(page.locator("#product").getByRole("status")).toHaveText("Añadido al carrito.");
+  await expect(page).toHaveTitle(new RegExp(name));
+}
+
+/** A product of this test with stock, so parallel devices never fight for the same units. */
+async function makeProduct(page: Page, tag: string, price: number) {
+  const token = await adminSession(page);
+  // eslint-disable-next-line react-hooks/rules-of-hooks -- an API token setter, not a React hook
+  useToken(token);
+  const request = page.request;
+  const category = texts({ es: "Pago", en: "Pay", de: "Kasse" }, tag);
+  const cream = texts({ es: "Crema de pago", en: "Pay cream", de: "Kassencreme" }, tag);
+  const categoryId = await createTaxonomy(request, "categories", category);
+  const media = await uploadPhoto(request, `Foto ${tag}`);
+  const made = await createProduct(request, cream, [categoryId], media, [{ price }]);
+  await api(request, "post", "/api/lots/receive", {
+    variant: made.variants[0],
+    code: `P-${tag}`,
+    quantity: 5,
+  });
+  return { ...cream, variantId: made.variants[0] as number };
+}
+
+async function chooseSwitzerland(page: Page) {
+  await page.getByLabel("País de envío").selectOption("CH");
+  await page.getByRole("button", { name: "Calcular el envío" }).click();
+  await expect(page.locator("#cart").getByRole("status").first()).toContainText("Envío a Suiza");
+}
+
+/** Fills Stripe's embedded form with its published test card (4242…) and a Swiss address. */
+async function payWithTestCard(page: Page) {
+  const form = stripeForm(page);
+  await form.locator("#email").fill("compra@example.test");
+  await form.locator("#shippingName").fill("Ana Prueba");
+  await form.locator("#shippingAddressLine1").fill("Bahnhofstrasse 1");
+  await form.locator("#shippingPostalCode").fill("8001");
+  await form.locator("#shippingLocality").fill("Zürich");
+  await form.locator("#cardNumber").fill("4242 4242 4242 4242");
+  await form.locator("#cardExpiry").fill("12 / 34");
+  await form.locator("#cardCvc").fill("123");
+  const name = form.locator("#billingName");
+  if (await name.isVisible().catch(() => false)) await name.fill("Ana Prueba");
+  await form.getByTestId("hosted-payment-submit-button").click();
+}
+
+test.describe("F-032 checkout", () => {
+  test.skip(!hasTestAdmin, "needs the seeded test admin (previews and local only)");
+
+  test("without a session the payment page goes back to the cart", async ({ page }) => {
+    await visit(page, "/es/pago", inCart);
+    await expect(page).toHaveURL(/\/es\/carrito/);
+    await visit(page, "/de/kasse", inCart);
+    await expect(page).toHaveURL(/\/de\/warenkorb/);
+  });
+
+  test("the checkout pages are kept out of search engines", async ({ request }) => {
+    const robots = await (await request.get("/robots.txt")).text();
+    // Outside an indexable production everything is closed; there the three paths are listed.
+    if (!/Disallow: \/\s*$/m.test(robots)) {
+      for (const path of ["/en/checkout", "/de/kasse", "/es/pago"]) {
+        expect(robots).toContain(`Disallow: ${path}`);
+      }
+    }
+  });
+
+  test.describe("with Stripe in test mode", () => {
+    test.skip(!hasStripe, "needs the Stripe sandbox keys");
+
+    test("CA-2, CA-3, CA-7, CA-10: cart → pay with a test card → confirmation, cart emptied", async ({
+      page,
+    }, testInfo) => {
+      test.setTimeout(240_000);
+      const tag = `${testInfo.project.name}-${Date.now()}`;
+      const cream = await makeProduct(page, tag, 24.9);
+      await addFromPage(page, cream.slug.es, cream.name.es, 2);
+      await visit(page, "/es/carrito", inCart);
+      await chooseSwitzerland(page);
+      const cartTotal = await total(page).innerText();
+
+      await page.getByRole("button", { name: "Pagar" }).click();
+      await expect(page).toHaveURL(/\/es\/pago$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Pago" })).toBeVisible();
+      // CA-10: this build talks to Stripe's test mode and says so.
+      await expect(page.locator("[data-test-mode]")).toContainText("Modo de prueba");
+      // CA-2: the amount is the server's, the same the cart showed.
+      await expect(total(page)).toHaveText(cartTotal);
+      await expect(page.getByRole("region", { name: "Resumen del pedido" })).toContainText(
+        `${cream.name.es} × 2`,
+      );
+      await expect(page.locator("[data-stripe-checkout][data-state=ready]")).toBeVisible({
+        timeout: 30_000,
+      });
+      // CA-9: everything that is not Stripe's iframe passes axe.
+      await expectAccessible(page, [STRIPE_FRAME]);
+
+      await payWithTestCard(page);
+      await expect(page).toHaveURL(/\/es\/pago\/confirmacion\?session_id=cs_test_/, {
+        timeout: 60_000,
+      });
+      await expect(page.locator("[data-outcome]")).toHaveAttribute(
+        "data-outcome",
+        /paid|processing/,
+      );
+      await expect(total(page)).toHaveText(cartTotal);
+      await expect(page.getByText("c•••@example.test")).toBeVisible();
+      await expectAccessible(page);
+
+      // F-033 CA-9: the cart is empty after the payment.
+      await visit(page, "/es/carrito", inCart);
+      await expect(page.getByText("Tu carrito está vacío.")).toBeVisible();
+    });
+
+    test("CA-8: leaving the payment keeps the cart; CA-1: a price change sends back with a notice", async ({
+      page,
+    }, testInfo) => {
+      test.setTimeout(240_000);
+      const tag = `${testInfo.project.name}-back-${Date.now()}`;
+      const cream = await makeProduct(page, tag, 30);
+      await addFromPage(page, cream.slug.es, cream.name.es, 1);
+      await visit(page, "/es/carrito", inCart);
+      await chooseSwitzerland(page);
+
+      await test.step("CA-8: back from the payment page, the cart is intact", async () => {
+        await page.getByRole("button", { name: "Pagar" }).click();
+        await expect(page).toHaveURL(/\/es\/pago$/);
+        await page.getByRole("link", { name: "Volver al carrito" }).click();
+        await expect(page).toHaveURL(/\/es\/carrito$/);
+        await expect(page.locator("[data-line]")).toHaveCount(1);
+        await expect(page.getByRole("spinbutton")).toHaveValue("1");
+      });
+
+      await test.step("CA-1: the price changes in the panel before «Pagar»", async () => {
+        await api(page.request, "patch", `/api/variants/${cream.variantId}`, { price: 33 });
+        await page.getByRole("button", { name: "Pagar" }).click();
+        await expect(page).toHaveURL(/\/es\/carrito\?changed=1$/);
+        await expect(page.locator("[data-cart-notice=changed]")).toHaveText(
+          "Tu carrito ha cambiado. Revísalo antes de pagar.",
+        );
+        await expect(page.locator("[data-line]")).toContainText("El precio ha cambiado");
+        await expectAccessible(page);
+        // The customer has now seen the new price: paying goes through.
+        await page.getByRole("button", { name: "Pagar" }).click();
+        await expect(page).toHaveURL(/\/es\/pago$/);
+        await expect(total(page)).toContainText("41,50");
+      });
+    });
+
+    test("D-6: without JavaScript «Pagar» reaches the payment page, which says what it needs", async ({
+      browser,
+    }, testInfo) => {
+      test.setTimeout(240_000);
+      const setup = await browser.newPage();
+      const tag = `${testInfo.project.name}-nojs-${Date.now()}`;
+      const cream = await makeProduct(setup, tag, 20);
+      await setup.close();
+
+      const context = await browser.newContext({ javaScriptEnabled: false });
+      const page = await context.newPage();
+      await expect(async () => {
+        // Without JavaScript axe cannot run in the page: the tests above audit the same pages.
+        // eslint-disable-next-line no-restricted-syntax
+        const response = await page.goto(`/es/productos/${cream.slug.es}`);
+        expect(response?.status()).toBe(200);
+      }).toPass(PROPAGATION);
+      await page.getByRole("button", { name: "Añadir al carrito" }).click();
+      await expect(page).toHaveURL(/\/es\/carrito/);
+      await page.getByRole("button", { name: "Pagar" }).click();
+      await expect(page).toHaveURL(/\/es\/pago$/);
+      await expect(page.getByText("El pago necesita JavaScript.")).toBeVisible();
+      await context.close();
+    });
+  });
+});

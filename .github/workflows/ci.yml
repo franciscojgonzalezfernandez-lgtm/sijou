@@ -116,6 +116,12 @@ jobs:
       # observability test routes exist. Build and server read the same values.
       SENTRY_DSN: http://public@127.0.0.1:3199/1
       OBSERVABILITY_TEST: "on"
+      # F-032: the Stripe sandbox. Forks have no secrets: the payment tests skip themselves and
+      # «Pagar» stays off. The webhook secret here only switches the button on (F-033 uses it).
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+      STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_SECRET_KEY && 'whsec_ci_placeholder_not_a_secret' || '' }}
+      PAYMENTS: ${{ secrets.STRIPE_SECRET_KEY && 'on' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

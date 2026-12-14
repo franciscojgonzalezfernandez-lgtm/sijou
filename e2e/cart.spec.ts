@@ -19,6 +19,13 @@ const email = process.env.SEED_ADMIN_EMAIL;
 const password = process.env.SEED_ADMIN_PASSWORD;
 const hasTestAdmin = process.env.DEPLOY_ENV !== "Production" && Boolean(email && password);
 
+const hasStripe = Boolean(
+  process.env.STRIPE_SECRET_KEY &&
+  process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY &&
+  process.env.STRIPE_WEBHOOK_SECRET &&
+  process.env.PAYMENTS === "on",
+);
+
 const cartLink = (page: Page, count: number) =>
   page
     .getByRole("banner")
@@ -111,7 +118,9 @@ test.describe("F-030 cart", () => {
       await expect(creamLine.getByRole("spinbutton")).toHaveValue("2");
       await expect(creamLine).toContainText("Subtotal: 49,80 CHF");
       await expect(page.getByRole("region", { name: "Resumen" })).toContainText("79,80 CHF");
-      await expect(page.getByRole("button", { name: "Pagar" })).toBeDisabled();
+      // F-032: «Pagar» only works where Stripe is configured (see checkout.spec.ts).
+      const pay = page.getByRole("button", { name: "Pagar" });
+      await (hasStripe ? expect(pay).toBeEnabled() : expect(pay).toBeDisabled());
     });
 
     await test.step("CA-2, CA-9: change a quantity and remove a line with the keyboard", async () => {
