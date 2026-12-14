@@ -122,3 +122,13 @@ Stripe.js se carga con una etiqueta `<script>` desde `js.stripe.com` (Stripe exi
 - **Precio que cambia con la sesión ya abierta:** la sesión guarda el precio de cuando se creó. Caduca a los 30 minutos y la huella la descarta si el cliente vuelve al carrito; F-033 guarda en el pedido lo que se pagó de verdad.
 - **Cabeceras CSP (F-070):** cuando se añadan, tienen que permitir `js.stripe.com` y los iframes de Stripe. Se anota en F-070.
 - **TWINT no se puede probar hasta tener la cuenta suiza real** (N-02): en el *sandbox* solo se comprueba con la cuenta en CH. Se verifica en F-072 CA-2.
+
+## Notas de la implementación (14-12-2026)
+- **Interruptor `PAYMENTS=on` (D-7):** además de las dos claves y del secreto del webhook, «Pagar» solo se enciende con `PAYMENTS=on`. Así las claves pueden estar puestas en un entorno antes de que el webhook de F-033 esté desplegado, sin que nadie pueda pagar.
+- **Sin clave de idempotencia de Stripe por huella:** el plan proponía crear la sesión con una clave derivada de la huella del carrito. Se descartó: un carrito idéntico repetido después de pagar (o de caducar) devolvería la sesión antigua, ya cerrada. La sesión se reutiliza con la cookie `checkout` y la comprobación de la huella, que cubre el doble clic y la recarga.
+- **Un solo *sandbox* por ahora:** el plan pedía un *sandbox* para desarrollo y otro para producción. Hoy hay uno («Entorno de prueba de Sijôu»), compartido por local, CI y producción. Cada sesión lleva `metadata.site` con el dominio que la creó y cada entorno ignora las de los demás. Se puede separar más adelante sin tocar el código.
+- **Stripe Tax no se activa** (ADR-05: sin registro de IVA por debajo de 100 000 CHF). Los precios se cobran tal cual.
+- **Claves:** Stripe no permite crear claves de API por su API. Las guarda quien tiene acceso al panel con `sh scripts/stripe-keys.sh test|live`, que las pide sin mostrarlas y las lleva a `.env.local`, GitHub Actions y Vercel. Ver [docs/payments.md](../../docs/payments.md).
+- **Página de pago:** lee la cookie antes de nada, para que nunca se prerrenderice.
+- **Lighthouse:** `/checkout` redirige al carrito sin una sesión abierta, así que no se puede medir en el CI como página suelta. Stripe.js solo se carga en esa página y después de pintarla; el resto de plantillas no cambia.
+- **Los selectores del formulario de Stripe en el E2E** dependen del iframe de Stripe. Las pruebas de pago solo corren con las claves del *sandbox*; sin ellas se saltan.
