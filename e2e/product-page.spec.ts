@@ -285,6 +285,26 @@ test.describe("F-022 product page", () => {
       await expectAccessible(page);
     });
 
+    await test.step("CA-4: a size picked before the page is interactive is kept", async () => {
+      // Hold the JavaScript so the click lands on the server HTML, as on a slow phone.
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route("**/_next/static/**/*.js", async (route) => {
+        await held;
+        await route.continue();
+      });
+      // eslint-disable-next-line no-restricted-syntax -- visit() waits for the held scripts; axe runs below
+      await page.goto(url, { waitUntil: "commit" });
+      await page.locator("label", { hasText: "100 ml" }).click();
+      release();
+      await expect(page.locator("#product[data-enhanced]")).toBeAttached();
+      await page.unroute("**/_next/static/**/*.js");
+      await expect(page.getByRole("radio", { name: "100 ml" })).toBeChecked();
+      await expect(page.getByText(`Ref. ${big.sku}`)).toBeVisible();
+      await expect(page.getByText(`Ref. ${small.sku}`)).toBeHidden();
+      await expectAccessible(page);
+    });
+
     await test.step("CA-4: ?v= opens that variant; an unknown SKU keeps the default", async () => {
       await visit(page, `${url}?v=${big.sku}`, {
         ready: (p) => p.locator("#product[data-enhanced]"),
