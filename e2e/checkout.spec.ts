@@ -25,7 +25,8 @@ const hasStripe = Boolean(
 );
 
 const inCart = { ready: (p: Page) => p.locator("#cart") };
-const total = (page: Page) => page.locator("[data-total]");
+// A client navigation keeps the page it leaves for a moment: only the visible total counts.
+const total = (page: Page) => page.locator("[data-total]:visible").last();
 /** Stripe's own form: never audited with axe (CA-9) and filled like a customer would. */
 const STRIPE_FRAME = "[data-stripe-checkout] iframe";
 const stripeForm = (page: Page): FrameLocator => page.frameLocator(STRIPE_FRAME).first();
@@ -68,19 +69,33 @@ async function chooseSwitzerland(page: Page) {
   await expect(page.locator("#cart").getByRole("status").first()).toContainText("Envío a Suiza");
 }
 
-/** Fills Stripe's embedded form with its published test card (4242…) and a Swiss address. */
+/**
+ * Fills Stripe's embedded form like a customer: contact, a Swiss address, then «Tarjeta» among
+ * the payment methods and Stripe's published test card (4242…).
+ */
 async function payWithTestCard(page: Page) {
+  // A step that Stripe changed should fail soon, with its name, not at the end of the test.
+  page.setDefaultTimeout(30_000);
   const form = stripeForm(page);
-  await form.locator("#email").fill("compra@example.test");
-  await form.locator("#shippingName").fill("Ana Prueba");
+  await form.getByRole("textbox", { name: "Correo electrónico" }).fill("compra@example.test");
+  await form.getByRole("textbox", { name: "Nombre completo" }).fill("Ana Prueba");
+  // Stripe suggests addresses while typing; the test types its own, field by field.
   await form.locator("#shippingAddressLine1").fill("Bahnhofstrasse 1");
+  // Stripe suggests addresses over the form while typing. Taking one closes the list; the
+  // postcode and the city are typed anyway, so the test does not depend on the suggestion.
+  const suggestion = form.getByRole("option", { name: /Zürich/ }).first();
+  const suggested = await suggestion.waitFor({ timeout: 10_000 }).then(
+    () => true,
+    () => false,
+  );
+  if (suggested) await suggestion.click();
   await form.locator("#shippingPostalCode").fill("8001");
   await form.locator("#shippingLocality").fill("Zürich");
-  await form.locator("#cardNumber").fill("4242 4242 4242 4242");
-  await form.locator("#cardExpiry").fill("12 / 34");
-  await form.locator("#cardCvc").fill("123");
-  const name = form.locator("#billingName");
-  if (await name.isVisible().catch(() => false)) await name.fill("Ana Prueba");
+  // Each payment method has a button for keyboards and screen readers, with no size of its own.
+  await form.getByTestId("card-accordion-item-button").dispatchEvent("click");
+  await form.getByRole("textbox", { name: "Número de la tarjeta" }).fill("4242 4242 4242 4242");
+  await form.getByRole("textbox", { name: "Fecha de expiración" }).fill("12 / 34");
+  await form.getByRole("textbox", { name: /CVC/ }).fill("123");
   await form.getByTestId("hosted-payment-submit-button").click();
 }
 
@@ -165,7 +180,8 @@ test.describe("F-032 checkout", () => {
         await page.getByRole("button", { name: "Pagar" }).click();
         await expect(page).toHaveURL(/\/es\/pago$/);
         await page.getByRole("link", { name: "Volver al carrito" }).click();
-        await expect(page).toHaveURL(/\/es\/carrito$/);
+        // Stripe's form is still loading in its iframe while the browser leaves the page.
+        await expect(page).toHaveURL(/\/es\/carrito$/, { timeout: 20_000 });
         await expect(page.locator("[data-line]")).toHaveCount(1);
         await expect(page.getByRole("spinbutton")).toHaveValue("1");
       });
@@ -207,7 +223,10 @@ test.describe("F-032 checkout", () => {
       await expect(page).toHaveURL(/\/es\/carrito/);
       await page.getByRole("button", { name: "Pagar" }).click();
       await expect(page).toHaveURL(/\/es\/pago$/);
-      await expect(page.getByText("El pago necesita JavaScript.")).toBeVisible();
+      // The notice is in a <noscript>, which a browser automated with scripts off does not
+      // lay out: the test reads it in the page the server sent.
+      await expect(page.getByRole("heading", { level: 1, name: "Pago" })).toBeVisible();
+      expect(await page.content()).toContain("El pago necesita JavaScript.");
       await context.close();
     });
   });

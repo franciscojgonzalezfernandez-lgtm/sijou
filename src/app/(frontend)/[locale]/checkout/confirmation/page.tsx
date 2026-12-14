@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 
 import { OrderSummary } from "@/components/checkout/order-summary";
@@ -30,6 +31,8 @@ export default async function ConfirmationPage({
   searchParams,
 }: PageProps<"/[locale]/checkout/confirmation">) {
   const locale = await localeOf(params);
+  // Rendered on each request: Stripe is asked how the payment went, and that takes the time.
+  await connection();
   const query = await searchParams;
   const sessionId = first(query.session_id);
   if (paymentsMode() === "off") notFound();

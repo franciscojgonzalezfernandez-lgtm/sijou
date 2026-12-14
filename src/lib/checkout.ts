@@ -18,6 +18,7 @@ import {
 } from "@/domain/checkout/checkout";
 import { toRappen } from "@/domain/products/price";
 import { serverEnv } from "@/env";
+import { captureError } from "@/lib/observability";
 import type { Locale } from "@/i18n/locales";
 
 import { type CartView, cartView } from "./cart";
@@ -138,7 +139,9 @@ export async function reusableSession(
     return usable(session, fingerprint, now) && session.client_secret
       ? { id: session.id, clientSecret: session.client_secret }
       : null;
-  } catch {
+  } catch (error) {
+    // Not reusable is not an error for the customer, but Stripe failing is worth knowing.
+    captureError(error, { feature: "checkout", step: "reuse" });
     return null;
   }
 }

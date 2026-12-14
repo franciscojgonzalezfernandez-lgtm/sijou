@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 
 import { OrderSummary } from "@/components/checkout/order-summary";
@@ -25,7 +26,8 @@ export async function generateMetadata({
 export default async function CheckoutPage({ params }: PageProps<"/[locale]/checkout">) {
   const locale = await localeOf(params);
   const cart = getPathname({ locale, href: "/cart" });
-  // Read first: the page depends on this browser's cookie, so it is never prerendered.
+  // Rendered on each request: it depends on this browser's cookies and on the time.
+  await connection();
   const opened = await readCheckoutCookie();
   if (!paymentsEnabled()) redirect(cart);
 

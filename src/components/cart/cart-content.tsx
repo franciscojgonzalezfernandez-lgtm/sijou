@@ -284,11 +284,13 @@ function Summary({
   locale,
   t,
   payable,
+  seen,
 }: {
   view: CartView;
   locale: Locale;
   t: CartT;
   payable: boolean;
+  seen: boolean;
 }) {
   const { totals } = view;
   const rows: [string, string][] = [[t("subtotal"), chf(totals.subtotal, locale)]];
@@ -331,6 +333,8 @@ function Summary({
         // whole cart again before opening the Stripe session (CA-1).
         <form action={startCheckout}>
           <Hidden locale={locale} />
+          {/* The customer is looking at the corrected cart: paying now accepts it. */}
+          {seen && <input type="hidden" name="seen" value="1" />}
           <button type="submit" className={buttonClasses("primary", "w-full")}>
             {t("checkout")}
           </button>
@@ -366,7 +370,9 @@ export async function CartContent({ locale, notice }: { locale: Locale; notice?:
   return (
     <div
       id={ROOT_ID}
-      data-stale={view.stale ? "" : undefined}
+      // Sent back from «Pagar» (F-032 CA-1): the corrections stay on screen until the customer
+      // pays or changes the cart, so the island does not save them on load (F-030 D-4).
+      data-stale={view.stale && notice !== "changed" ? "" : undefined}
       data-error={t("error")}
       className="flex flex-col gap-8"
     >
@@ -404,7 +410,13 @@ export async function CartContent({ locale, notice }: { locale: Locale; notice?:
             <Shipping view={view} locale={locale} t={t} />
             <Packaging view={view} locale={locale} t={t} />
           </div>
-          <Summary view={view} locale={locale} t={t} payable={paymentsEnabled()} />
+          <Summary
+            view={view}
+            locale={locale}
+            t={t}
+            payable={paymentsEnabled()}
+            seen={notice === "changed"}
+          />
         </div>
       )}
     </div>

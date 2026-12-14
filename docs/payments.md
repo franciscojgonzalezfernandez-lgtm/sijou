@@ -44,7 +44,7 @@ sh scripts/stripe-keys.sh live   # reales: solo Vercel Production (lanzamiento)
 El script pide las claves sin mostrarlas y no las escribe en el repositorio. Producción lee las claves nuevas en su siguiente despliegue.
 
 ## Métodos de pago
-Se activan en el panel de Stripe (Configuración → Métodos de pago), no en el código. En el *sandbox* están activos tarjeta, Apple Pay, Google Pay y TWINT. TWINT solo aparece con CHF, dirección en Suiza e importes de hasta 5000 CHF.
+Se activan en el panel de Stripe (Configuración → Métodos de pago), no en el código. En el *sandbox* están activos tarjeta, Apple Pay, Google Pay y TWINT; el resto (Klarna, Link, WeChat Pay…) está apagado a propósito. TWINT solo aparece con CHF, dirección en Suiza e importes de hasta 5000 CHF.
 
 ## Webhook
 Producción tiene un destino de eventos en Stripe que apunta a `https://<dominio>/api/webhooks/stripe`, con los eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded` y `checkout.session.async_payment_failed`, y la misma versión de la API que el código (`STRIPE_API_VERSION` en `src/lib/stripe.ts`).

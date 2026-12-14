@@ -149,9 +149,9 @@ function form(fields: Record<string, string | number> = {}): FormData {
 }
 
 /** Where «Pagar» sends the customer. */
-async function pay(): Promise<string> {
+async function pay(fields: Record<string, string> = {}): Promise<string> {
   try {
-    await startCheckout(form());
+    await startCheckout(form(fields));
   } catch (error) {
     if (error instanceof Redirected) return error.url;
     throw error;
@@ -287,9 +287,11 @@ describe.runIf(url)("checkout in Postgres (F-032)", () => {
     });
     expect(await pay()).toBe("/es/cart?changed=1");
     expect(stripe.state.created).toBe(0);
-    // The corrected cart was saved: the next «Pagar» goes through at the real price.
+    // The cart is left as it was, so its page says what changed, line by line.
+    expect(parseCart(jar.get(CART_COOKIE)?.value).lines[0]?.seenPrice).toBe(1);
+    // From that page «Pagar» accepts the correction and goes through at the real price.
+    expect(await pay({ seen: "1" })).toBe("/es/checkout");
     expect(parseCart(jar.get(CART_COOKIE)?.value).lines[0]?.seenPrice).toBe(2490);
-    expect(await pay()).toBe("/es/checkout");
     const params = stripe.sessions.get("cs_test_fake1")?.params as ReturnType<typeof sessionParams>;
     expect(params.line_items?.[0]?.price_data?.unit_amount).toBe(2490);
   });
@@ -323,6 +325,9 @@ describe.runIf(url)("checkout in Postgres (F-032)", () => {
     await sell(payload, { variantId: candle.variantId, quantity: 1 });
     expect((await prepareCheckout("es")).problems).toEqual(["lines"]);
     expect(await pay()).toBe("/es/cart?changed=1");
+    expect(parseCart(jar.get(CART_COOKIE)?.value).lines[0]?.quantity).toBe(2);
+    // Seen on the cart page: the quantity that is left is what gets paid.
+    expect(await pay({ seen: "1" })).toBe("/es/checkout");
     expect(parseCart(jar.get(CART_COOKIE)?.value).lines[0]?.quantity).toBe(1);
   });
 
@@ -334,6 +339,9 @@ describe.runIf(url)("checkout in Postgres (F-032)", () => {
     try {
       expect((await prepareCheckout("es")).problems).toEqual(["country"]);
       expect(await pay()).toBe("/es/cart?changed=1");
+      expect(parseCart(jar.get(CART_COOKIE)?.value).country).toBe("DE");
+      // Accepting cannot pick a country for the customer: the cart asks for one again.
+      expect(await pay({ seen: "1" })).toBe("/es/cart?changed=1");
       expect(parseCart(jar.get(CART_COOKIE)?.value).country).toBeNull();
     } finally {
       await saveShipping({
