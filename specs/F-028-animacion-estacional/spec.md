@@ -21,14 +21,14 @@ Las cuatro animaciones comparten lo que ya funciona en Brisa: el mismo viento, e
 ## Criterios de aceptación
 - **CA-1** En el panel (Configuración, pestaña «Apariencia») hay un campo «Animación de temporada» con seis opciones, en español: Automática, Otoño, Invierno, Primavera, Verano y Sin animación. Por defecto, **Otoño** (la animación actual de F-027, sin cambios visibles).
 - **CA-2** Al guardar, todas las páginas públicas en los tres idiomas muestran la opción elegida en menos de un minuto, sin volver a desplegar. El cambio queda en el registro de auditoría (F-018).
-- **CA-3** Cada estación tiene su animación propia, en los colores de la marca, con el mismo viento en calma y ráfagas ocasionales de Brisa:
+- **CA-3** Cada estación tiene su animación propia, en los colores de la marca (la primavera añade los de las flores), con el mismo viento en calma y ráfagas ocasionales de Brisa:
   - **Otoño**: hojas de olivo que caen (F-027 tal cual).
   - **Invierno**: copos de nieve que caen despacio y oscilan.
-  - **Primavera**: pétalos y pequeñas flores de olivo que caen y giran.
+  - **Primavera**: flores y pétalos de varios colores (rosa, coral, lavanda, amarillo y crema), con alguna hoja verde, que caen y giran. Es la estación más colorida.
   - **Verano**: motas de luz cálida que suben despacio con el viento.
 - **CA-4** Con **Automática**, la tienda muestra la estación del calendario del hemisferio norte, en hora de Suiza: Primavera desde el 21 de marzo, Verano desde el 21 de junio, Otoño desde el 23 de septiembre e Invierno desde el 21 de diciembre. El cambio llega solo, sin que nadie guarde nada, como mucho 5 minutos después de la medianoche del día de cambio.
 - **CA-5** Con **Sin animación** no cae ni flota nada, no hay nada posado sobre el pie y el código de la animación no se descarga. El resto de la página no cambia.
-- **CA-6** En Otoño, Invierno y Primavera, sobre el borde superior del pie de página reposa un poco de lo que cae: unas hojas de olivo en otoño, una capa fina de nieve en invierno y unos pétalos en primavera. En Verano no hay nada posado. Es decoración quieta: nunca tapa texto ni enlaces, no recibe clics ni toques, los lectores de pantalla no la anuncian, no mueve nada de sitio y se ve también con movimiento reducido o ahorro de datos.
+- **CA-6** En Otoño, Invierno y Primavera, sobre el borde superior del pie de página reposa un poco de lo que cae: unas hojas de olivo en otoño, una capa fina de nieve en invierno y unas flores y pétalos de colores en primavera. En Verano no hay nada posado. Es decoración quieta: nunca tapa texto ni enlaces, no recibe clics ni toques, los lectores de pantalla no la anuncian, no mueve nada de sitio y se ve también con movimiento reducido o ahorro de datos.
 - **CA-7** Todas las estaciones cumplen CA-1, CA-5 y CA-6 de F-027: como mucho 9 elementos en movimiento en pantallas de menos de 700 px y 16 en las demás; detrás del contenido, sin clics ni anuncios a lectores de pantalla; nada se mueve con `prefers-reduced-motion: reduce` ni con ahorro de datos; el código se carga cuando el navegador está libre y solo el de la estación que se muestra.
 - **CA-8** La rama del hero es la misma todo el año y se mece con el viento en todas las estaciones.
 - **CA-9** Lighthouse sigue en Rendimiento ≥ 85 y resto ≥ 90 en todas las plantillas públicas, con cualquiera de las opciones.
@@ -53,4 +53,4 @@ Las cuatro animaciones comparten lo que ya funciona en Brisa: el mismo viento, e
 - Cambiar los colores del resto de la tienda según la estación.
 
 ## Dudas
-- Ninguna. Resueltas el 06-12-2026: motivos de CA-3 aprobados, Automática y Sin animación incluidas, decoración sobre el pie en Otoño, Invierno y Primavera, la rama no cambia.
+- Ninguna. Resueltas el 06-12-2026: motivos de CA-3 aprobados, Automática y Sin animación incluidas, decoración sobre el pie en Otoño, Invierno y Primavera, la rama no cambia. El 14-12-2026 se pidió una primavera más colorida (CA-3, CA-6).
