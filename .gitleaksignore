@@ -1,0 +1,2 @@
+# Test fixture in F-006 (cron.test.ts), not a real secret; the value was replaced in a later commit.
+8b0d8fe0e91f26ada99b7aef7812c75c5449abf9:src/domain/email/cron.test.ts:generic-api-key:5
