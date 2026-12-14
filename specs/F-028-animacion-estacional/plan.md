@@ -39,7 +39,7 @@ Los parámetros de movimiento de cada motivo también son datos puros, en `src/d
 | `src/components/breeze/breeze.tsx` | Isla `"use client"` (existente) | + prop `season`; `data-season` en el lienzo para las pruebas. Al cargar: `import("./engine")` y el motivo de un mapa explícito de cargadores (`{ autumn: () => import("./motifs/autumn"), … }`) para que cada motivo sea un chunk propio |
 | `src/components/breeze/motifs/{autumn,winter,spring,summer}.ts` | Chunks dinámicos | Colores y `draw(ctx, particle)`: hoja (actual), copo (círculo + 3 trazos en los grandes), flor de cinco pétalos y pétalo suelto en rosa, coral, lavanda, amarillo y crema, con hojas verdes, mota de luz con halo |
 | `src/components/breeze/engine.ts` | Chunk dinámico (existente) | `startBreeze(canvas, motif)`: el dibujo y los parámetros vienen del motivo. La rama del hero sigue meciéndose igual (CA-8) |
-| `src/components/shell/footer-drift.tsx` | Server Component | SVG `aria-hidden`, `pointer-events: none`, `position: absolute` sobre el borde superior del pie, altura fija (≈ 20 px) reservada con `padding-top` del pie: sin CLS y sin tapar texto. `preserveAspectRatio="none"` en la capa de nieve; hojas y pétalos repetidos con `<use>` a lo largo del ancho. Nada en verano ni en Sin animación |
+| `src/components/shell/footer-drift.tsx` | Server Component | SVG `aria-hidden`, `pointer-events: none`, sobre el borde superior del pie, en su propia franja de 28 px encima del pie: sin CLS y sin tapar texto. Un `<pattern>` de 720 px repite el dibujo a cualquier ancho sin estirarlo. Nada en verano ni en Sin animación |
 | `src/components/site-footer.tsx` | Server Component (existente) | `relative` y monta `FooterDrift` con la estación de `getSeason()` |
 
 **Por qué no hay islas nuevas (constitución IX):** la decoración del pie es HTML/SVG del servidor. La única isla sigue siendo `Breeze`, que ya existía; solo recibe una prop.
@@ -62,7 +62,7 @@ Ninguna.
 |---|---|---|
 | Rendimiento en móvil con Invierno | Media | Mismo tope de partículas; copos simples (círculo) en los pequeños; Lighthouse CI con Invierno activo en el preview |
 | La estación automática no cambia a tiempo (caché) | Media | Caché temporizada hasta la medianoche de cambio (como F-024); pruebas unitarias de `nextSeasonChange` con horario de verano |
-| Decoración del pie tapa texto o crea scroll horizontal a 360 px | Media | Altura reservada con `padding-top`; SVG con `width: 100%` y `overflow: hidden`; E2E sin scroll horizontal y axe |
+| Decoración del pie tapa texto o crea scroll horizontal a 360 px | Media | Franja propia encima del pie; SVG con `width: 100%` y `overflow: hidden`; E2E sin scroll horizontal y axe |
 | Regresión en Otoño | Baja | Mismos parámetros y colores; las E2E de F-027 siguen pasando con el valor por defecto |
 | Migración del `enum` en producción | Baja | Columna con valor por defecto `autumn`: las filas existentes quedan en Otoño |
 

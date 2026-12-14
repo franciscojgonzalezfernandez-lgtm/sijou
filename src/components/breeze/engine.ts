@@ -1,25 +1,22 @@
 import {
   createWind,
-  type Leaf,
-  leafCount,
-  spawnLeaf,
+  type Particle,
+  particleCount,
+  spawnParticle,
   sprigPose,
-  stepLeaf,
+  stepParticle,
   stepWind,
 } from "@/domain/breeze/breeze";
 
+import type { Motif } from "./motifs/motif";
+
 /**
- * F-027 engine: draws the falling leaves on the canvas and sways the hero sprig with the same
- * wind. Loaded with `import()` once the page is idle (CA-6), so it is not in the initial bundle.
+ * F-027 engine: draws what the season's motif (F-028) carries on the wind and sways the hero
+ * sprig with it. Loaded with `import()` once the page is idle (CA-6), so it is not in the initial bundle.
  */
 
-/** Brand colours of the leaves: olive ramp, sage and old gold (docs/brand). */
-const COLORS = ["#4a552f", "#33421e", "#9d9f7e", "#7f8a52", "#977144", "#6b7444"];
 /** CA-6: sharpness is capped at 2× on high-density screens. */
 const MAX_DPR = 2;
-/** A narrow olive leaf 20 units long, centred on its midpoint (same shape as the logo's). */
-const LEAF_PATH = "M-10 0 C-5 -3.6 3 -3.9 10 0 C3 3.9 -5 3.6 -10 0Z";
-
 interface SwayLeaf {
   el: Element;
   x: number;
@@ -39,18 +36,18 @@ function swayTargets() {
   }));
 }
 
-/** Starts the animation on `canvas` and returns a function that stops it and clears up. */
-export function startBreeze(canvas: HTMLCanvasElement): () => void {
+/** Starts the animation of `motif` on `canvas` and returns a function that stops it and clears up. */
+export function startBreeze(canvas: HTMLCanvasElement, motif: Motif): () => void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return () => {};
-  const leafPath = new Path2D(LEAF_PATH);
+  const { motion, colors } = motif;
   const random = Math.random;
   const wind = createWind();
   const sway = swayTargets();
   let width = 0;
   let height = 0;
   let dpr = 1;
-  let leaves: Leaf[] = [];
+  let particles: Particle[] = [];
   let frame = 0;
   let last = 0;
 
@@ -60,25 +57,39 @@ export function startBreeze(canvas: HTMLCanvasElement): () => void {
     height = window.innerHeight;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
-    const count = leafCount(width);
-    if (leaves.length !== count) {
-      leaves = Array.from(
+    const count = particleCount(width);
+    if (particles.length !== count) {
+      particles = Array.from(
         { length: count },
-        (_, i) => leaves[i] ?? spawnLeaf(width, height, random, true),
+        (_, i) => particles[i] ?? spawnParticle(width, height, random, true, colors),
       );
     }
-    canvas.dataset.leaves = String(leaves.length);
+    canvas.dataset.leaves = String(particles.length);
   };
 
-  const draw = (leaf: Leaf) => {
-    const scale = ((12 + 20 * leaf.depth) / 20) * dpr;
-    const tumble = Math.cos(leaf.flip);
-    ctx.setTransform(scale, 0, 0, scale, leaf.x * dpr, leaf.y * dpr);
-    ctx.rotate(leaf.rotation);
-    ctx.scale(1, (tumble < 0 ? -1 : 1) * Math.max(0.18, Math.abs(tumble)));
-    ctx.globalAlpha = leaf.opacity * (0.45 + 0.55 * leaf.depth);
-    ctx.fillStyle = COLORS[leaf.color] ?? COLORS[0]!;
-    ctx.fill(leafPath);
+  // Each outline is parsed once, not on every frame.
+  const paths = new Map<string, Path2D>();
+  const outline = (d: string) => {
+    const path = paths.get(d) ?? new Path2D(d);
+    paths.set(d, path);
+    return path;
+  };
+
+  const draw = (particle: Particle) => {
+    const { depth, flip } = particle;
+    const scale = ((motif.size.min + motif.size.range * depth) / 20) * dpr;
+    const tumble = Math.cos(flip);
+    const squash = (tumble < 0 ? -1 : 1) * Math.max(motif.flattest, Math.abs(tumble));
+    const faded = particle.opacity * (0.45 + 0.55 * depth);
+    const alpha = faded + (1 - faded) * motif.vivid;
+    ctx.setTransform(scale, 0, 0, scale, particle.x * dpr, particle.y * dpr);
+    ctx.rotate(particle.rotation);
+    ctx.scale(1, squash);
+    for (const layer of motif.layers(particle)) {
+      ctx.globalAlpha = alpha * (layer.opacity ?? 1);
+      ctx.fillStyle = layer.fill;
+      ctx.fill(outline(layer.d));
+    }
   };
 
   const tick = (now: number) => {
@@ -87,9 +98,9 @@ export function startBreeze(canvas: HTMLCanvasElement): () => void {
     const strength = stepWind(wind, dt, random);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    for (const leaf of leaves) {
-      stepLeaf(leaf, dt, strength, width, height, random);
-      draw(leaf);
+    for (const particle of particles) {
+      stepParticle(particle, dt, strength, width, height, random, motion, colors);
+      draw(particle);
     }
     for (const { group, pivot, leaves: parts } of sway) {
       const pose = sprigPose(strength, wind.time, parts.length);

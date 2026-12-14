@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobada (06-12-2026) |
+| Estado | Hecha (14-12-2026) |
 | Prioridad | P1 |
 | Requisitos PRD | RNF-02, RNF-03 |
 | Depende de | F-018 (configuración), F-027 (movimiento «Brisa») |
