@@ -1,7 +1,9 @@
+import config from "@payload-config";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
+import { getPayload } from "payload";
 
 import { OrderSummary } from "@/components/checkout/order-summary";
 import { PageShell } from "@/components/shell/page-shell";
@@ -9,6 +11,7 @@ import { Link } from "@/components/ui/link";
 import { getPathname } from "@/i18n/navigation";
 import { fixedPaths, localeOf } from "@/i18n/paths";
 import { checkoutSummary } from "@/lib/checkout";
+import { orderBySession } from "@/lib/orders";
 import { paymentsMode } from "@/lib/stripe";
 
 export const instant = false;
@@ -44,7 +47,14 @@ export default async function ConfirmationPage({
   }
 
   const t = await getTranslations({ locale, namespace: "Checkout" });
-  const paid = summary.outcome === "paid";
+  // F-033: the order exists once the webhook has run; until then the page keeps «processing».
+  const order =
+    summary.outcome === "paid" && sessionId
+      ? await orderBySession(await getPayload({ config }), sessionId)
+      : null;
+  const paid = order !== null;
+  const cancelled = order?.status === "cancelled";
+  const outcome = cancelled ? "cancelled" : paid ? "paid" : "processing";
   const tries = Math.max(0, Number.parseInt(first(query.try) ?? "0", 10) || 0);
   const path = getPathname({ locale, href: "/checkout/confirmation" });
   const next = `${path}?session_id=${encodeURIComponent(sessionId ?? "")}&try=${tries + 1}`;
@@ -59,10 +69,20 @@ export default async function ConfirmationPage({
         className="page-gutter mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 py-10"
       >
         <div className="flex flex-col gap-3">
-          <h1 className="type-title text-brand">{paid ? t("paidTitle") : t("processingTitle")}</h1>
-          <p role="status" data-outcome={summary.outcome} className="type-body measure">
-            {paid ? t("paidText") : t("processingText")}
+          <h1 className="type-title text-brand">
+            {cancelled ? t("cancelledTitle") : paid ? t("paidTitle") : t("processingTitle")}
+          </h1>
+          <p role="status" data-outcome={outcome} className="type-body measure">
+            {cancelled ? t("cancelledText") : paid ? t("paidText") : t("processingText")}
           </p>
+          {order && (
+            <p className="type-body measure" data-order-number={order.number}>
+              {t("orderNumber", { number: order.number })}
+            </p>
+          )}
+          {order && !cancelled && order.refunded > 0 && (
+            <p className="type-body measure">{t("partlyRefunded")}</p>
+          )}
           {summary.email && (
             <p className="type-body measure">{t("emailSent", { email: summary.email })}</p>
           )}

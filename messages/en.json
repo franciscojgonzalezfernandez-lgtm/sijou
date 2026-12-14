@@ -281,7 +281,11 @@
     "processingTitle": "We are processing your payment",
     "processingText": "Your payment is being processed. This page updates by itself; there is no need to pay again.",
     "emailSent": "We will write to you at {email}.",
-    "keepShopping": "Keep shopping"
+    "keepShopping": "Keep shopping",
+    "orderNumber": "Order {number}",
+    "cancelledTitle": "Your order sold out",
+    "cancelledText": "What you ordered sold out while you were paying. We have refunded the full amount to the same payment method.",
+    "partlyRefunded": "An item sold out while you were paying: we have refunded its amount. The details are in the email."
   },
   "AllProducts": {
     "title": "All products",
@@ -339,6 +343,23 @@
     "testSubject": "Test email from {store}",
     "testHeading": "Emails are working",
     "testBody": "If you can read this, the shop can send emails in English.",
-    "testSentAt": "Sent on {date}."
+    "testSentAt": "Sent on {date}.",
+    "orderSubject": "Your order {number} at {store}",
+    "orderHeading": "Thank you for your order",
+    "orderNumber": "Order number: {number}",
+    "orderIntro": "We have received your payment and are preparing your order. We will let you know when it ships.",
+    "orderShortage": "One or more items sold out while you were paying. We have refunded {amount} to the same payment method; the rest of your order goes ahead.",
+    "orderLineRefunded": "sold out, refunded",
+    "orderSubtotal": "Subtotal",
+    "orderDiscount": "Discounts",
+    "orderPackaging": "Packaging",
+    "orderShipping": "Shipping",
+    "orderFree": "free",
+    "orderTotal": "Total paid",
+    "orderRefundedTotal": "Refunded",
+    "orderShipTo": "Shipping address",
+    "orderCancelledSubject": "Your order {number} could not be completed",
+    "orderCancelledHeading": "We are sorry: your order sold out",
+    "orderCancelledIntro": "What you ordered sold out while you were paying. We have refunded the full amount, {amount}, to the same payment method. It can take a few days to show in your account."
   }
 }

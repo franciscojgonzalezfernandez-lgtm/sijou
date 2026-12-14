@@ -8,6 +8,18 @@ La tienda cobra con **Stripe Checkout integrado**: el formulario de pago es de S
 3. Al terminar, Stripe devuelve al cliente a `/api/checkout/return`, que comprueba la sesión: con el pago hecho, vacía el carrito y enseña la confirmación; si no, vuelve al carrito, intacto.
 4. Stripe avisa al servidor del pago con un webhook (`/api/webhooks/stripe`, F-033), que crea el pedido y descuenta el stock.
 
+## Del pago al pedido (F-033)
+El pedido lo crea **el webhook**, nunca la página de confirmación. Cuando Stripe avisa de un pago:
+
+1. Se comprueba la firma del aviso. Sin firma válida: 400 y no se lee nada.
+2. En **una sola transacción**: se apunta el evento (el mismo evento dos veces no hace nada), se crea el pedido con su número (`SJ-2027-000123`), se descuenta el stock de cada línea (FEFO, packs incluidos) con sus movimientos, y se encolan los emails.
+3. Si a una línea le falta stock (dos clientes pagaron la última unidad a la vez), esa línea se marca **reembolsada** y, después, se devuelve su importe por Stripe. Si no queda ningún producto, se devuelve todo (envío incluido) y el pedido nace **Cancelado**.
+4. Si algo falla, no queda nada escrito, se responde 500 y Stripe lo reintenta (hasta 3 días). Cada fallo dispara la alerta `stripe-webhook` (ver [observability.md](./observability.md)).
+
+Los pedidos se ven en el panel, en **Ventas → Pedidos** (solo lectura por ahora). Un pedido con «Reembolso pendiente» significa que Stripe no pudo devolver el dinero: hay que hacerlo a mano en el panel de Stripe.
+
+El cliente ve «Estamos confirmando tu pago» hasta que el pedido existe; la página se recarga sola.
+
 ## Variables
 | Variable | Qué es | Secreta |
 |---|---|---|
