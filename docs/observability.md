@@ -56,11 +56,17 @@ El código envía las alertas de la regla 1 con `reportAlert(kind, message)` (`s
 
 ### Comprobación tras el despliegue
 1. **Build:** en el log del despliegue de producción en Vercel aparece la subida de source maps a Sentry (sin el aviso de «no auth token»). En Sentry, **Settings → Projects → sijou → Source Maps** muestra un paquete de artefactos con la versión (commit) del despliegue.
-2. **Un error de prueba:** abrir la tienda en producción, abrir la consola del navegador y ejecutar `setTimeout(() => { throw new Error("Sentry test") })`. El componente que escucha errores carga el SDK y lo envía. En Sentry, **Issues**, aparece en menos de un minuto con `environment: production`, la versión (commit) y la etiqueta `route`, y llega el email de la regla 2. Después se marca como **Resolved**.
-3. **Trazas legibles:** el primer error real de producción (o, si llega antes, cualquiera de la tienda) muestra en su traza los nombres de archivo y el código original (`src/…`), no `chunks/…js` minificado.
+2. **Un error de prueba con el código de la tienda:** abrir la tienda en producción con el ancho de un móvil y ejecutar en la consola `HTMLDialogElement.prototype.showModal = () => { throw new Error("Sentry test") }`. Después, pulsar **Menu** (solo se rompe en esa pestaña, hasta recargar). En menos de un minuto llega el email de la regla 2, con `environment: production`, la versión (commit) y la etiqueta `route`.
+3. **Trazas legibles:** la traza de ese error muestra el archivo y la línea originales (`src/components/shell/mobile-menu.tsx`), no `chunks/…js` minificado.
 4. Ningún evento lleva emails, teléfonos, direcciones ni tokens: aparecen como `[email]`, `[phone]`, `[redacted]` o `[token]`.
 5. Las rutas de prueba **no existen** en producción (404): `/api/test/observability` y `/en/catalog/client-error`.
 6. La regla 1 se prueba con **«Send Test Notification»** en la propia regla.
+
+**Comprobado el 14-12-2026** (puntos 1, 2, 3 y 5): source maps subidos, error recibido en la región UE con la traza original, y email recibido.
+
+Dos cosas que se ven y son normales:
+- La incidencia «F-020: test error from /catalog/error» la provocan las pruebas automáticas tras cada despliegue, que abren la página de error de prueba. No hay que marcarla como resuelta: volvería a avisar en el siguiente despliegue. Mejor **Archive**.
+- El build en Vercel lista una ruta `/sentry-tunnel`. La genera sola la librería de Sentry; nuestro código no la usa (plan D-6: los errores van directos a `ingest.de.sentry.io`).
 
 ## 2. Vercel Web Analytics y Speed Insights (CA-4)
 
