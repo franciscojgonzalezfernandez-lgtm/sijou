@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado (06-12-2026) |
+| Estado | Aprobado (06-12-2026). En curso |
 | Spec | [spec.md](./spec.md) (aprobada el 23-11-2026) |
 | Rama | `feat/F-006-emails` |
 
@@ -190,3 +190,16 @@ Resend se usa por su API REST con `fetch`, sin SDK (D-2). La firma de Svix se ve
 - **Vercel Schedules está en beta:** si falla, se pasa a `crons` en `vercel.json` (el sistema anterior, que sigue funcionando) sin tocar el código.
 - **Clientes de correo antiguos (Outlook de escritorio):** React Email usa tablas y estilos en línea por eso. Se revisa la vista previa en Outlook en la comprobación manual.
 - **Emails en spam al principio:** un dominio nuevo no tiene reputación. DMARC empieza en `p=none` y se endurece (`quarantine`) tras unas semanas sin problemas. Va en `docs/emails.md`.
+
+## Notas de la implementación (06-12-2026)
+- **Tarea programada con `path`, no con `function`:** el skill de Vercel Schedules prefiere `function`, pero exige la ruta de la función en `.vercel/output`, que en Next.js no se puede comprobar sin `vercel build`. Se usa `path` (`/api/email/process`, `GET`) protegido con `CRON_SECRET` (mínimo 16 caracteres, comparación en tiempo constante). Sin `CRON_SECRET`, la ruta responde 401 siempre.
+- **Sin registro de auditoría:** el campo **Pedido por** (`requestedBy`) guarda quién pidió el reenvío o la prueba. El registro de auditoría de F-012 está pensado para cambios de datos editables, y la colección `emails` es de solo lectura.
+- **Cabecera de texto en vez de logotipo:** el email lleva la marca como texto («Sijôu»), sin imagen. Una imagen necesita una URL pública estable, que llega con el dominio (N-01).
+- **Datos secretos borrados también al capturar:** el cuerpo de un email `sensitive` (el enlace de restablecer contraseña) se borra al pasar a `sent` **o** `captured`. Fuera de producción el enlace solo se ve en la vista previa hasta que se procesa, es decir, casi nunca. Restablecer la contraseña del panel por email solo funcionará de verdad tras N-01 y N-11; mientras, lo hace el técnico.
+- **Enlace de restablecer desde `NEXT_PUBLIC_SITE_URL`:** no desde la cabecera `Host` de la petición, para que nadie pueda apuntar el enlace a otro sitio (envenenamiento del restablecimiento).
+- **`EMAIL_FROM` no se valida en `src/env.ts`:** es opcional y solo cuenta con el resto de variables de entrega (`deliveryMode`). Sin él, todo se captura.
+- **Limpieza en cada ejecución:** `purgeOld` corre en cada pasada de la tarea programada, no una vez al día: es un `DELETE` por índice y casi nunca borra nada.
+- **Selects nativos en el detalle:** los selects de solo lectura de Payload (react-select) fallan axe (`aria-hidden-focus`); se usa `NativeSelect`, como en Auditoría.
+- **Vista previa:** `<iframe sandbox="">` sin scripts ni mismo origen. axe no puede entrar en ese marco, así que `visit()` admite `exclude` y el E2E audita el HTML del email en una página aparte. Así se encontró que faltaba `<title>`: ahora el asunto es el título del documento.
+- **Email de prueba:** tras crearlo, la lista se refresca con `router.refresh()` (no recarga la página) para no perder el mensaje de confirmación.
+- **E2E de restablecer contraseña:** Payload solo permite una petición cada 15 s por usuario. La prueba corre en un solo dispositivo y espera si la anterior fue hace menos de 15 s.
