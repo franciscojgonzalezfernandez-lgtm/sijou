@@ -1,3 +1,4 @@
+import { sql } from "@payloadcms/db-postgres";
 import { getPayload, type Payload } from "payload";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -171,11 +172,15 @@ describe.runIf(url)("checkout in Postgres (F-032)", () => {
   let cream: { productId: number; variantId: number };
   let soap: { productId: number; variantId: number };
   let box: { productId: number; variantId: number };
-  let original: Record<string, unknown>;
+  /** The shipping rules that were saved before this file ran; `null` on a fresh database. */
+  let original: Record<string, unknown> | null;
 
   beforeAll(async () => {
     payload = await getPayload({ config });
-    original = (await payload.findGlobal({ slug: "shipping", depth: 0 })) as never;
+    const { rows } = await payload.db.drizzle.execute(sql`SELECT id FROM shipping LIMIT 1`);
+    original = rows.length
+      ? ((await payload.findGlobal({ slug: "shipping", depth: 0 })) as never)
+      : null;
     await saveShipping({
       zones: [
         { name: "Suiza", countries: ["CH", "LI"], rate: 8.5 },
@@ -198,8 +203,13 @@ describe.runIf(url)("checkout in Postgres (F-032)", () => {
 
   afterAll(async () => {
     // A single row shared with the demo: put back what was there.
-    const { id: _id, createdAt: _c, updatedAt: _u, globalType: _g, ...rest } = original;
-    await payload.db.updateGlobal({ slug: "shipping", data: rest });
+    if (original) {
+      const { id: _id, createdAt: _c, updatedAt: _u, globalType: _g, ...rest } = original;
+      await payload.db.updateGlobal({ slug: "shipping", data: rest });
+    } else {
+      // Nothing was saved: leave the database as fresh as it was (the zones go with the row).
+      await payload.db.drizzle.execute(sql`DELETE FROM shipping`);
+    }
     await payload.db.destroy?.();
   });
 

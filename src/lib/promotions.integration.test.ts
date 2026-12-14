@@ -121,13 +121,15 @@ describe.runIf(url)("promotions in Postgres (F-017)", () => {
   });
 
   it("CA-1 edge cases: end before start, bad value and empty scope are rejected", async () => {
+    // One instant for both: two calls can fall in different milliseconds and pass as a range.
+    const at = iso(HOUR);
     const base = {
       name: `${tag} mala`,
       type: "percentage",
       value: 10,
       products: [product],
-      startsAt: iso(HOUR),
-      endsAt: iso(HOUR),
+      startsAt: at,
+      endsAt: at,
     };
     const refused = async (data: Record<string, unknown>) => {
       const error = await make("promotions", data).then(
