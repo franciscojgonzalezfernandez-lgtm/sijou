@@ -302,5 +302,15 @@
     "previous": "Zurück",
     "next": "Weiter",
     "page": "Seite {page}"
+  },
+  "Email": {
+    "brand": "Sijôu",
+    "footerWhy": "Sie erhalten diese E-Mail, weil Sie im Shop {store} etwas erledigt haben.",
+    "footerContact": "Fragen? Schreiben Sie uns an {email}.",
+    "footerReply": "Fragen? Antworten Sie einfach auf diese E-Mail.",
+    "testSubject": "Test-E-Mail von {store}",
+    "testHeading": "E-Mails funktionieren",
+    "testBody": "Wenn Sie das lesen, kann der Shop E-Mails auf Deutsch versenden.",
+    "testSentAt": "Gesendet am {date}."
   }
 }

@@ -63,6 +63,11 @@ export async function visit(
      * form greyed out while it initialises, and axe would audit that state.
      */
     ready?: (page: Page) => Locator;
+    /**
+     * Elements axe skips. Only for sandboxed frames without scripts (F-006 email preview), where
+     * axe cannot run; their content must be audited another way.
+     */
+    exclude?: string[];
   } = {},
 ): Promise<void> {
   const response = await page.goto(url);
@@ -71,11 +76,11 @@ export async function visit(
   expect(status >= 200 && status < 400, `GET ${url} returned ${status}`).toBe(true);
   await page.waitForLoadState("load");
   if (options.ready) await options.ready(page).waitFor();
-  await expectAccessible(page);
+  await expectAccessible(page, options.exclude);
 }
 
 /** Fails on any axe violation in the page as it is now (an open menu, an error page…). */
-export async function expectAccessible(page: Page): Promise<void> {
+export async function expectAccessible(page: Page, exclude: string[] = []): Promise<void> {
   // Audit the settled page: mid-fade elements report false colour-contrast failures.
   // Infinite animations (skeleton pulse, spinners) never finish, so they are not awaited; nor are
   // scroll-driven ones (F-027 card reveal), which finish only when scrolled; nor paused ones (the
@@ -93,7 +98,9 @@ export async function expectAccessible(page: Page): Promise<void> {
         .map((animation) => animation.finished.catch(() => null)),
     ),
   );
-  const { violations } = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+  const builder = new AxeBuilder({ page }).withTags(AXE_TAGS);
+  for (const selector of exclude) builder.exclude(selector);
+  const { violations } = await builder.analyze();
   expect(
     violations.map(
       (v) =>
