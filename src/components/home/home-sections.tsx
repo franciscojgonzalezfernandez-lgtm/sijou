@@ -105,7 +105,8 @@ function Slide({
     >
       <div className="page-gutter mx-auto grid w-full max-w-(--content-max) items-center gap-6 py-8 md:grid-cols-2 md:gap-10 md:py-14">
         <div className="slide-text flex min-w-0 flex-col gap-5">
-          <Heading className="type-hero text-brand wrap-anywhere hyphens-auto">
+          {/* Only German needs hyphens here: its compounds may not fit, Spanish words do. */}
+          <Heading className="type-hero text-brand wrap-anywhere [&:lang(de)]:hyphens-auto">
             {slide.title}
           </Heading>
           {slide.text && <p className="type-body measure text-ink-muted">{slide.text}</p>}

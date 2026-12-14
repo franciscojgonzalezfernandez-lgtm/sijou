@@ -6,6 +6,7 @@ import { PAGE_SEGMENT, splitCategoryPage } from "./domain/catalog/listing";
 import { reservedSegments } from "./domain/catalog/tree";
 import { defaultLocale, isLocale, locales, type Locale } from "./i18n/locales";
 import { routing } from "./i18n/routing";
+import { isOutsideAdminVisit } from "./lib/admin-navigation";
 import { isCategoryPath, movedCategoryPath } from "./lib/category-gate";
 import { productRoute } from "./lib/product-gate";
 import { collectionExists, currentSlug } from "./lib/slug-gate";
@@ -64,6 +65,16 @@ function decoded(segment: string): string {
 
 export default async function proxy(request: NextRequest) {
   const [first = "", ...rest] = request.nextUrl.pathname.split("/").filter(Boolean);
+  // The admin panel only passes through here to be opened from a link on another site.
+  if (first === "admin") {
+    const { method, headers, nextUrl } = request;
+    if (!isOutsideAdminVisit({ method, pathname: nextUrl.pathname, headers })) {
+      return NextResponse.next();
+    }
+    const asTyped = new Headers(headers);
+    asTyped.set("sec-fetch-site", "none");
+    return NextResponse.next({ request: { headers: asTyped } });
+  }
   // F-003: an unsupported language answers 404 at once. Redirected to `/en/fr`, it would reach the
   // category route (F-012), whose not-found page streams with a 200 on its first visit.
   if (LANGUAGE_PREFIX.test(first) && !isLocale(first)) return notFoundPage();
@@ -122,8 +133,15 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except the admin panel, the API, Next/Vercel internals, files with an extension and
-  // the generated icons (F-004 CA-10) and share image (F-025 CA-7), which have no extension in
-  // their URL.
-  matcher: ["/((?!api|admin|_next|_vercel|icon|apple-icon|opengraph-image|.*\\..*).*)"],
+  // Everything except the admin panel (see below), the API, Next/Vercel internals, files with an
+  // extension and the generated icons (F-004 CA-10) and share image (F-025 CA-7), which have no
+  // extension in their URL.
+  matcher: [
+    "/((?!api|admin|_next|_vercel|icon|apple-icon|opengraph-image|.*\\..*).*)",
+    // Admin pages opened from another site (lib/admin-navigation.ts); every other visit skips this.
+    {
+      source: "/admin/:path*",
+      has: [{ type: "header", key: "sec-fetch-site", value: "cross-site" }],
+    },
+  ],
 };

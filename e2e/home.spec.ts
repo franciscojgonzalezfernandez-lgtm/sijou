@@ -62,6 +62,8 @@ test.describe("F-024 home page", () => {
               await visit(page, path);
               await expect(h1(page)).toHaveText(title(locale, "Live"));
             }).toPass(PROPAGATION);
+            // Only German compounds may be split («nues-tras» read badly).
+            await expect(h1(page)).toHaveCSS("hyphens", locale === "de" ? "auto" : "manual");
           }
           // CA-5: the banner photo is the page's first image and loads with priority.
           await expect(page.getByRole("main").locator("img").first()).toHaveAttribute(
