@@ -1,6 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { type CollectionConfig, ValidationError } from "payload";
+import { type CollectionConfig, type GetAdminThumbnail, ValidationError } from "payload";
 
 import { OG_SIZE_NAME } from "@/domain/products/images";
 
@@ -20,6 +20,20 @@ export const OG_HEIGHT = 630;
 
 /** Largest photo accepted (F-011 CA-7). */
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+
+/**
+ * The photo's preview in the admin: the size's own URL, which on Vercel Blob points straight at the
+ * file. Naming the size instead (`"w480"`) makes Payload build `/api/media/file/…`, a route that
+ * fails with `disablePayloadAccessControl`, so every preview was a grey icon.
+ */
+export const mediaThumbnail: GetAdminThumbnail = ({ doc }) => {
+  const { sizes, url } = doc as {
+    sizes?: Record<string, { url?: string | null } | undefined>;
+    url?: string | null;
+  };
+  // A photo narrower than the size may not have it.
+  return sizes?.w480?.url ?? url ?? null;
+};
 
 /**
  * Product photos (F-010 D-1, minimal). Files go to Vercel Blob when a token is set, else to
@@ -53,14 +67,17 @@ export const Media: CollectionConfig = {
         formatOptions: { format: "jpeg" as const, options: { quality: 80 } },
       },
     ],
-    adminThumbnail: "w480",
+    adminThumbnail: mediaThumbnail,
   },
   fields: [
     demoKeyField,
     {
       name: "uploadProgress",
       type: "ui",
-      admin: { components: { Field: "/components/admin/UploadProgress#UploadProgress" } },
+      admin: {
+        components: { Field: "/components/admin/UploadProgress#UploadProgress" },
+        disableListColumn: true,
+      },
     },
     {
       name: "alt",
