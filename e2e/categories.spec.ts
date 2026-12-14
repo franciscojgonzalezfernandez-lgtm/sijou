@@ -235,6 +235,43 @@ test.describe("F-012 sample category and collection in the shop", () => {
 test.describe("F-012 categories and collections in the admin", () => {
   test.skip(!hasTestAdmin, "needs the seeded test admin (previews and local only)");
 
+  test("a refused save keeps its messages when a form check finishes after it", async ({
+    page,
+  }) => {
+    await adminSession(page);
+    await visit(page, "/admin/collections/categories/create?locale=es", {
+      ready: (p) => p.getByRole("combobox", { name: /Categoría superior/, disabled: false }),
+    });
+    // Payload checks the form in the background after each change: hold that answer back.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(
+      (url) => url.pathname.startsWith("/admin/"),
+      async (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        const response = await route.fetch();
+        await held;
+        await route.fulfill({ response });
+      },
+    );
+    const isCheck = (method: string, url: string) =>
+      method === "POST" && new URL(url).pathname.startsWith("/admin/");
+    const started = page.waitForRequest((r) => isCheck(r.method(), r.url()));
+    await page.getByRole("textbox", { name: /^Nombre/ }).fill(`Rostro ${Date.now()}`);
+    await page.getByRole("combobox", { name: /^Estado/ }).selectOption("published");
+    await started;
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    const message = page.getByText(/No se puede publicar\. Falta en inglés: nombre, slug\./);
+    await expect(message).toBeVisible();
+
+    const finished = page.waitForResponse((r) => isCheck(r.request().method(), r.url()));
+    release();
+    await (await finished).finished();
+    // Long enough for the form to merge the answer, which used to wipe the message.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1_000)));
+    await expect(message).toBeVisible();
+  });
+
   test("CA-1…CA-6: tree, publishing, order, visibility dates, hiding and deleting", async ({
     page,
   }, testInfo) => {
@@ -290,8 +327,10 @@ test.describe("F-012 categories and collections in the admin", () => {
       const nochePath = `/es/${rostro.slug.es}/${cremas.slug.es}/${noche.slug.es}`;
 
       await test.step("CA-1: three levels with breadcrumbs in the shop", async () => {
-        await visit(page, nochePath);
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText(noche.name.es);
+        // The proxy re-reads the categories at most every few seconds (lib/category-gate.ts).
+        await expectInStore(page, nochePath, () =>
+          expect(page.getByRole("heading", { level: 1 })).toHaveText(noche.name.es),
+        );
         const trail = page.getByRole("navigation", { name: "Estás aquí" }).getByRole("listitem");
         await expect(trail).toHaveText([
           "Inicio/",

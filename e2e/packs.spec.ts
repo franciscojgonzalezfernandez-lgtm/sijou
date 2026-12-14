@@ -70,8 +70,15 @@ test.describe("F-015 packs", () => {
       // A, B, A again and C: saved as A ×2, B, C.
       const lines = [made[0]!, made[1]!, made[0]!, made[2]!];
       for (const [i, line] of lines.entries()) {
-        await page.getByRole("button", { name: "Añadir Componente" }).click();
-        await page.getByLabel("Variante").nth(i).selectOption({ label: line.sku });
+        const variant = page.getByLabel("Variante").nth(i);
+        // WebKit can lose the click while the form repaints after the previous line.
+        await expect(async () => {
+          if (!(await variant.isVisible())) {
+            await page.getByRole("button", { name: "Añadir Componente" }).click();
+          }
+          await expect(variant).toBeVisible({ timeout: 5_000 });
+        }).toPass({ timeout: 30_000 });
+        await variant.selectOption({ label: line.sku });
       }
       await page.getByRole("textbox", { name: /^Nombre/ }).fill(pack.name.es);
       await page.getByRole("button", { name: "Guardar", exact: true }).click();
