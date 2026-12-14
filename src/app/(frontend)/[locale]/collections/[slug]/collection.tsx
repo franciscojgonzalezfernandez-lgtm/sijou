@@ -129,7 +129,9 @@ export async function CollectionView({
   const loaded = await load(locale, slug);
   return (
     <PageShell paths={pagedPaths(collectionHref(loaded.head.slugs), page)}>
-      <Suspense fallback={<main id="main" tabIndex={-1} className="flex-1" />}>
+      {/* A screenful tall, so the footer waits below the fold instead of being pushed down when
+          the products arrive (CLS < 0.1, constitution I). */}
+      <Suspense fallback={<main id="main" tabIndex={-1} className="min-h-dvh flex-1" />}>
         <CollectionBody locale={loaded.locale} slug={loaded.slug} head={loaded.head} page={page} />
       </Suspense>
     </PageShell>
