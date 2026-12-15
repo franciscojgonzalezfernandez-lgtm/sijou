@@ -62,7 +62,11 @@ test.describe("F-050 content pages", () => {
   test("HU-1, CA-1, CA-2, CA-6, CA-7: write, preview, publish, find it in the footer and menu", async ({
     page,
     request,
+    browserName,
+    baseURL,
   }) => {
+    // Three languages, each polled until the shop shows the change.
+    test.slow();
     const name = (locale: Locale) => `Nosotros ${tag} ${locale}`;
     const { doc } = await api<{ doc: { id: number } }>(request, "post", "/api/pages?locale=es", {
       status: "draft",
@@ -92,6 +96,9 @@ test.describe("F-050 content pages", () => {
 
     await test.step("CA-6: only a signed-in admin previews the draft", async () => {
       await expectNotFound(page, urlOf("es", name("es")));
+      // Next marks the draft-mode cookie Secure outside `next dev`; WebKit drops Secure cookies
+      // on plain http, so the preview is only checked where it can be (as on the home page).
+      if (browserName === "webkit" && baseURL?.startsWith("http:")) return;
       await visit(page, `/api/page-preview?id=${doc.id}&locale=es`);
       await expect(page).toHaveURL(new RegExp(`${slugOf(name("es"))}$`));
       await expect(page.getByRole("heading", { level: 1, name: name("es") })).toBeVisible();
