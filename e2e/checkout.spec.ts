@@ -139,6 +139,12 @@ async function payWithTestCard(page: Page) {
   await cardNumber.fill("4242 4242 4242 4242");
   await form.getByRole("textbox", { name: "Fecha de expiración" }).fill("12 / 34");
   await form.getByRole("textbox", { name: /CVC/ }).fill("123");
+  // With Link on, Stripe offers to save the details and, depending on where the browser is (the
+  // CI runners), ticks it by itself; ticked, it asks for a phone number before paying.
+  const saveWithLink = form.getByRole("checkbox", { name: /Link/ });
+  if ((await saveWithLink.count()) > 0 && (await saveWithLink.first().isChecked())) {
+    await saveWithLink.first().uncheck({ force: true });
+  }
   // On a phone the button can sit below what the iframe shows: the keyboard reaches it anyway.
   const submit = form.getByTestId("hosted-payment-submit-button");
   await submit.focus();
