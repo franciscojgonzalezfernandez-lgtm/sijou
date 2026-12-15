@@ -699,7 +699,7 @@ export interface Email {
   to: string;
   status: 'pending' | 'sending' | 'sent' | 'captured' | 'failed' | 'bounced';
   subject?: string | null;
-  template: 'test' | 'admin-password-reset';
+  template: 'test' | 'admin-password-reset' | 'contact-message' | 'contact-received';
   locale: 'es' | 'en' | 'de';
   attempts: number;
   nextAttemptAt?: string | null;

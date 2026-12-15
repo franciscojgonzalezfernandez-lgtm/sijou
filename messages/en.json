@@ -180,7 +180,8 @@
   },
   "Footer": {
     "contact": "Contact",
-    "copyright": "© {year} {name}"
+    "copyright": "© {year} {name}",
+    "contactForm": "Write to us"
   },
   "SearchForm": {
     "label": "Search the shop",
@@ -311,6 +312,42 @@
     "testSubject": "Test email from {store}",
     "testHeading": "Emails are working",
     "testBody": "If you can read this, the shop can send emails in English.",
-    "testSentAt": "Sent on {date}."
+    "testSentAt": "Sent on {date}.",
+    "contactSubject": "We have received your message · {store}",
+    "contactHeading": "Thank you for writing to us",
+    "contactBody": "We have received your message and will reply as soon as we can."
+  },
+  "Contact": {
+    "metaTitle": "Contact",
+    "metaDescription": "Write to us: we will reply as soon as we can.",
+    "title": "Contact",
+    "intro": "Have a question about an order or a product? Write to us and we will reply as soon as we can.",
+    "emailUs": "You can also email us at <link>{email}</link>.",
+    "name": "Name",
+    "email": "Email",
+    "order": "Order number (optional)",
+    "subject": "Subject",
+    "chooseSubject": "Choose a subject",
+    "message": "Message",
+    "honeypot": "Do not fill in this field",
+    "privacy": "We use your details only to reply to you. We do not keep your message beyond the log of sent emails.",
+    "send": "Send message",
+    "sending": "Sending…",
+    "sent": "Message sent. We have emailed you a confirmation.",
+    "limited": "You have sent several messages in a row. Please try again in an hour or email us.",
+    "failed": "We could not send your message. Please try again or email us.",
+    "errorSummary": "Please check {count, plural, one {# field} other {# fields}}:",
+    "errors": {
+      "required": "This field is required.",
+      "invalid": "Please check this: it does not look valid.",
+      "tooLong": "This is too long.",
+      "tooShort": "Please write at least 10 characters."
+    },
+    "subjects": {
+      "order": "An order",
+      "product": "A product",
+      "shipping": "Shipping and returns",
+      "other": "Something else"
+    }
   }
 }

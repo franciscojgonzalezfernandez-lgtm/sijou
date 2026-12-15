@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import { FooterDrift } from "@/components/breeze/footer-drift";
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { Link } from "@/components/ui/link";
 import type { LocalizedPaths } from "@/i18n/alternates";
 import { getSeason } from "@/lib/season";
 import { getSettings } from "@/lib/settings";
@@ -43,6 +44,11 @@ export async function SiteFooter({ paths }: { paths: LocalizedPaths }) {
                 {settings.impressumAddress}
               </address>
             )}
+            <p>
+              <Link variant="nav" href="/contact">
+                {t("contactForm")}
+              </Link>
+            </p>
             {settings.contactEmail && (
               <p>
                 <a

@@ -34,6 +34,8 @@ export const routing = defineRouting({
     "/search": { en: "/search", de: "/suche", es: "/buscar" },
     "/account": { en: "/account", de: "/konto", es: "/cuenta" },
     "/cart": { en: "/cart", de: "/warenkorb", es: "/carrito" },
+    // F-052
+    "/contact": { en: "/contact", de: "/kontakt", es: "/contacto" },
     // F-010 D-3: translated segment, translated slug from the database.
     "/products/[slug]": {
       en: "/products/[slug]",

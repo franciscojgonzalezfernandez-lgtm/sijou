@@ -180,7 +180,8 @@
   },
   "Footer": {
     "contact": "Kontakt",
-    "copyright": "© {year} {name}"
+    "copyright": "© {year} {name}",
+    "contactForm": "Schreib uns"
   },
   "SearchForm": {
     "label": "Im Shop suchen",
@@ -311,6 +312,42 @@
     "testSubject": "Test-E-Mail von {store}",
     "testHeading": "E-Mails funktionieren",
     "testBody": "Wenn Sie das lesen, kann der Shop E-Mails auf Deutsch versenden.",
-    "testSentAt": "Gesendet am {date}."
+    "testSentAt": "Gesendet am {date}.",
+    "contactSubject": "Wir haben deine Nachricht erhalten · {store}",
+    "contactHeading": "Danke für deine Nachricht",
+    "contactBody": "Wir haben deine Nachricht erhalten und antworten so bald wie möglich."
+  },
+  "Contact": {
+    "metaTitle": "Kontakt",
+    "metaDescription": "Schreib uns: Wir antworten so bald wie möglich.",
+    "title": "Kontakt",
+    "intro": "Hast du eine Frage zu einer Bestellung oder einem Produkt? Schreib uns, wir antworten so bald wie möglich.",
+    "emailUs": "Du kannst uns auch an <link>{email}</link> schreiben.",
+    "name": "Name",
+    "email": "E-Mail",
+    "order": "Bestellnummer (optional)",
+    "subject": "Betreff",
+    "chooseSubject": "Betreff wählen",
+    "message": "Nachricht",
+    "honeypot": "Dieses Feld bitte nicht ausfüllen",
+    "privacy": "Wir verwenden deine Angaben nur, um dir zu antworten. Deine Nachricht bewahren wir nur im Protokoll der gesendeten E-Mails auf.",
+    "send": "Nachricht senden",
+    "sending": "Wird gesendet…",
+    "sent": "Nachricht gesendet. Wir haben dir eine Bestätigung per E-Mail geschickt.",
+    "limited": "Du hast mehrere Nachrichten hintereinander gesendet. Versuch es in einer Stunde erneut oder schreib uns eine E-Mail.",
+    "failed": "Wir konnten deine Nachricht nicht senden. Versuch es erneut oder schreib uns eine E-Mail.",
+    "errorSummary": "Bitte prüfe {count, plural, one {# Feld} other {# Felder}}:",
+    "errors": {
+      "required": "Dieses Feld ist erforderlich.",
+      "invalid": "Bitte prüfen: Das sieht nicht gültig aus.",
+      "tooLong": "Das ist zu lang.",
+      "tooShort": "Bitte schreib mindestens 10 Zeichen."
+    },
+    "subjects": {
+      "order": "Eine Bestellung",
+      "product": "Ein Produkt",
+      "shipping": "Versand und Rückgabe",
+      "other": "Etwas anderes"
+    }
   }
 }

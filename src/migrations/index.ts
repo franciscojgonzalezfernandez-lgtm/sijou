@@ -16,6 +16,7 @@ import * as migration_20261205_175259_add_seo_og_slug_history from './20261205_1
 import * as migration_20261205_190750_add_shipping from './20261205_190750_add_shipping';
 import * as migration_20261206_140306_add_emails from './20261206_140306_add_emails';
 import * as migration_20261214_200212_add_season from './20261214_200212_add_season';
+import * as migration_20261215_100729_contact_emails from './20261215_100729_contact_emails';
 
 export const migrations = [
   {
@@ -106,6 +107,11 @@ export const migrations = [
   {
     up: migration_20261214_200212_add_season.up,
     down: migration_20261214_200212_add_season.down,
-    name: '20261214_200212_add_season'
+    name: '20261214_200212_add_season',
+  },
+  {
+    up: migration_20261215_100729_contact_emails.up,
+    down: migration_20261215_100729_contact_emails.down,
+    name: '20261215_100729_contact_emails'
   },
 ];
