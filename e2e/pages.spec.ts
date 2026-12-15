@@ -102,24 +102,29 @@ test.describe("F-050 content pages", () => {
 
     await publish(request, "pages", doc.id);
     for (const locale of LOCALES) {
+      // The menu and footer lists refresh in the background after a save: reload until both
+      // the page and its footer link are there.
       await expectInStore(page, urlOf(locale, name(locale)), async () => {
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(name(locale), {
           timeout: 2_000,
         });
+        // CA-7: marked as the current page in the footer.
+        await expect(
+          page.getByRole("contentinfo").getByRole("link", { name: name(locale) }),
+        ).toHaveAttribute("aria-current", "page", { timeout: 2_000 });
       });
       await expect(page).toHaveTitle(/ · Sijôu$/);
       await expect(page.locator('link[rel="alternate"]')).toHaveCount(4);
-      // CA-7: marked as the current page in the footer and, on wide screens, in the menu bar.
-      await expect(
-        page.getByRole("contentinfo").getByRole("link", { name: name(locale) }),
-      ).toHaveAttribute("aria-current", "page");
     }
-    await expect(
-      page
-        .getByRole("banner")
-        .getByRole("link", { name: name("de"), includeHidden: true })
-        .first(),
-    ).toHaveAttribute("href", urlOf("de", name("de")));
+    // CA-7: and in the menu (also refreshed in the background).
+    await expectInStore(page, urlOf("de", name("de")), async () => {
+      await expect(
+        page
+          .getByRole("banner")
+          .getByRole("link", { name: name("de"), includeHidden: true })
+          .first(),
+      ).toHaveAttribute("href", urlOf("de", name("de")), { timeout: 2_000 });
+    });
   });
 
   test("HU-2, CA-4: questions fold out with the keyboard and carry FAQPage", async ({
