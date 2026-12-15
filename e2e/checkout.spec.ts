@@ -91,12 +91,36 @@ async function payWithTestCard(page: Page) {
   if (suggested) await suggestion.click();
   await form.locator("#shippingPostalCode").fill("8001");
   await form.locator("#shippingLocality").fill("Zürich");
-  // Each payment method has a button for keyboards and screen readers, with no size of its own.
-  await form.getByTestId("card-accordion-item-button").dispatchEvent("click");
-  await form.getByRole("textbox", { name: "Número de la tarjeta" }).fill("4242 4242 4242 4242");
+  // With several payment methods (TWINT shows by country) Stripe lists them and the card has to
+  // be picked; with the card alone its fields are already there. Each method has a button for
+  // keyboards and screen readers, with no size of its own.
+  const cardNumber = form.getByRole("textbox", { name: "Número de la tarjeta" });
+  const pickCard = form.getByTestId("card-accordion-item-button");
+  await cardNumber.or(pickCard).first().waitFor({ state: "attached" });
+  if (!(await cardNumber.isVisible())) await pickCard.dispatchEvent("click");
+  await cardNumber.fill("4242 4242 4242 4242");
   await form.getByRole("textbox", { name: "Fecha de expiración" }).fill("12 / 34");
   await form.getByRole("textbox", { name: /CVC/ }).fill("123");
-  await form.getByTestId("hosted-payment-submit-button").click();
+  // On a phone the button can sit below what the iframe shows: the keyboard reaches it anyway.
+  const submit = form.getByTestId("hosted-payment-submit-button");
+  await submit.focus();
+  await submit.press("Enter");
+}
+
+/**
+ * «Pagar» until the payment page opens. The shipping zones are one setting for the whole shop and
+ * other tests rewrite them while this one runs; a session opened a moment before such a change is
+ * rightly not shown (D-5) and the customer is back on the cart, where «Pagar» opens a new one.
+ */
+async function openPayment(page: Page) {
+  await expect(async () => {
+    await page.getByRole("button", { name: "Pagar" }).click();
+    await expect(page).toHaveURL(/\/es\/pago$/, { timeout: 10_000 });
+    // The address can change a moment before the page that comes back says otherwise.
+    await expect(page.getByRole("heading", { level: 1, name: "Pago" })).toBeVisible({
+      timeout: 10_000,
+    });
+  }).toPass({ timeout: 60_000 });
 }
 
 test.describe("F-032 checkout", () => {
@@ -133,8 +157,7 @@ test.describe("F-032 checkout", () => {
       await chooseSwitzerland(page);
       const cartTotal = await total(page).innerText();
 
-      await page.getByRole("button", { name: "Pagar" }).click();
-      await expect(page).toHaveURL(/\/es\/pago$/);
+      await openPayment(page);
       await expect(page.getByRole("heading", { level: 1, name: "Pago" })).toBeVisible();
       // CA-10: this build talks to Stripe's test mode and says so.
       await expect(page.locator("[data-test-mode]")).toContainText("Modo de prueba");
@@ -177,8 +200,7 @@ test.describe("F-032 checkout", () => {
       await chooseSwitzerland(page);
 
       await test.step("CA-8: back from the payment page, the cart is intact", async () => {
-        await page.getByRole("button", { name: "Pagar" }).click();
-        await expect(page).toHaveURL(/\/es\/pago$/);
+        await openPayment(page);
         await page.getByRole("link", { name: "Volver al carrito" }).click();
         // Stripe's form is still loading in its iframe while the browser leaves the page.
         await expect(page).toHaveURL(/\/es\/carrito$/, { timeout: 20_000 });
@@ -196,8 +218,7 @@ test.describe("F-032 checkout", () => {
         await expect(page.locator("[data-line]")).toContainText("El precio ha cambiado");
         await expectAccessible(page);
         // The customer has now seen the new price: paying goes through.
-        await page.getByRole("button", { name: "Pagar" }).click();
-        await expect(page).toHaveURL(/\/es\/pago$/);
+        await openPayment(page);
         await expect(total(page)).toContainText("41,50");
       });
     });
@@ -221,8 +242,7 @@ test.describe("F-032 checkout", () => {
       }).toPass(PROPAGATION);
       await page.getByRole("button", { name: "Añadir al carrito" }).click();
       await expect(page).toHaveURL(/\/es\/carrito/);
-      await page.getByRole("button", { name: "Pagar" }).click();
-      await expect(page).toHaveURL(/\/es\/pago$/);
+      await openPayment(page);
       // The notice is in a <noscript>, which a browser automated with scripts off does not
       // lay out: the test reads it in the page the server sent.
       await expect(page.getByRole("heading", { level: 1, name: "Pago" })).toBeVisible();
