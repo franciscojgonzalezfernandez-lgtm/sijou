@@ -21,8 +21,8 @@ export interface ContactTexts {
   sent: string;
   limited: string;
   failed: string;
-  /** Already in the reader's language, with `#` for the count. */
-  errorSummary: { one: string; other: string };
+  /** «Revisa 2 campos:», already in the reader's language, for each possible count. */
+  errorSummary: Record<number, string>;
   errors: Record<FieldError, string>;
 }
 
@@ -90,12 +90,7 @@ export function ContactForm({
       )}
       {wrong.length > 0 && (
         <div role="alert" className="border-danger-ink rounded-md border p-3">
-          <p className="text-danger-ink font-semibold">
-            {(wrong.length === 1 ? texts.errorSummary.one : texts.errorSummary.other).replace(
-              "#",
-              String(wrong.length),
-            )}
-          </p>
+          <p className="text-danger-ink font-semibold">{texts.errorSummary[wrong.length]}</p>
           <ul className="list-disc pl-6">
             {wrong.map((name) => (
               <li key={name}>

@@ -61,7 +61,7 @@ test.describe("F-052 contact", () => {
     });
     await waitLikeAPerson(page);
     await page.getByRole("button", { name: "Nachricht senden" }).click();
-    await expect(page.getByRole("status")).toHaveText(/Nachricht gesendet/);
+    await expect(page.getByRole("status").filter({ hasText: "Nachricht gesendet" })).toBeVisible();
   });
 
   test("HU-1, CA-4: a message reaches the shop and the customer gets a copy", async ({ page }) => {
@@ -89,7 +89,7 @@ test.describe("F-052 contact", () => {
         await page.getByLabel("Mensaje").fill("¿Cuándo llega mi pedido?");
         await waitLikeAPerson(page);
         await page.getByRole("button", { name: "Enviar mensaje" }).click();
-        await expect(page.getByRole("status")).toHaveText(/Mensaje enviado/);
+        await expect(page.getByRole("status").filter({ hasText: "Mensaje enviado" })).toBeVisible();
         await expect(page.getByLabel("Mensaje")).toHaveValue("");
       } finally {
         if (!contactEmail) {

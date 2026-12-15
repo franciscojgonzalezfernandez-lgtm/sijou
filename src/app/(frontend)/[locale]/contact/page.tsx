@@ -51,7 +51,9 @@ export default async function ContactPage({ params }: PageProps<"/[locale]/conta
     sent: t("sent"),
     limited: t("limited"),
     failed: t("failed"),
-    errorSummary: { one: t("errorSummary", { count: 1 }), other: t("errorSummary", { count: 2 }) },
+    errorSummary: Object.fromEntries(
+      FIELDS.map((_, index) => [index + 1, t("errorSummary", { count: index + 1 })]),
+    ),
     errors: {
       required: t("errors.required"),
       invalid: t("errors.invalid"),
