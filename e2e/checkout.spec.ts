@@ -149,6 +149,12 @@ test.describe("F-032 checkout", () => {
     test("CA-2, CA-3, CA-7, CA-10: cart → pay with a test card → confirmation, cart emptied", async ({
       page,
     }, testInfo) => {
+      // Stripe's form answers «Something went wrong» in Playwright's WebKit build for Linux (the
+      // CI runners). It loads in WebKit on macOS, where this test pays too, and in Chromium.
+      test.skip(
+        testInfo.project.name === "mobile-safari" && process.platform === "linux",
+        "Stripe's embedded form does not load in WebKit on Linux",
+      );
       test.setTimeout(240_000);
       const tag = `${testInfo.project.name}-${Date.now()}`;
       const cream = await makeProduct(page, tag, 24.9);
