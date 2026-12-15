@@ -4,14 +4,14 @@ import {
   createWind,
   EDGE,
   GUST,
-  LEAF_COLORS,
-  leafCount,
-  MAX_LEAVES,
+  MAX_PARTICLES,
+  type Motion,
   NARROW_WIDTH,
+  particleCount,
   shouldAnimate,
-  spawnLeaf,
+  spawnParticle,
   sprigPose,
-  stepLeaf,
+  stepParticle,
   stepWind,
 } from "./breeze";
 
@@ -23,14 +23,17 @@ function seeded(seed = 1) {
     return (s - 1) / 2147483646;
   };
 }
+/** The olive leaves of F-027. */
+const FALL: Motion = { fall: 26, depthFall: 34, bob: 10, carry: 70, drift: 28, spin: 1 };
+const RISE: Motion = { ...FALL, fall: -14, depthFall: -18, bob: 8 };
 const constant = (value: number) => () => value;
 
-describe("leafCount", () => {
+describe("particleCount", () => {
   it("CA-1: at most 9 leaves on narrow screens and 16 on the rest", () => {
-    expect(leafCount(320)).toBe(MAX_LEAVES.narrow);
-    expect(leafCount(NARROW_WIDTH - 1)).toBe(9);
-    expect(leafCount(NARROW_WIDTH)).toBe(MAX_LEAVES.wide);
-    expect(leafCount(2560)).toBe(16);
+    expect(particleCount(320)).toBe(MAX_PARTICLES.narrow);
+    expect(particleCount(NARROW_WIDTH - 1)).toBe(9);
+    expect(particleCount(NARROW_WIDTH)).toBe(MAX_PARTICLES.wide);
+    expect(particleCount(2560)).toBe(16);
   });
 });
 
@@ -86,51 +89,63 @@ describe("stepWind", () => {
   });
 });
 
-describe("spawnLeaf", () => {
+describe("spawnParticle", () => {
   it("scatters the first leaves over the screen", () => {
-    const leaf = spawnLeaf(1000, 800, constant(0.5), true);
+    const leaf = spawnParticle(1000, 800, constant(0.5), true, 6);
     expect(leaf).toMatchObject({ x: 500, y: 400, vx: 0 });
     expect(leaf.depth).toBeCloseTo(0.675);
     expect(leaf.color).toBe(3);
   });
 
   it("starts later leaves above the top, shifted upwind", () => {
-    const low = spawnLeaf(1000, 800, constant(0), false);
-    const high = spawnLeaf(1000, 800, constant(0.999), false);
+    const low = spawnParticle(1000, 800, constant(0), false, 6);
+    const high = spawnParticle(1000, 800, constant(0.999), false, 6);
     expect(low.x).toBe(-300);
     expect(high.x).toBeLessThanOrEqual(800);
     expect(low.y).toBe(-30);
     expect(high.y).toBeLessThan(-140);
-    expect(high.color).toBe(LEAF_COLORS - 1);
+    expect(high.color).toBe(5);
   });
 });
 
-describe("stepLeaf", () => {
+describe("stepParticle", () => {
   it("CA-1: falls and drifts with the wind", () => {
-    const leaf = spawnLeaf(1000, 800, constant(0.5), true);
+    const leaf = spawnParticle(1000, 800, constant(0.5), true, 6);
     const { x, y } = leaf;
-    for (let i = 0; i < 60; i++) stepLeaf(leaf, 1 / 60, 1.5, 1000, 800, constant(0.5));
+    for (let i = 0; i < 60; i++) stepParticle(leaf, 1 / 60, 1.5, 1000, 800, constant(0.5), FALL, 6);
     expect(leaf.y).toBeGreaterThan(y + 20);
     expect(leaf.x).toBeGreaterThan(x);
   });
 
   it("CA-1: re-enters above the top once it falls past the bottom", () => {
-    const leaf = spawnLeaf(1000, 800, constant(0.5), true);
+    const leaf = spawnParticle(1000, 800, constant(0.5), true, 6);
     leaf.y = 800 + EDGE + 1;
-    stepLeaf(leaf, 0.01, 0.6, 1000, 800, constant(0.2));
+    stepParticle(leaf, 0.01, 0.6, 1000, 800, constant(0.2), FALL, 6);
     expect(leaf.y).toBeLessThan(0);
   });
 
+  it("F-028 CA-3: summer light rises and re-enters below the bottom", () => {
+    const mote = spawnParticle(1000, 800, constant(0.5), true, 3);
+    for (let i = 0; i < 60; i++) {
+      stepParticle(mote, 1 / 60, 0.6, 1000, 800, constant(0.5), RISE, 3);
+    }
+    expect(mote.y).toBeLessThan(400);
+    mote.y = -EDGE - 1;
+    stepParticle(mote, 0.01, 0.6, 1000, 800, constant(0.5), RISE, 3);
+    expect(mote.y).toBe(890);
+    expect(mote.color).toBe(1);
+  });
+
   it("wraps from one side to the other", () => {
-    const right = spawnLeaf(1000, 800, constant(0.5), true);
+    const right = spawnParticle(1000, 800, constant(0.5), true, 6);
     right.x = 1000 + EDGE + 1;
-    stepLeaf(right, 0.001, 0.6, 1000, 800, constant(0.5));
+    stepParticle(right, 0.001, 0.6, 1000, 800, constant(0.5), FALL, 6);
     expect(right.x).toBe(-EDGE);
 
-    const left = spawnLeaf(1000, 800, constant(0.5), true);
+    const left = spawnParticle(1000, 800, constant(0.5), true, 6);
     left.x = -EDGE - 10;
     left.vx = -100;
-    stepLeaf(left, 0.001, 0, 1000, 800, constant(0.5));
+    stepParticle(left, 0.001, 0, 1000, 800, constant(0.5), FALL, 6);
     expect(left.x).toBe(1000 + EDGE);
   });
 });
