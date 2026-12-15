@@ -12,6 +12,8 @@ import { formatPrice } from "@/i18n/formats";
 import type { Locale } from "@/i18n/locales";
 import { type CartLineView, cartView, type CartView } from "@/lib/cart";
 import { submitCart } from "@/lib/cart-actions";
+import { startCheckout } from "@/lib/checkout-actions";
+import { paymentsEnabled } from "@/lib/stripe";
 
 import { CartEnhancer } from "./cart-enhancer";
 
@@ -277,7 +279,19 @@ function Packaging({ view, locale, t }: { view: CartView; locale: Locale; t: Car
 }
 
 /** CA-5: subtotal, discounts, packaging, shipping and total in CHF, from the server. */
-function Summary({ view, locale, t }: { view: CartView; locale: Locale; t: CartT }) {
+function Summary({
+  view,
+  locale,
+  t,
+  payable,
+  seen,
+}: {
+  view: CartView;
+  locale: Locale;
+  t: CartT;
+  payable: boolean;
+  seen: boolean;
+}) {
   const { totals } = view;
   const rows: [string, string][] = [[t("subtotal"), chf(totals.subtotal, locale)]];
   if (totals.discounts > 0) rows.push([t("discounts"), `−${chf(totals.discounts, locale)}`]);
@@ -314,24 +328,40 @@ function Summary({ view, locale, t }: { view: CartView; locale: Locale; t: CartT
           </dd>
         </div>
       </dl>
-      {/* F-032 turns this into the Stripe checkout. */}
-      <button
-        type="button"
-        disabled
-        aria-describedby="checkout-soon"
-        className={buttonClasses("primary", "w-full")}
-      >
-        {t("checkout")}
-      </button>
-      <p id="checkout-soon" className="type-body-sm text-ink-muted">
-        {t("checkoutSoon")}
-      </p>
+      {payable ? (
+        // F-032: a plain form post, so «Pagar» works without JavaScript. The server reads the
+        // whole cart again before opening the Stripe session (CA-1).
+        <form action={startCheckout}>
+          <Hidden locale={locale} />
+          {/* The customer is looking at the corrected cart: paying now accepts it. */}
+          {seen && <input type="hidden" name="seen" value="1" />}
+          <button type="submit" className={buttonClasses("primary", "w-full")}>
+            {t("checkout")}
+          </button>
+        </form>
+      ) : (
+        <>
+          <button
+            type="button"
+            disabled
+            aria-describedby="checkout-soon"
+            className={buttonClasses("primary", "w-full")}
+          >
+            {t("checkout")}
+          </button>
+          <p id="checkout-soon" className="type-body-sm text-ink-muted">
+            {t("checkoutSoon")}
+          </p>
+        </>
+      )}
     </section>
   );
 }
 
 /** The cart (F-030): read from the cookie on every request, so it sits in a Suspense boundary. */
-export async function CartContent({ locale }: { locale: Locale }) {
+export type CartNotice = "changed" | "paymentUnavailable" | null;
+
+export async function CartContent({ locale, notice }: { locale: Locale; notice?: CartNotice }) {
   const [view, t, l] = await Promise.all([
     cartView(locale),
     getTranslations({ locale, namespace: "Cart" }),
@@ -340,11 +370,23 @@ export async function CartContent({ locale }: { locale: Locale }) {
   return (
     <div
       id={ROOT_ID}
-      data-stale={view.stale ? "" : undefined}
+      // Sent back from «Pagar» (F-032 CA-1): the corrections stay on screen until the customer
+      // pays or changes the cart, so the island does not save them on load (F-030 D-4).
+      data-stale={view.stale && notice !== "changed" ? "" : undefined}
       data-error={t("error")}
       className="flex flex-col gap-8"
     >
       <CartEnhancer rootId={ROOT_ID} locale={locale} />
+      {notice && (
+        // F-032 CA-1: back from «Pagar» because the cart is not what the customer saw.
+        <p
+          role="status"
+          data-cart-notice={notice}
+          className="border-line bg-surface type-body rounded-md border p-4 font-semibold"
+        >
+          {t(notice)}
+        </p>
+      )}
       {view.lines.length === 0 ? (
         <div className="flex flex-col gap-3">
           <p className="type-body measure">{t("empty")}</p>
@@ -368,7 +410,13 @@ export async function CartContent({ locale }: { locale: Locale }) {
             <Shipping view={view} locale={locale} t={t} />
             <Packaging view={view} locale={locale} t={t} />
           </div>
-          <Summary view={view} locale={locale} t={t} />
+          <Summary
+            view={view}
+            locale={locale}
+            t={t}
+            payable={paymentsEnabled()}
+            seen={notice === "changed"}
+          />
         </div>
       )}
     </div>
