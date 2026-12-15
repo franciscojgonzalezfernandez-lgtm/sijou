@@ -9,6 +9,8 @@ export const TEMPLATE_IDS = [
   "admin-password-reset",
   "contact-message",
   "contact-received",
+  "order-confirmation",
+  "order-new-admin",
 ] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -41,6 +43,8 @@ export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   "admin-password-reset": "Restablecer contraseña del panel",
   "contact-message": "Consulta desde la web",
   "contact-received": "Acuse de una consulta",
+  "order-confirmation": "Confirmación de pedido",
+  "order-new-admin": "Pedido nuevo (aviso a la tienda)",
 };
 
 /** F-052 D-7: a contact message is answered to the customer; every other email, to the shop. */

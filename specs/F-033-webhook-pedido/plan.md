@@ -120,3 +120,17 @@ Ninguna (el SDK `stripe` llega con F-032).
 - **Versión de la API del webhook distinta de la del SDK:** el destino de eventos se crea con la misma versión fijada en `src/lib/stripe.ts`.
 - **F-006 sin fusionar:** F-033 se implementa sobre `main` con F-006 dentro. Si se retrasa, CA-6 no se puede cumplir.
 - **Cuentas de cliente (F-007):** el pedido guarda `email`; `customer` se añade cuando existan las cuentas.
+
+## Notas de la implementación (14-12-2026)
+- **Escritura con SQL, no con la API de Payload.** El pedido, sus líneas, el evento y el contador se escriben con SQL dentro de la transacción del stock, igual que los movimientos (F-013) y los emails (F-006). Por eso la colección **Pedidos** es de solo lectura también para la API, y la creación **no pasa por el registro de auditoría** (F-018): el propio pedido, con su sesión de Stripe y sus movimientos de stock, es el rastro. F-040 añadirá la auditoría de los cambios de estado.
+- **Campos de la colección:** la dirección va en campos sueltos (`addressLine1`, `postalCode`…) y la variante y la promoción se guardan como id numérico más su copia (`sku`, `promotionName`), sin relación, para que borrar una variante no toque un pedido. El tipo de línea es `product` o `packaging`; un pack es una línea `product` (su variante ya dice que es un pack).
+- **Estado del reembolso:** en vez de un `refundPending` booleano, `refundStatus` (`none`, `pending`, `done`). Si el proceso se corta entre el commit y el reembolso, el reintento de Stripe lo termina (la clave de idempotencia evita devolver dos veces).
+- **Stripe se consulta antes de abrir la transacción**, no dentro: la sesión y sus líneas se leen primero, y la transacción solo toca Postgres. Así los lotes están bloqueados el mínimo tiempo.
+- **Dos eventos de la misma sesión a la vez** (`completed` y `async_payment_succeeded`): se ordenan con un bloqueo consultivo de Postgres por sesión, además del índice único de `stripeSessionId`.
+- **Un solo *sandbox* para local, CI y producción (por ahora):** cada sesión lleva `metadata.site` con el dominio que la creó, y el webhook ignora las sesiones de otro entorno. Cuando haya un *sandbox* por entorno seguirá funcionando igual.
+- **Sesión pagada que no se puede convertir en pedido** (sin metadatos, importes que no cuadran): alerta `stripe-webhook` y respuesta 200, porque reintentar no lo arregla. Queda para revisión manual en Stripe.
+- **Packaging:** solo se descuenta si se envía al menos un producto. Si el pedido nace cancelado, el packaging no sale del almacén.
+- **Aviso a la tienda:** va a los «emails de avisos» de Configuración y, si no hay, al email de contacto. Sin ninguno de los dos, no se envía.
+- **E2E sin `stripe listen`:** la prueba paga de verdad en el *sandbox* y después entrega ella misma el evento `checkout.session.completed` **firmado** con el secreto del entorno (dos veces, para comprobar la idempotencia). El servidor lee la sesión real de Stripe. Es lo mismo que haría `stripe listen`, sin instalar la CLI en el CI. En local, `stripe listen` sigue sirviendo para probar a mano.
+- **Métricas:** no se añaden `orders.created` ni `webhook.duration` (el proyecto no tiene aún métricas propias); los fallos se ven en las alertas y en los registros.
+- **Limpieza:** los `stripe_events` de más de 90 días se borran en la tarea de los emails (`/api/email/process`).

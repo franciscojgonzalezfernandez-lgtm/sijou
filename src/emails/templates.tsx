@@ -121,6 +121,228 @@ function adminPasswordReset({ settings, data }: TemplateContext): ComposedEmail 
   };
 }
 
+/** What the order emails are composed from: a snapshot saved when the order is created (F-033). */
+export interface OrderEmailData {
+  number: string;
+  cancelled: boolean;
+  lines: { name: string; quantity: number; amount: number; refunded: boolean }[];
+  /** Rappen. */
+  subtotal: number;
+  discount: number;
+  packaging: number;
+  shipping: number;
+  total: number;
+  refunded: number;
+  shippingName: string;
+  address: string[];
+  email: string;
+}
+
+const REGION: Record<Locale, string> = { en: "en-CH", de: "de-CH", es: "es-CH" };
+const chf = (rappen: number, locale: Locale) =>
+  new Intl.NumberFormat(REGION[locale], { style: "currency", currency: "CHF" }).format(
+    rappen / 100,
+  );
+
+/** Stored JSON is not trusted to have its shape: anything missing becomes empty. */
+function orderData(data: Record<string, unknown>): OrderEmailData {
+  const number = (key: string) => (typeof data[key] === "number" ? data[key] : 0);
+  const string = (key: string) => (typeof data[key] === "string" ? data[key] : "");
+  const lines = Array.isArray(data.lines) ? (data.lines as OrderEmailData["lines"]) : [];
+  return {
+    number: string("number"),
+    cancelled: data.cancelled === true,
+    lines: lines.filter((line) => typeof line === "object" && line !== null),
+    subtotal: number("subtotal"),
+    discount: number("discount"),
+    packaging: number("packaging"),
+    shipping: number("shipping"),
+    total: number("total"),
+    refunded: number("refunded"),
+    shippingName: string("shippingName"),
+    address: Array.isArray(data.address) ? data.address.map(String) : [],
+    email: string("email"),
+  };
+}
+
+const row = { ...paragraph, margin: "0 0 6px" };
+const strong = { ...row, fontWeight: 600 };
+
+function OrderLines({
+  order,
+  locale,
+  labels,
+}: {
+  order: OrderEmailData;
+  locale: Locale;
+  labels: {
+    refunded: string;
+    subtotal: string;
+    discount: string;
+    packaging: string;
+    shipping: string;
+    free: string;
+    total: string;
+    refundedTotal: string;
+  };
+}) {
+  return (
+    <>
+      {order.lines.map((line, index) => (
+        <Text key={index} style={row}>
+          {line.quantity} × {line.name} · {chf(line.amount, locale)}
+          {line.refunded ? ` · ${labels.refunded}` : ""}
+        </Text>
+      ))}
+      <Text style={{ ...row, marginTop: "16px" }}>
+        {labels.subtotal}: {chf(order.subtotal, locale)}
+      </Text>
+      {order.discount > 0 && (
+        <Text style={row}>
+          {labels.discount}: −{chf(order.discount, locale)}
+        </Text>
+      )}
+      {order.packaging > 0 && (
+        <Text style={row}>
+          {labels.packaging}: {chf(order.packaging, locale)}
+        </Text>
+      )}
+      <Text style={row}>
+        {labels.shipping}: {order.shipping === 0 ? labels.free : chf(order.shipping, locale)}
+      </Text>
+      <Text style={strong}>
+        {labels.total}: {chf(order.total, locale)}
+      </Text>
+      {order.refunded > 0 && (
+        <Text style={strong}>
+          {labels.refundedTotal}: {chf(order.refunded, locale)}
+        </Text>
+      )}
+    </>
+  );
+}
+
+/** F-033 CA-5, CA-6: the customer's confirmation, with what ran out of stock and was refunded. */
+function orderConfirmation({ locale, settings, data }: TemplateContext): ComposedEmail {
+  const t = translator(locale);
+  const order = orderData(data);
+  const subject = order.cancelled
+    ? t("orderCancelledSubject", { number: order.number })
+    : t("orderSubject", { number: order.number, store: settings.storeName });
+  const intro = order.cancelled
+    ? t("orderCancelledIntro", { amount: chf(order.refunded, locale) })
+    : t("orderIntro");
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang={locale}
+        title={subject}
+        preview={intro}
+        texts={layoutTexts(locale, settings)}
+        address={settings.impressumAddress}
+      >
+        <Heading as="h1" style={heading}>
+          {order.cancelled ? t("orderCancelledHeading") : t("orderHeading")}
+        </Heading>
+        <Text style={paragraph}>{t("orderNumber", { number: order.number })}</Text>
+        <Text style={paragraph}>{intro}</Text>
+        {!order.cancelled && order.refunded > 0 && (
+          <Text style={paragraph}>
+            {t("orderShortage", { amount: chf(order.refunded, locale) })}
+          </Text>
+        )}
+        <OrderLines
+          order={order}
+          locale={locale}
+          labels={{
+            refunded: t("orderLineRefunded"),
+            subtotal: t("orderSubtotal"),
+            discount: t("orderDiscount"),
+            packaging: t("orderPackaging"),
+            shipping: t("orderShipping"),
+            free: t("orderFree"),
+            total: t("orderTotal"),
+            refundedTotal: t("orderRefundedTotal"),
+          }}
+        />
+        {!order.cancelled && (
+          <>
+            <Text style={{ ...strong, marginTop: "24px" }}>{t("orderShipTo")}</Text>
+            <Text style={row}>{order.shippingName}</Text>
+            {order.address.map((line, index) => (
+              <Text key={index} style={row}>
+                {line}
+              </Text>
+            ))}
+          </>
+        )}
+      </EmailLayout>
+    ),
+  };
+}
+
+/** F-033 CA-6: the shop's notice of a new order, in Spanish like the panel (constitution VIII). */
+function orderNewAdmin({ settings, data }: TemplateContext): ComposedEmail {
+  const order = orderData(data);
+  const subject = order.cancelled
+    ? `Pedido ${order.number} cancelado: sin stock, reembolsado`
+    : `Pedido nuevo ${order.number} · ${chf(order.total, "es")}`;
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang="es"
+        title={subject}
+        preview={`${order.shippingName} · ${order.email}`}
+        texts={{
+          brand: "Sijôu",
+          footerWhy: `Recibes este email porque eres la dirección de avisos de ${settings.storeName}.`,
+          footerContact: "El pedido completo está en el panel, en Ventas → Pedidos.",
+        }}
+        address={null}
+      >
+        <Heading as="h1" style={heading}>
+          {order.cancelled ? "Pedido cancelado por falta de stock" : "Pedido nuevo"}
+        </Heading>
+        <Text style={paragraph}>
+          {order.number} · {order.shippingName} · {order.email}
+        </Text>
+        {order.refunded > 0 && (
+          <Text style={paragraph}>
+            Faltaba stock: se han devuelto {chf(order.refunded, "es")} al cliente por Stripe.
+          </Text>
+        )}
+        <OrderLines
+          order={order}
+          locale="es"
+          labels={{
+            refunded: "sin stock, reembolsada",
+            subtotal: "Subtotal",
+            discount: "Descuentos",
+            packaging: "Packaging",
+            shipping: "Envío",
+            free: "gratis",
+            total: "Total cobrado",
+            refundedTotal: "Reembolsado",
+          }}
+        />
+        {!order.cancelled && (
+          <>
+            <Text style={{ ...strong, marginTop: "24px" }}>Enviar a</Text>
+            <Text style={row}>{order.shippingName}</Text>
+            {order.address.map((line, index) => (
+              <Text key={index} style={row}>
+                {line}
+              </Text>
+            ))}
+          </>
+        )}
+      </EmailLayout>
+    ),
+  };
+}
+
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 const pre = { ...paragraph, whiteSpace: "pre-line" as const };
 
@@ -199,4 +421,6 @@ export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => Compose
   "admin-password-reset": adminPasswordReset,
   "contact-message": contactMessage,
   "contact-received": contactReceived,
+  "order-confirmation": orderConfirmation,
+  "order-new-admin": orderNewAdmin,
 };

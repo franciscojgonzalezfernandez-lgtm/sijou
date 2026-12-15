@@ -4,6 +4,7 @@ import { getPayload } from "payload";
 
 import { isCronAuthorized } from "@/domain/email/cron";
 import { processOutbox, purgeOld } from "@/lib/email/outbox";
+import { purgeStripeEvents } from "@/lib/orders";
 
 export const maxDuration = 60;
 
@@ -29,5 +30,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     if (batch.processed < BATCH || Date.now() - started > BUDGET_MS) break;
   }
   const purged = await purgeOld(payload);
-  return Response.json({ ...total, purged });
+  // F-033: old Stripe event ids go in the same daily pass.
+  const events = await purgeStripeEvents(payload);
+  return Response.json({ ...total, purged, events });
 }

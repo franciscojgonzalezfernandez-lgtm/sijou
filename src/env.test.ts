@@ -19,6 +19,31 @@ describe("parseServerEnv", () => {
     expect(() => parseServerEnv({ ...valid, SENTRY_DSN: "not a dsn" })).toThrow(/SENTRY_DSN: /);
   });
 
+  it("F-032 CA-10: Stripe keys are optional, and a live key outside production stops the start", () => {
+    const key = (kind: string, mode: string) => [kind, mode, "abc"].join("_");
+    const test = {
+      STRIPE_SECRET_KEY: key("rk", "test"),
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: key("pk", "test"),
+      STRIPE_WEBHOOK_SECRET: "whsec_abc",
+    };
+    expect(parseServerEnv({ ...valid, ...test })).toEqual({ ...valid, ...test });
+    expect(parseServerEnv({ ...valid, STRIPE_SECRET_KEY: "", STRIPE_WEBHOOK_SECRET: "" })).toEqual(
+      valid,
+    );
+    const live = {
+      STRIPE_SECRET_KEY: key("rk", "live"),
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: key("pk", "live"),
+    };
+    expect(() => parseServerEnv({ ...valid, ...live, VERCEL_ENV: "development" })).toThrow(
+      /STRIPE_SECRET_KEY: is a live key/,
+    );
+    expect(() => parseServerEnv({ ...valid, ...live })).toThrow(/STRIPE_SECRET_KEY/);
+    expect(parseServerEnv({ ...valid, ...live, VERCEL_ENV: "production" })).toMatchObject(live);
+    expect(() => parseServerEnv({ ...valid, STRIPE_SECRET_KEY: key("rk", "test") })).toThrow(
+      /NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: missing/,
+    );
+  });
+
   it("CA-6: names the missing variable", () => {
     const { PAYLOAD_SECRET: _omit, ...rest } = valid;
     expect(() => parseServerEnv(rest)).toThrow(/PAYLOAD_SECRET: missing/);

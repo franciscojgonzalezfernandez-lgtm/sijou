@@ -36,6 +36,13 @@ export const routing = defineRouting({
     "/cart": { en: "/cart", de: "/warenkorb", es: "/carrito" },
     // F-052
     "/contact": { en: "/contact", de: "/kontakt", es: "/contacto" },
+    // F-032: the payment page and where a finished payment lands.
+    "/checkout": { en: "/checkout", de: "/kasse", es: "/pago" },
+    "/checkout/confirmation": {
+      en: "/checkout/confirmation",
+      de: "/kasse/bestaetigung",
+      es: "/pago/confirmacion",
+    },
     // F-010 D-3: translated segment, translated slug from the database.
     "/products/[slug]": {
       en: "/products/[slug]",
