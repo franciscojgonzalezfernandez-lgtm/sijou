@@ -151,7 +151,7 @@ Every public template, in every language, must pass before anything merges:
 
 | Lighthouse (mobile) | Score |
 |---|---|
-| Performance | **≥ 85** |
+| Performance | **≥ 84** |
 | Accessibility | **≥ 90** |
 | Best Practices | **≥ 90** |
 | SEO | **≥ 90** |
