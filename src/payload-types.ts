@@ -76,6 +76,8 @@ export interface Config {
     promotions: Promotion;
     'discount-codes': DiscountCode;
     'discount-code-uses': DiscountCodeus;
+    pages: Page;
+    ingredients: Ingredient;
     media: Media;
     users: User;
     'audit-log': AuditLog;
@@ -101,6 +103,8 @@ export interface Config {
     promotions: PromotionsSelect<false> | PromotionsSelect<true>;
     'discount-codes': DiscountCodesSelect<false> | DiscountCodesSelect<true>;
     'discount-code-uses': DiscountCodeUsesSelect<false> | DiscountCodeUsesSelect<true>;
+    pages: PagesSelect<false> | PagesSelect<true>;
+    ingredients: IngredientsSelect<false> | IngredientsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
@@ -621,6 +625,117 @@ export interface DiscountCodeus {
   usedAt: string;
 }
 /**
+ * Escribe primero en español. Guarda el borrador, míralo con «Vista previa» y publícalo cuando esté en los 3 idiomas.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages".
+ */
+export interface Page {
+  id: number;
+  /**
+   * Solo se ve en la tienda si está publicado. Para publicar, completa los 3 idiomas.
+   */
+  status: 'draft' | 'published';
+  /**
+   * El glosario muestra los «Ingredientes» publicados.
+   */
+  kind: 'text' | 'faq' | 'glossary';
+  showInMenu?: boolean | null;
+  showInFooter?: boolean | null;
+  /**
+   * En el menú y el pie, menor primero.
+   */
+  position: number;
+  name: string;
+  /**
+   * Se genera a partir del nombre si lo dejas vacío. Una por idioma.
+   */
+  slug?: string | null;
+  /**
+   * Opcional. Su texto alternativo es el de la foto, en cada idioma.
+   */
+  headerImage?: (number | null) | Media;
+  /**
+   * Escribe «/» para añadir títulos, listas, citas o fotos.
+   */
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * Arrástralas para ordenarlas. Se muestran como desplegables.
+   */
+  questions?:
+    | {
+        question?: string | null;
+        answer?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        id?: string | null;
+      }[]
+    | null;
+  seo?: {
+    /**
+     * Si lo dejas vacío, se usa el título.
+     */
+    title?: string | null;
+    /**
+     * Si la dejas vacía, se usa el primer párrafo del texto.
+     */
+    description?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Las entradas publicadas salen en la página de tipo «Glosario de ingredientes».
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ingredients".
+ */
+export interface Ingredient {
+  id: number;
+  /**
+   * Solo se ve en la tienda si está publicado. Para publicar, completa los 3 idiomas.
+   */
+  status: 'draft' | 'published';
+  name: string;
+  /**
+   * Opcional. Es el mismo en todos los idiomas.
+   */
+  inci?: string | null;
+  properties?: string | null;
+  /**
+   * En la tienda solo se enlazan los publicados.
+   */
+  products?: (number | Product)[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
@@ -660,7 +775,17 @@ export interface AuditLog {
    */
   actorEmail?: string | null;
   actorId?: number | null;
-  entity: 'products' | 'variants' | 'lots' | 'promotions' | 'settings' | 'home' | 'announcement' | 'shipping';
+  entity:
+    | 'products'
+    | 'variants'
+    | 'lots'
+    | 'promotions'
+    | 'settings'
+    | 'home'
+    | 'announcement'
+    | 'shipping'
+    | 'pages'
+    | 'ingredients';
   entityId?: string | null;
   entityLabel?: string | null;
   action: 'create' | 'update' | 'delete' | 'status';
@@ -681,7 +806,7 @@ export interface AuditLog {
  */
 export interface SlugHistory {
   id: number;
-  kind: 'product' | 'category' | 'collection';
+  kind: 'product' | 'category' | 'collection' | 'page';
   locale: string;
   slug: string;
   doc: number;
@@ -781,6 +906,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'discount-code-uses';
         value: number | DiscountCodeus;
+      } | null)
+    | ({
+        relationTo: 'pages';
+        value: number | Page;
+      } | null)
+    | ({
+        relationTo: 'ingredients';
+        value: number | Ingredient;
       } | null)
     | ({
         relationTo: 'media';
@@ -1038,6 +1171,49 @@ export interface DiscountCodeUsesSelect<T extends boolean = true> {
   customer?: T;
   order?: T;
   usedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages_select".
+ */
+export interface PagesSelect<T extends boolean = true> {
+  status?: T;
+  kind?: T;
+  showInMenu?: T;
+  showInFooter?: T;
+  position?: T;
+  name?: T;
+  slug?: T;
+  headerImage?: T;
+  content?: T;
+  questions?:
+    | T
+    | {
+        question?: T;
+        answer?: T;
+        id?: T;
+      };
+  seo?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ingredients_select".
+ */
+export interface IngredientsSelect<T extends boolean = true> {
+  status?: T;
+  name?: T;
+  inci?: T;
+  properties?: T;
+  products?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1440,10 +1616,6 @@ export interface Setting {
    */
   featuredCollection?: (number | null) | ProductCollection;
   /**
-   * Lo que cae o flota detrás de toda la tienda. La automática cambia sola el 21 de marzo, el 21 de junio, el 23 de septiembre y el 21 de diciembre.
-   */
-  season: 'auto' | 'autumn' | 'winter' | 'spring' | 'summer' | 'off';
-  /**
    * Se avisa cuando una variante baja de estas unidades.
    */
   lowStockThreshold?: number | null;
@@ -1597,7 +1769,6 @@ export interface SettingsSelect<T extends boolean = true> {
   contactEmail?: T;
   impressumAddress?: T;
   featuredCollection?: T;
-  season?: T;
   lowStockThreshold?: T;
   offerDaysBeforeExpiry?: T;
   expiryWarningDays?: T;

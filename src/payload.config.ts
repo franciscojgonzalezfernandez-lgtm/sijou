@@ -10,6 +10,7 @@ import sharp from "sharp";
 import { AccessibleNameFeature } from "./components/admin/lexical-accessible-name/server";
 import { AuditLog } from "./collections/AuditLog";
 import { Categories } from "./collections/Categories";
+import { Ingredients } from "./collections/Ingredients";
 import { Lots } from "./collections/Lots";
 import { StockMovements } from "./collections/StockMovements";
 import { DiscountCodes, DiscountCodeUses } from "./collections/DiscountCodes";
@@ -17,6 +18,7 @@ import { Emails } from "./collections/Emails";
 import { Promotions } from "./collections/Promotions";
 import { ProductCollections } from "./collections/ProductCollections";
 import { Media } from "./collections/Media";
+import { Pages } from "./collections/Pages";
 import { Products } from "./collections/Products";
 import { Users } from "./collections/Users";
 import { Variants } from "./collections/Variants";
@@ -70,6 +72,8 @@ export default buildConfig({
     Promotions,
     DiscountCodes,
     DiscountCodeUses,
+    Pages,
+    Ingredients,
     Media,
     Users,
     AuditLog,

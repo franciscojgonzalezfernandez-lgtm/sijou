@@ -25,6 +25,8 @@ import { responsiveImage, type ResponsiveImage } from "@/domain/products/images"
 import { locales, type Locale } from "@/i18n/locales";
 import type { Media } from "@/payload-types";
 
+import { getPageLinks } from "./pages";
+
 interface Taxonomy {
   name: string;
   description: SerializedEditorState | null;
@@ -254,7 +256,8 @@ export async function getMenu(locale: Locale): Promise<Menu> {
   cacheTag(CATALOG_TAG);
 
   const payload = await getPayload({ config });
-  const [tree, { docs }] = await Promise.all([
+  const [pages, tree, { docs }] = await Promise.all([
+    getPageLinks(locale),
     categoryTree(payload),
     payload.find({
       collection: "product-collections",
@@ -281,5 +284,5 @@ export async function getMenu(locale: Locale): Promise<Menu> {
     const seconds = Math.min(...changes);
     cacheLife({ stale: seconds, revalidate: seconds, expire: seconds + 1 });
   }
-  return buildMenu(tree, docs, locale, now);
+  return { ...buildMenu(tree, docs, locale, now), pages: pages.filter((p) => p.showInMenu) };
 }

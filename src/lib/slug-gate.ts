@@ -55,9 +55,9 @@ export function oldSlugs(
   });
 }
 
-const TABLES = { product: "products", collection: "product_collections" } as const;
+const TABLES = { product: "products", collection: "product_collections", page: "pages" } as const;
 
-/** The current slug in `locale` of the product or collection an old `slug` belonged to. */
+/** The current slug in `locale` of the product, collection or page an old `slug` belonged to. */
 export async function currentSlug(
   kind: keyof typeof TABLES,
   locale: Locale,
@@ -81,6 +81,18 @@ export function collectionExists(locale: Locale, slug: string): Promise<boolean>
   return remembered(`collection?${locale}/${slug}`, true, async () => {
     const { rowCount } = await db().query(
       "SELECT 1 FROM product_collections_locales WHERE _locale = $1 AND slug = $2 LIMIT 1",
+      [locale, slug],
+    );
+    return (rowCount ?? 0) > 0;
+  });
+}
+
+/** F-050: true when `slug` is a published page's slug now in `locale`. */
+export function pageExists(locale: Locale, slug: string): Promise<boolean> {
+  return remembered(`page?${locale}/${slug}`, true, async () => {
+    const { rowCount } = await db().query(
+      `SELECT 1 FROM pages_locales l JOIN pages p ON p.id = l._parent_id
+       WHERE l._locale = $1 AND l.slug = $2 AND p.status = 'published' LIMIT 1`,
       [locale, slug],
     );
     return (rowCount ?? 0) > 0;

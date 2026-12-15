@@ -11,6 +11,8 @@ export const AUDITED_ENTITIES = {
   home: "Portada",
   announcement: "Barra de avisos",
   shipping: "Envíos",
+  pages: "Página",
+  ingredients: "Ingrediente",
 } as const;
 
 export type AuditedEntity = keyof typeof AUDITED_ENTITIES;

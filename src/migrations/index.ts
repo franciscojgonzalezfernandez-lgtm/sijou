@@ -15,7 +15,7 @@ import * as migration_20261204_223908_add_home from './20261204_223908_add_home'
 import * as migration_20261205_175259_add_seo_og_slug_history from './20261205_175259_add_seo_og_slug_history';
 import * as migration_20261205_190750_add_shipping from './20261205_190750_add_shipping';
 import * as migration_20261206_140306_add_emails from './20261206_140306_add_emails';
-import * as migration_20261214_200212_add_season from './20261214_200212_add_season';
+import * as migration_20261214_230658_add_pages from './20261214_230658_add_pages';
 
 export const migrations = [
   {
@@ -104,8 +104,8 @@ export const migrations = [
     name: '20261206_140306_add_emails',
   },
   {
-    up: migration_20261214_200212_add_season.up,
-    down: migration_20261214_200212_add_season.down,
-    name: '20261214_200212_add_season'
+    up: migration_20261214_230658_add_pages.up,
+    down: migration_20261214_230658_add_pages.down,
+    name: '20261214_230658_add_pages'
   },
 ];

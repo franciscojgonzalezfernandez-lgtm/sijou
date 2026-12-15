@@ -180,7 +180,8 @@
   },
   "Footer": {
     "contact": "Kontakt",
-    "copyright": "© {year} {name}"
+    "copyright": "© {year} {name}",
+    "pages": "Informationen"
   },
   "SearchForm": {
     "label": "Im Shop suchen",
@@ -312,5 +313,12 @@
     "testHeading": "E-Mails funktionieren",
     "testBody": "Wenn Sie das lesen, kann der Shop E-Mails auf Deutsch versenden.",
     "testSentAt": "Gesendet am {date}."
+  },
+  "Pages": {
+    "letters": "Buchstabenindex",
+    "otherLetters": "Weitere",
+    "inci": "INCI: {name}",
+    "foundIn": "Enthalten in:",
+    "glossaryEmpty": "Das Glossar enthält noch keine Inhaltsstoffe."
   }
 }

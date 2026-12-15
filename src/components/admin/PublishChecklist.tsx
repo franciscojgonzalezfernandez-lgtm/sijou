@@ -11,12 +11,12 @@ interface Readiness {
 }
 
 /**
- * "Para publicar" box in the product sidebar (F-010 CA-4): lists, from the server, everything
+ * "Para publicar" box in the sidebar of products (F-010 CA-4), pages and ingredients (F-050): lists, from the server, everything
  * still missing in every language. Refreshes after each save, so the editor always sees the
  * full list instead of a single field error (which phones may never show).
  */
 export function PublishChecklist() {
-  const { id, lastUpdateTime } = useDocumentInfo();
+  const { id, collectionSlug, lastUpdateTime } = useDocumentInfo();
   const { config } = useConfig();
   const headingId = useId();
   const [readiness, setReadiness] = useState<Readiness | null>(null);
@@ -25,7 +25,7 @@ export function PublishChecklist() {
     if (id === undefined || id === null) return;
     const controller = new AbortController();
     // Same-origin path: the admin can be served from a different host than serverURL (previews).
-    fetch(`${config.routes.api}/products/${id}/readiness`, {
+    fetch(`${config.routes.api}/${collectionSlug}/${id}/readiness`, {
       credentials: "include",
       signal: controller.signal,
     })
@@ -35,7 +35,7 @@ export function PublishChecklist() {
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [config.routes.api, id, lastUpdateTime]);
+  }, [config.routes.api, collectionSlug, id, lastUpdateTime]);
 
   return (
     <section className="publish-checklist" aria-labelledby={headingId}>

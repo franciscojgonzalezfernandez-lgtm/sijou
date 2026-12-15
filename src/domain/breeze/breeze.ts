@@ -1,18 +1,18 @@
 /**
- * "Brisa" motion (F-027, F-028): the wind and what it carries in each season. Pure and frame-rate
+ * "Brisa" motion (F-027): the wind and the olive leaves it carries. Pure and frame-rate
  * independent (every step takes the elapsed seconds); the engine only draws the result.
  */
 
 /** A source of numbers in [0, 1). `Math.random` in the browser, a fixed sequence in tests. */
 export type Random = () => number;
 
-/** CA-1: at most this many particles on narrow screens, and on the rest. */
-export const MAX_PARTICLES = { narrow: 9, wide: 16 } as const;
+/** CA-1: at most this many leaves on narrow screens, and on the rest. */
+export const MAX_LEAVES = { narrow: 9, wide: 16 } as const;
 /** Below this viewport width (px) the screen counts as narrow. */
 export const NARROW_WIDTH = 700;
 
-export function particleCount(viewportWidth: number): number {
-  return viewportWidth < NARROW_WIDTH ? MAX_PARTICLES.narrow : MAX_PARTICLES.wide;
+export function leafCount(viewportWidth: number): number {
+  return viewportWidth < NARROW_WIDTH ? MAX_LEAVES.narrow : MAX_LEAVES.wide;
 }
 
 /** CA-5 and edge case: no motion when the visitor asks for less motion or to save data. */
@@ -57,17 +57,17 @@ export function stepWind(wind: Wind, dt: number, random: Random): number {
   return 0.55 + swell + wind.gust;
 }
 
-/** One thing the wind carries (a leaf, a snowflake, a flower, a mote of light), in CSS pixels. */
-export interface Particle {
+/** One falling leaf, in CSS pixels. */
+export interface Leaf {
   x: number;
   y: number;
-  /** Depth in [0.35, 1]: nearer particles are bigger, faster and more opaque. */
+  /** Depth in [0.35, 1]: nearer leaves are bigger, faster and more opaque. */
   depth: number;
   vx: number;
   /** Rotation in the screen plane (radians) and its speed. */
   rotation: number;
   spin: number;
-  /** Phase of the tumble around the particle's own axis and its speed. */
+  /** Phase of the tumble around the leaf's own axis and its speed. */
   flip: number;
   flipSpeed: number;
   /** Phase of the side-to-side drift. */
@@ -77,41 +77,18 @@ export interface Particle {
   opacity: number;
 }
 
-/** How a season's particles move (F-028 CA-3). Speeds in px/s; nearer particles add `depth…`. */
-export interface Motion {
-  /** Downward speed; negative rises. */
-  fall: number;
-  depthFall: number;
-  /** How much the fall slows and quickens. */
-  bob: number;
-  /** How far the wind carries them, and their own side-to-side drift. */
-  carry: number;
-  drift: number;
-  /** Turning, 1 = an olive leaf. */
-  spin: number;
-}
-
-/** How far past an edge a particle may go before it re-enters (its size plus a margin). */
+export const LEAF_COLORS = 6;
+/** How far past an edge a leaf may go before it re-enters (its size plus a margin). */
 export const EDGE = 60;
 
 /**
- * A new particle in one of `colors` colours. `scattered` places it anywhere on screen (first
- * frame); otherwise it starts just past the edge it comes from (the top, or the bottom when it
- * rises), shifted upwind so the wind carries it across.
+ * A new leaf. `scattered` places it anywhere on screen (first frame); otherwise it starts just
+ * above the top, shifted upwind so the wind carries it across.
  */
-export function spawnParticle(
-  width: number,
-  height: number,
-  random: Random,
-  scattered: boolean,
-  colors: number,
-  rises = false,
-): Particle {
-  const outside = () => 30 + random() * 120;
-  const entry = () => (rises ? height + outside() : -outside());
+export function spawnLeaf(width: number, height: number, random: Random, scattered: boolean): Leaf {
   return {
     x: scattered ? random() * width : -0.3 * width + random() * width * 1.1,
-    y: scattered ? random() * height : entry(),
+    y: scattered ? random() * height : -30 - random() * 120,
     depth: 0.35 + random() * 0.65,
     vx: 0,
     rotation: random() * Math.PI * 2,
@@ -119,37 +96,31 @@ export function spawnParticle(
     flip: random() * Math.PI * 2,
     flipSpeed: 1.2 + random() * 2.2,
     sway: random() * Math.PI * 2,
-    color: Math.floor(random() * colors),
+    color: Math.floor(random() * LEAF_COLORS),
     opacity: 0.55 + random() * 0.35,
   };
 }
 
-/** Moves a particle by `dt` seconds in a wind of strength `wind`; it re-enters when it leaves. */
-export function stepParticle(
-  particle: Particle,
+/** Moves a leaf by `dt` seconds in a wind of strength `wind`; it re-enters when it leaves. */
+export function stepLeaf(
+  leaf: Leaf,
   dt: number,
   wind: number,
   width: number,
   height: number,
   random: Random,
-  motion: Motion,
-  colors: number,
 ): void {
-  const { depth } = particle;
-  const target = (wind * motion.carry + Math.sin(particle.sway) * motion.drift) * depth;
-  particle.vx += (target - particle.vx) * Math.min(1, dt * 1.3);
-  const vy = motion.fall + motion.depthFall * depth + Math.cos(particle.sway * 0.6) * motion.bob;
-  particle.sway += dt * (0.9 + depth * 0.6);
-  particle.flip += dt * particle.flipSpeed;
-  particle.rotation += (particle.spin + particle.vx * 0.004) * motion.spin * dt;
-  particle.x += particle.vx * dt;
-  particle.y += vy * dt;
-  const rises = motion.fall < 0;
-  if (rises ? particle.y < -EDGE : particle.y > height + EDGE) {
-    Object.assign(particle, spawnParticle(width, height, random, false, colors, rises));
-  }
-  if (particle.x > width + EDGE) particle.x = -EDGE;
-  else if (particle.x < -EDGE) particle.x = width + EDGE;
+  const target = wind * 70 * leaf.depth + Math.sin(leaf.sway) * 28 * leaf.depth;
+  leaf.vx += (target - leaf.vx) * Math.min(1, dt * 1.3);
+  const vy = 26 + 34 * leaf.depth + Math.cos(leaf.sway * 0.6) * 10;
+  leaf.sway += dt * (0.9 + leaf.depth * 0.6);
+  leaf.flip += dt * leaf.flipSpeed;
+  leaf.rotation += (leaf.spin + leaf.vx * 0.004) * dt;
+  leaf.x += leaf.vx * dt;
+  leaf.y += vy * dt;
+  if (leaf.y > height + EDGE) Object.assign(leaf, spawnLeaf(width, height, random, false));
+  if (leaf.x > width + EDGE) leaf.x = -EDGE;
+  else if (leaf.x < -EDGE) leaf.x = width + EDGE;
 }
 
 /**

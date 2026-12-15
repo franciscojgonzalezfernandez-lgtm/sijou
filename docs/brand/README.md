@@ -33,12 +33,7 @@ Resumen de la presentación de marca que entregó la clienta (24-11-2026) y de l
 - **Color** con moderación: el lino domina, el oliva marca las acciones y los titulares, el marrón tierra aparece en pocos detalles (promociones, etiquetas, foco).
 - **Iconos** de trazo fino (1,5 px), sin relleno.
 - **Movimiento «Brisa»** (elegido por la clienta el 30-11-2026 entre Sereno, Brisa e Inmersivo; [F-027](../../specs/F-027-movimiento-brisa/spec.md)): la naturaleza en movimiento, con calma.
-  - Detrás del contenido, un viento suave con alguna ráfaga lleva lo propio de cada estación. Poco: 9 elementos en el móvil y 16 en pantallas grandes. La estación se elige en el panel, sigue el calendario o se quita ([F-028](../../specs/F-028-animacion-estacional/spec.md)):
-    - **Otoño:** hojas de olivo, en los verdes y el oro viejo de la marca.
-    - **Invierno:** copos en azul hielo; el blanco solo se perdería sobre el lino.
-    - **Primavera:** la más colorida: flores y pétalos en rosa, coral, lavanda, amarillo y crema, con alguna hoja verde.
-    - **Verano:** motas de luz cálida (miel, oro, ámbar) que suben despacio.
-  - Sobre el borde del pie reposa un poco de lo que cae (hojas, una capa fina de nieve o flores), quieto y en su propia franja, sin tapar nada. En verano, nada.
+  - Hojas de olivo, en los colores de la marca, caen detrás del contenido con un viento suave y alguna ráfaga. Pocas: 9 en el móvil y 16 en pantallas grandes.
   - En la portada, la rama del logotipo se dibuja al cargar y luego se mece con el mismo viento; detrás, sombras de hojas difuminadas, como luz de tarde entre ramas.
   - Las tarjetas de producto suben a su sitio al entrar en pantalla.
   - Los controles siguen con fundidos cortos (150–200 ms). El texto nunca se funde: solo se desplaza o se descubre.

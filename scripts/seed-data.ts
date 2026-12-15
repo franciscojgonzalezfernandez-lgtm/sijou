@@ -61,6 +61,46 @@ export const seedTaxonomy = {
   },
 } as const;
 
+/** F-050: one published page of each kind, and an ingredient for the glossary. */
+export const seedPages = {
+  about: {
+    name: { es: "Sobre nosotros (muestra)", en: "About us (sample)", de: "Über uns (Muster)" },
+    slug: { es: "muestra-nosotros", en: "sample-about", de: "muster-ueber-uns" },
+    text: {
+      es: "Cosmética natural hecha a mano en pequeños lotes.",
+      en: "Natural cosmetics made by hand in small batches.",
+      de: "Naturkosmetik, von Hand in kleinen Chargen hergestellt.",
+    },
+  },
+  faq: {
+    name: { es: "Preguntas (muestra)", en: "Questions (sample)", de: "Fragen (Muster)" },
+    slug: { es: "muestra-preguntas", en: "sample-questions", de: "muster-fragen" },
+    question: {
+      es: "¿Cómo se conserva una crema?",
+      en: "How should a cream be stored?",
+      de: "Wie bewahre ich eine Creme auf?",
+    },
+    answer: {
+      es: "Bien cerrada, en un lugar fresco y sin luz directa.",
+      en: "Tightly closed, in a cool place away from direct light.",
+      de: "Gut verschlossen, kühl und ohne direktes Licht.",
+    },
+  },
+  glossary: {
+    name: { es: "Glosario (muestra)", en: "Glossary (sample)", de: "Glossar (Muster)" },
+    slug: { es: "muestra-glosario", en: "sample-glossary", de: "muster-glossar" },
+  },
+  ingredient: {
+    inci: "Lavandula Angustifolia Oil",
+    name: { es: "Aceite de lavanda", en: "Lavender oil", de: "Lavendelöl" },
+    properties: {
+      es: "Aporta un aroma floral y fresco.",
+      en: "Gives a fresh, floral scent.",
+      de: "Verleiht einen frischen, blumigen Duft.",
+    },
+  },
+} as const;
+
 /** Storefront paths of the sample category and collection in each language (F-012). */
 export const seedCategoryPaths = {
   en: `/en/${seedTaxonomy.category.slug.en}`,

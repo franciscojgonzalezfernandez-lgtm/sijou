@@ -180,7 +180,8 @@
   },
   "Footer": {
     "contact": "Contact",
-    "copyright": "© {year} {name}"
+    "copyright": "© {year} {name}",
+    "pages": "Information"
   },
   "SearchForm": {
     "label": "Search the shop",
@@ -312,5 +313,12 @@
     "testHeading": "Emails are working",
     "testBody": "If you can read this, the shop can send emails in English.",
     "testSentAt": "Sent on {date}."
+  },
+  "Pages": {
+    "letters": "Index by letter",
+    "otherLetters": "Other",
+    "inci": "INCI: {name}",
+    "foundIn": "You will find it in:",
+    "glossaryEmpty": "There are no ingredients in the glossary yet."
   }
 }

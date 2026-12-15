@@ -2,7 +2,6 @@ import { revalidateTag } from "next/cache";
 import type { GlobalConfig } from "payload";
 
 import { auditGlobalHooks } from "@/collections/audit";
-import { SEASON_SETTINGS, type SeasonSetting } from "@/domain/season/season";
 import {
   alertEmailsError,
   DEFAULT_SETTINGS,
@@ -10,16 +9,6 @@ import {
   isValidEmail,
   MAX_ALERT_EMAILS,
 } from "@/domain/settings/settings";
-
-/** The admin's names for the options of F-028 CA-1. */
-const SEASON_LABELS: Record<SeasonSetting, string> = {
-  auto: "Automática (según el calendario)",
-  autumn: "Otoño",
-  winter: "Invierno",
-  spring: "Primavera",
-  summer: "Verano",
-  off: "Sin animación",
-};
 
 /** Cache tag for `getSettings()`. */
 export const SETTINGS_TAG = "settings";
@@ -90,25 +79,6 @@ export const Settings: GlobalConfig = {
                 description:
                   "Sus productos salen en la página «Destacados» del menú. Vacía = la página dice que no hay destacados.",
                 components: { Field: "/components/admin/NativeRelationship#NativeRelationship" },
-              },
-            },
-          ],
-        },
-        {
-          label: "Apariencia",
-          fields: [
-            {
-              // F-028 CA-1.
-              name: "season",
-              type: "select",
-              label: "Animación de temporada",
-              required: true,
-              defaultValue: DEFAULT_SETTINGS.season,
-              options: SEASON_SETTINGS.map((value) => ({ value, label: SEASON_LABELS[value] })),
-              admin: {
-                components: { Field: "/components/admin/NativeSelect#NativeSelect" },
-                description:
-                  "Lo que cae o flota detrás de toda la tienda. La automática cambia sola el 21 de marzo, el 21 de junio, el 23 de septiembre y el 21 de diciembre.",
               },
             },
           ],

@@ -10,7 +10,7 @@ import { adminLoginRedirect, SESSION_COOKIE } from "./lib/admin-gate";
 import { isOutsideAdminVisit } from "./lib/admin-navigation";
 import { isCategoryPath, movedCategoryPath } from "./lib/category-gate";
 import { productRoute } from "./lib/product-gate";
-import { collectionExists, currentSlug } from "./lib/slug-gate";
+import { collectionExists, currentSlug, pageExists } from "./lib/slug-gate";
 
 // F-003 CA-2, CA-3, CA-9: negotiate cookie → Accept-Language → EN and redirect unprefixed paths.
 const intl = createMiddleware(routing);
@@ -45,6 +45,14 @@ const COLLECTIONS = Object.fromEntries(
     routing.pathnames["/collections/[slug]"][locale].split("/")[1] as string,
   ]),
 ) as Record<Locale, string>;
+
+/** First segment of content pages, per language ("/es/paginas/{slug}"). */
+const PAGES = Object.fromEntries(
+  locales.map((locale) => [locale, routing.pathnames["/pages/[slug]"][locale].split("/")[1]]),
+) as Record<Locale, string>;
+
+/** Set by Next while an admin previews a draft; the page itself checks that it is genuine. */
+const DRAFT_MODE_COOKIE = "__prerender_bypass";
 
 const pathOf = (locale: Locale, segments: readonly string[]) =>
   `/${locale}/${segments.map(encodeURIComponent).join("/")}`;
@@ -137,6 +145,16 @@ export default async function proxy(request: NextRequest) {
           pathOf(first, [COLLECTIONS[first], current, ...rest.slice(2).map(decoded)]),
         );
       }
+      return NextResponse.rewrite(new URL(`/${first}/404`, request.url));
+    }
+  }
+  // F-050: an unknown or unpublished page is a real 404 and an old slug moves to the current one,
+  // except while an admin previews a draft (CA-6).
+  if (isLocale(first) && rest[0] === PAGES[first] && !request.cookies.has(DRAFT_MODE_COOKIE)) {
+    const slug = decoded(rest[1] ?? "");
+    if (rest.length !== 2 || !(await pageExists(first, slug))) {
+      const current = rest.length === 2 ? await currentSlug("page", first, slug) : null;
+      if (current) return moved(request, pathOf(first, [PAGES[first], current]));
       return NextResponse.rewrite(new URL(`/${first}/404`, request.url));
     }
   }

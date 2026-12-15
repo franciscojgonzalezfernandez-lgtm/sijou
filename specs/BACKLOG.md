@@ -72,7 +72,6 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | [F-025](./F-025-seo-tecnico/spec.md) | **SEO técnico**: metadatos automáticos, canonical, hreflang, sitemaps por idioma, robots, datos estructurados (Product, Offer, Breadcrumb, Article, Organization, FAQ), Open Graph, redirecciones 301 al cambiar un slug | RF-SEO-01…07 | F-021, F-022 | P0 |✅ |
 | F-026 | **Diseño visual de la tienda**: aplicar la marca Sijôu (tokens de F-004) a las plantillas públicas (cabecera, pie, inicio, listados, ficha, carrito vacío, 404), composición de las fotos de producto y estados vacíos, sin bajar de Lighthouse (Rendimiento ≥ 85, resto ≥ 90) ni de WCAG 2.2 AA. Va después de F-025 para no alterar el orden natural | RNF-03 | F-004, F-021, F-022, F-024, F-025, N-04 | P0 | ⬜ |
 | [F-027](./F-027-movimiento-brisa/spec.md) | **Dirección de arte: movimiento «Brisa»**: hojas de olivo que caen, rama que se mece con el viento, hero de la portada y tarjetas que aparecen al bajar | RNF-02, RNF-03 | F-004, F-020 | P0 | ✅ |
-| [F-028](./F-028-animacion-estacional/spec.md) | **Animación estacional**: el panel elige Otoño, Invierno, Primavera o Verano y la tienda muestra la animación de esa estación sobre el motor de «Brisa» | RNF-02, RNF-03 | F-018, F-027 | P1 | ✅ |
 
 ## Fase 3 — Compra
 
@@ -99,7 +98,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 
 | ID | Feature | PRD | Depende de | Prio | Estado |
 |---|---|---|---|---|---|
-| [F-050](./F-050-paginas-cms/spec.md) | **Páginas del CMS**: Sobre nosotros, Nuestra filosofía de vida, Preguntas frecuentes, Glosario de ingredientes, páginas legales | RF-CMS-02/04 | F-020 | P0 | 📝 |
+| [F-050](./F-050-paginas-cms/spec.md) | **Páginas del CMS**: Sobre nosotros, Nuestra filosofía de vida, Preguntas frecuentes, Glosario de ingredientes, páginas legales | RF-CMS-02/04 | F-020 | P0 | 🔨 |
 | [F-051](./F-051-blog/spec.md) | **Blog**: artículos en 3 idiomas, categorías, productos enlazados, SEO | RF-CMS-03 | F-050, F-025 | P0 | 📝 |
 | [F-052](./F-052-contacto/spec.md) | **Contacto**: página y formulario con protección antispam (TA-15) | RF-CMS-02 | F-050, F-006 | P0 | 📝 |
 | [F-053](./F-053-cumplimiento-legal/spec.md) | **Cumplimiento legal en la web**: Impressum, condiciones, privacidad, política de cambios y desistimiento, banner de cookies solo si hace falta | PRD §7 | F-050, N-06 | P0 | 📝 |

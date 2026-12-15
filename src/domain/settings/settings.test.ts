@@ -31,7 +31,6 @@ describe("resolveSettings (F-018 CA-1, CA-2)", () => {
         offerDaysBeforeExpiry: 0,
         expiryWarningDays: 14,
         alertEmails: [{ email: "a@example.com" }, { email: " " }, { email: null }],
-        season: "auto",
       }),
     ).toEqual({
       storeName: "Tienda",
@@ -42,7 +41,6 @@ describe("resolveSettings (F-018 CA-1, CA-2)", () => {
       offerDaysBeforeExpiry: 0,
       expiryWarningDays: 14,
       alertEmails: ["a@example.com"],
-      season: "auto",
     });
   });
 

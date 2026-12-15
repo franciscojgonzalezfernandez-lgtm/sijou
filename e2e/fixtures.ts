@@ -103,15 +103,7 @@ export async function expectAccessible(page: Page, exclude: string[] = []): Prom
   await expect(page).toHaveTitle(/\S/);
   const builder = new AxeBuilder({ page }).withTags(AXE_TAGS);
   for (const selector of exclude) builder.exclude(selector);
-  // A Server Action that sets a cookie refreshes the page, and React takes the <title> out for a
-  // moment (F-030). Audit with it in place, and once more if it went away during the audit. A page
-  // that really has no title fails here.
-  const audit = async () => {
-    await expect(page, "the page has a title").toHaveTitle(/\S/);
-    return (await builder.analyze()).violations;
-  };
-  let violations = await audit();
-  if (violations.some((v) => v.id === "document-title")) violations = await audit();
+  const { violations } = await builder.analyze();
   expect(
     violations.map(
       (v) =>

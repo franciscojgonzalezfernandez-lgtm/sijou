@@ -14,6 +14,11 @@ export const collectionHref = (slug: string) => ({
   params: { slug },
 });
 
+export const pageHref = (slug: string) => ({
+  pathname: "/pages/[slug]" as const,
+  params: { slug },
+});
+
 type Href = Parameters<typeof getPathname>[0]["href"];
 
 /** Marks the link to the page being shown (`aria-current="page"`). */

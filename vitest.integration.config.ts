@@ -10,6 +10,8 @@ export default defineConfig({
     },
   },
   test: {
+    // next-intl imports `next/navigation` without an extension, which only a bundler resolves.
+    server: { deps: { inline: ["next-intl"] } },
     include: ["src/**/*.integration.test.ts"],
     environment: "node",
     testTimeout: 30_000,

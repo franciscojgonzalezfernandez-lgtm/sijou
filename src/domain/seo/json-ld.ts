@@ -70,6 +70,19 @@ export function breadcrumbJsonLd(items: readonly { name: string; url: string }[]
   };
 }
 
+/** F-050 CA-4: `FAQPage` with every question and its answer in plain text. */
+export function faqJsonLd(questions: readonly { question: string; answer: string }[]): Thing {
+  return {
+    "@context": SCHEMA,
+    "@type": "FAQPage",
+    mainEntity: questions.map(({ question, answer }) => ({
+      "@type": "Question",
+      name: question,
+      acceptedAnswer: { "@type": "Answer", text: answer },
+    })),
+  };
+}
+
 /** `Organization` and `WebSite` with the search box, for the home page. */
 export function siteJsonLd(input: {
   name: string;

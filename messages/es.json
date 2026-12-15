@@ -180,7 +180,8 @@
   },
   "Footer": {
     "contact": "Contacto",
-    "copyright": "© {year} {name}"
+    "copyright": "© {year} {name}",
+    "pages": "Información"
   },
   "SearchForm": {
     "label": "Buscar en la tienda",
@@ -312,5 +313,12 @@
     "testHeading": "Los emails funcionan",
     "testBody": "Si lees esto, la tienda puede enviar emails en español.",
     "testSentAt": "Enviado el {date}."
+  },
+  "Pages": {
+    "letters": "Índice por letra",
+    "otherLetters": "Otros",
+    "inci": "INCI: {name}",
+    "foundIn": "Lo encontrarás en:",
+    "glossaryEmpty": "Todavía no hay ingredientes en el glosario."
   }
 }
