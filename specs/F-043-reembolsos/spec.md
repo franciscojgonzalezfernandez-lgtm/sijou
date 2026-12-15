@@ -36,3 +36,6 @@ Devolver todo o parte del dinero de un pedido desde el panel, sin entrar en Stri
 
 ## Dudas
 - Ninguna.
+
+## Notas de otras features
+- **F-033 (14-12-2026):** un pedido puede nacer con `refundStatus = pending` si Stripe no pudo devolver el importe de las líneas sin stock. Este panel tiene que enseñar esos pedidos y permitir repetir el reembolso (misma clave de idempotencia `order-<id>-shortage`).

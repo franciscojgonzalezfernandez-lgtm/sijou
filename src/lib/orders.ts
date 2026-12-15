@@ -1,0 +1,441 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+
+import { sql } from "@payloadcms/db-postgres";
+import type { Payload } from "payload";
+import type Stripe from "stripe";
+
+import { expireProductStock } from "@/collections/shared";
+import {
+  allocate,
+  eventAction,
+  orderDraft,
+  orderNumber,
+  sendsSomething,
+  zurichYear,
+  type AllocatedLine,
+  type Allocation,
+  type OrderDraft,
+  type PaidSession,
+} from "@/domain/orders/orders";
+import { resolveSettings } from "@/domain/settings/settings";
+import type { OrderEmailData } from "@/emails/templates";
+
+import { siteOrigin } from "./checkout";
+import { enqueueEmail } from "./email/outbox";
+import { reportAlert } from "./observability";
+import { sell } from "./packs";
+import type { Tx } from "./stock";
+import { stripeClient } from "./stripe";
+
+/**
+ * F-033: from a paid Stripe Checkout Session to an order. One Postgres transaction writes the
+ * event id, the order with its number and lines, the stock movements and the emails: either all
+ * of it exists or none of it does, and Stripe retries (CA-2, CA-8). Plain SQL, like the stock
+ * (F-013) and the outbox (F-006), so everything joins that one transaction.
+ */
+
+/** The parts of Stripe this module calls; tests pass an in-memory one. */
+export interface StripeApi {
+  retrieveSession(id: string): Promise<PaidSession>;
+  lineItems(id: string): Promise<NonNullable<PaidSession["line_items"]>["data"]>;
+  refund(
+    params: {
+      payment_intent: string;
+      amount: number;
+      reason: "requested_by_customer";
+      metadata: Record<string, string>;
+    },
+    idempotencyKey: string,
+  ): Promise<unknown>;
+}
+
+function liveStripe(): StripeApi {
+  const stripe = stripeClient();
+  return {
+    retrieveSession: (id) => stripe.checkout.sessions.retrieve(id),
+    // Every line, with the product metadata F-032 wrote (variant, original price, promotion).
+    lineItems: async (id) => {
+      const items: Stripe.LineItem[] = [];
+      for await (const item of stripe.checkout.sessions.listLineItems(id, {
+        limit: 100,
+        expand: ["data.price.product"],
+      })) {
+        items.push(item);
+      }
+      return items;
+    },
+    refund: (params, idempotencyKey) => stripe.refunds.create(params, { idempotencyKey }),
+  };
+}
+
+export type EventOutcome =
+  /** An event we do not act on, or a session of another environment. */
+  | { result: "ignored" }
+  /** CA-2: this event, or this session's order, was already handled. */
+  | { result: "duplicate" }
+  /** CA-7: a delayed payment failed; there was no order yet. */
+  | { result: "payment-failed" }
+  /** A paid session of this shop we cannot turn into an order: alerted, not retried. */
+  | { result: "refused"; reason: string }
+  | { result: "created"; orderId: number; number: string; status: "paid" | "cancelled" };
+
+/** What the webhook needs of a verified event. */
+export interface CheckoutEvent {
+  id: string;
+  type: string;
+  data: { object: unknown };
+}
+
+interface SessionRef {
+  id: string;
+  payment_status?: string | null;
+  metadata?: Record<string, string> | null;
+}
+
+const isSessionRef = (value: unknown): value is SessionRef =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof (value as { id?: unknown }).id === "string" &&
+  (value as { id: string }).id.startsWith("cs_");
+
+/** CA-2: true when this event id is new. Part of the caller's transaction (plan D-2). */
+async function recordEvent(tx: Tx, event: CheckoutEvent): Promise<boolean> {
+  const { rows } = await tx.execute(sql`
+    INSERT INTO stripe_events (id, type) VALUES (${event.id}, ${event.type})
+    ON CONFLICT (id) DO NOTHING RETURNING id`);
+  return rows.length > 0;
+}
+
+/** Correlative and without gaps: a rolled back order gives its number back. */
+async function nextNumber(tx: Tx, now: Date): Promise<string> {
+  const year = zurichYear(now);
+  const { rows } = await tx.execute<{ last: number }>(sql`
+    INSERT INTO order_counters (year, last) VALUES (${year}, 1)
+    ON CONFLICT (year) DO UPDATE SET last = order_counters.last + 1
+    RETURNING last`);
+  return orderNumber(year, Number(rows[0]!.last));
+}
+
+async function insertOrder(tx: Tx, draft: OrderDraft, number: string): Promise<number> {
+  const a = draft.address;
+  const { rows } = await tx.execute<{ id: number }>(sql`
+    INSERT INTO orders
+      (number, status, email, locale, subtotal, discount, packaging_amount, shipping, total,
+       refunded, refund_status, currency, shipping_name, address_line1, address_line2,
+       postal_code, city, state, country, phone, company, vat_id, shipping_zone,
+       stripe_session_id, stripe_payment_intent_id, updated_at, created_at)
+    VALUES
+      (${number}, 'paid', ${draft.email}, ${draft.locale}, ${draft.subtotal}, ${draft.discount},
+       ${draft.packagingAmount}, ${draft.shipping}, ${draft.total}, 0, 'none', 'CHF',
+       ${draft.shippingName}, ${a.line1}, ${a.line2}, ${a.postalCode}, ${a.city}, ${a.state},
+       ${a.country}, ${draft.phone}, ${draft.company}, ${draft.vatId}, ${draft.shippingZone},
+       ${draft.sessionId}, ${draft.paymentIntentId}, now(), now())
+    RETURNING id`);
+  return Number(rows[0]!.id);
+}
+
+/**
+ * CA-4, CA-5: takes the stock of each line. Products go first, by variant id, so two payments
+ * lock the lots in the same order and never deadlock; the packaging only leaves the shelf when a
+ * product is being sent. Each sale has its savepoint: a line without stock undoes nothing else.
+ */
+async function sellLines(
+  payload: Payload,
+  tx: Tx,
+  draft: OrderDraft,
+  orderId: number,
+): Promise<{ sold: boolean[]; productIds: number[] }> {
+  const sold = draft.lines.map(() => false);
+  const productIds = new Set<number>();
+  const order = (kind: string) =>
+    draft.lines
+      .map((line, index) => ({ line, index }))
+      .filter((entry) => entry.line.kind === kind)
+      .sort((x, y) => x.line.variantId - y.line.variantId);
+  const take = async ({ line, index }: ReturnType<typeof order>[number]) => {
+    const result = await tx.transaction((savepoint) =>
+      sell(
+        payload,
+        { variantId: line.variantId, quantity: line.quantity, refId: String(orderId) },
+        savepoint,
+      ),
+    );
+    sold[index] = result.ok;
+    if (result.ok) for (const id of result.productIds) productIds.add(id);
+  };
+  for (const entry of order("product")) await take(entry);
+  if (sendsSomething(draft.lines, sold)) for (const entry of order("packaging")) await take(entry);
+  return { sold, productIds: [...productIds] };
+}
+
+/** Copies of the moment of the purchase: the SKU and the promotion's name. */
+async function lineCopies(tx: Tx, lines: readonly AllocatedLine[]) {
+  const skus = new Map<number, string>();
+  const promotions = new Map<number, string>();
+  for (const line of lines) {
+    if (!skus.has(line.variantId)) {
+      const { rows } = await tx.execute<{ sku: string | null }>(
+        sql`SELECT sku FROM variants WHERE id = ${line.variantId}`,
+      );
+      skus.set(line.variantId, rows[0]?.sku ?? "");
+    }
+    if (line.promotionId !== null && !promotions.has(line.promotionId)) {
+      const { rows } = await tx.execute<{ name: string | null }>(
+        sql`SELECT name FROM promotions WHERE id = ${line.promotionId}`,
+      );
+      promotions.set(line.promotionId, rows[0]?.name ?? "");
+    }
+  }
+  return { skus, promotions };
+}
+
+async function insertLines(tx: Tx, orderId: number, lines: readonly AllocatedLine[]) {
+  const { skus, promotions } = await lineCopies(tx, lines);
+  let position = 1;
+  for (const line of lines) {
+    const sku = skus.get(line.variantId) ?? "";
+    await tx.execute(sql`
+      INSERT INTO orders_lines
+        (_order, _parent_id, id, name, sku, kind, quantity, unit_price, original_price, status,
+         refunded_amount, variant_id, promotion_id, promotion_name)
+      VALUES
+        (${position++}, ${orderId}, ${randomUUID()}, ${line.name || sku || "Packaging"}, ${sku},
+         ${line.kind}, ${line.quantity}, ${line.unitPrice}, ${line.originalPrice}, ${line.status},
+         ${line.refundedAmount}, ${line.variantId}, ${line.promotionId},
+         ${line.promotionId === null ? null : (promotions.get(line.promotionId) ?? null)})`);
+  }
+}
+
+function emailData(draft: OrderDraft, allocation: Allocation, number: string): OrderEmailData {
+  const a = draft.address;
+  return {
+    number,
+    cancelled: allocation.status === "cancelled",
+    lines: allocation.lines
+      .filter((line) => line.name)
+      .map((line) => ({
+        name: line.name,
+        quantity: line.quantity,
+        amount: line.unitPrice * line.quantity,
+        refunded: line.status === "refunded",
+      })),
+    subtotal: draft.subtotal,
+    discount: draft.discount,
+    packaging: draft.packagingAmount,
+    shipping: draft.shipping,
+    total: draft.total,
+    refunded: allocation.refund,
+    shippingName: draft.shippingName,
+    address: [a.line1, a.line2, `${a.postalCode} ${a.city}`, a.state, a.country].filter(
+      (line): line is string => Boolean(line),
+    ),
+    email: draft.email,
+  };
+}
+
+/** CA-6: one confirmation to the customer and one notice to the shop, in the order's transaction. */
+async function queueEmails(
+  payload: Payload,
+  tx: Tx,
+  orderId: number,
+  draft: OrderDraft,
+  data: OrderEmailData,
+) {
+  await enqueueEmail(
+    payload,
+    {
+      key: `order-confirmation:${orderId}`,
+      template: "order-confirmation",
+      locale: draft.locale,
+      to: draft.email,
+      data: { ...data },
+    },
+    tx,
+  );
+  const settings = resolveSettings(await payload.findGlobal({ slug: "settings", depth: 0 }));
+  const recipients = settings.alertEmails.length
+    ? settings.alertEmails
+    : settings.contactEmail
+      ? [settings.contactEmail]
+      : [];
+  for (const to of recipients) {
+    await enqueueEmail(
+      payload,
+      {
+        key: `order-new-admin:${orderId}:${to}`,
+        template: "order-new-admin",
+        locale: "es",
+        to,
+        data: { ...data },
+      },
+      tx,
+    );
+  }
+}
+
+interface PendingRefund {
+  orderId: number;
+  number: string;
+  amount: number;
+  paymentIntentId: string | null;
+}
+
+/**
+ * CA-5, plan D-5: gives the money of the lines without stock back, after the commit. The
+ * idempotency key makes a repeat harmless. A failure leaves the order as «reembolso pendiente»
+ * and raises an alert; it never fails the webhook, because the order exists.
+ */
+async function refundShortage(payload: Payload, stripe: StripeApi, refund: PendingRefund) {
+  try {
+    if (!refund.paymentIntentId) throw new Error("the session has no payment to refund");
+    await stripe.refund(
+      {
+        payment_intent: refund.paymentIntentId,
+        amount: refund.amount,
+        reason: "requested_by_customer",
+        metadata: { order: refund.number, cause: "out_of_stock" },
+      },
+      `order-${refund.orderId}-shortage`,
+    );
+    await payload.db.drizzle.execute(sql`
+      UPDATE orders SET refund_status = 'done', updated_at = now() WHERE id = ${refund.orderId}`);
+  } catch (error) {
+    reportAlert("stripe-webhook", `Refund for order ${refund.number} failed`, {
+      order: refund.number,
+      amount: refund.amount,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/** A refund that was cut short (the process died after the commit) is finished on Stripe's retry. */
+async function finishPendingRefund(payload: Payload, stripe: StripeApi, sessionId: string) {
+  const { rows } = await payload.db.drizzle.execute<{
+    id: number;
+    number: string;
+    refunded: number;
+    stripe_payment_intent_id: string | null;
+  }>(sql`
+    SELECT id, number, refunded, stripe_payment_intent_id FROM orders
+    WHERE stripe_session_id = ${sessionId} AND refund_status = 'pending'`);
+  const order = rows[0];
+  if (!order) return;
+  await refundShortage(payload, stripe, {
+    orderId: Number(order.id),
+    number: order.number,
+    amount: Number(order.refunded),
+    paymentIntentId: order.stripe_payment_intent_id,
+  });
+}
+
+/**
+ * CA-2…CA-8: handles one verified Stripe event. Throws when the order could not be written, so
+ * the endpoint answers 500 and Stripe retries; nothing is left half done.
+ */
+export async function handleStripeEvent(
+  payload: Payload,
+  event: CheckoutEvent,
+  stripe: StripeApi = liveStripe(),
+  now = new Date(),
+): Promise<EventOutcome> {
+  const ref = event.data.object;
+  if (!isSessionRef(ref)) return { result: "ignored" };
+  // One Stripe account may serve several environments: each only handles its own sessions.
+  if (ref.metadata?.site !== siteOrigin()) return { result: "ignored" };
+  const action = eventAction({ type: event.type, paymentStatus: ref.payment_status });
+  if (action === "ignore") return { result: "ignored" };
+  if (action === "failed") {
+    // Plan D-7: the order only exists once paid, so there is nothing to cancel.
+    const isNew = await payload.db.drizzle.transaction((tx) => recordEvent(tx, event));
+    if (isNew) console.info(`[orders] delayed payment failed for session ${ref.id}`);
+    return { result: isNew ? "payment-failed" : "duplicate" };
+  }
+
+  // What was really paid: Stripe is asked, the event's copy is not trusted for amounts.
+  const session = await stripe.retrieveSession(ref.id);
+  const built = orderDraft(
+    { ...session, line_items: { data: await stripe.lineItems(ref.id), has_more: false } },
+    siteOrigin(),
+  );
+  if (!built.ok) {
+    reportAlert("stripe-webhook", `Paid session ${ref.id} cannot become an order`, {
+      session: ref.id,
+      reason: built.reason,
+    });
+    return { result: "refused", reason: built.reason };
+  }
+  const draft = built.draft;
+
+  const done = await payload.db.drizzle.transaction(async (tx) => {
+    // Two events of one session (completed and async_payment_succeeded) wait for each other.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${draft.sessionId}))`);
+    if (!(await recordEvent(tx, event))) return null;
+    const { rows: existing } = await tx.execute(
+      sql`SELECT id FROM orders WHERE stripe_session_id = ${draft.sessionId}`,
+    );
+    if (existing.length > 0) return null;
+
+    const number = await nextNumber(tx, now);
+    const orderId = await insertOrder(tx, draft, number);
+    const { sold, productIds } = await sellLines(payload, tx, draft, orderId);
+    const allocation = allocate(draft, sold);
+    await tx.execute(sql`
+      UPDATE orders SET status = ${allocation.status}, refunded = ${allocation.refund},
+        refund_status = ${allocation.refund > 0 ? "pending" : "none"}
+      WHERE id = ${orderId}`);
+    await insertLines(tx, orderId, allocation.lines);
+    await queueEmails(payload, tx, orderId, draft, emailData(draft, allocation, number));
+    return { orderId, number, allocation, productIds };
+  });
+
+  if (!done) {
+    await finishPendingRefund(payload, stripe, draft.sessionId);
+    return { result: "duplicate" };
+  }
+  for (const id of done.productIds) expireProductStock(id);
+  if (done.allocation.refund > 0) {
+    await refundShortage(payload, stripe, {
+      orderId: done.orderId,
+      number: done.number,
+      amount: done.allocation.refund,
+      paymentIntentId: draft.paymentIntentId,
+    });
+  }
+  return {
+    result: "created",
+    orderId: done.orderId,
+    number: done.number,
+    status: done.allocation.status,
+  };
+}
+
+export interface OrderRef {
+  number: string;
+  status: "paid" | "cancelled";
+  /** Rappen given back because stock ran out. */
+  refunded: number;
+}
+
+/** The confirmation page (F-032 CA-7): the order of a session, once the webhook has created it. */
+export async function orderBySession(
+  payload: Payload,
+  sessionId: string,
+): Promise<OrderRef | null> {
+  const { rows } = await payload.db.drizzle.execute<{
+    number: string;
+    status: "paid" | "cancelled";
+    refunded: number;
+  }>(sql`SELECT number, status, refunded FROM orders WHERE stripe_session_id = ${sessionId}`);
+  const row = rows[0];
+  return row ? { number: row.number, status: row.status, refunded: Number(row.refunded) } : null;
+}
+
+/** Stripe retries for three days at most: older event ids are of no use. Returns how many went. */
+export async function purgeStripeEvents(payload: Payload, now = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+  const { rows } = await payload.db.drizzle.execute(sql`
+    DELETE FROM stripe_events WHERE received_at < ${cutoff.toISOString()} RETURNING id`);
+  return rows.length;
+}

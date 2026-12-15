@@ -4,7 +4,12 @@
  */
 
 /** Templates the outbox can send. Later features add theirs here. */
-export const TEMPLATE_IDS = ["test", "admin-password-reset"] as const;
+export const TEMPLATE_IDS = [
+  "test",
+  "admin-password-reset",
+  "order-confirmation",
+  "order-new-admin",
+] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
 export function isTemplateId(value: unknown): value is TemplateId {
@@ -34,6 +39,8 @@ export const STATUS_LABELS: Record<EmailStatus, string> = {
 export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   test: "Email de prueba",
   "admin-password-reset": "Restablecer contraseña del panel",
+  "order-confirmation": "Confirmación de pedido",
+  "order-new-admin": "Pedido nuevo (aviso a la tienda)",
 };
 
 const MINUTE = 60_000;

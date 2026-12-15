@@ -1,0 +1,482 @@
+import { sql } from "@payloadcms/db-postgres";
+import { getPayload, type Payload } from "payload";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { PaidSession } from "@/domain/orders/orders";
+import config from "@/payload.config";
+
+import { siteOrigin } from "./checkout";
+import {
+  handleStripeEvent,
+  orderBySession,
+  purgeStripeEvents,
+  type CheckoutEvent,
+  type StripeApi,
+} from "./orders";
+import { receiveLot } from "./stock";
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), cacheTag: vi.fn(), cacheLife: vi.fn() }));
+const alerts = vi.hoisted(() => ({ reportAlert: vi.fn() }));
+vi.mock("./observability", () => ({ reportAlert: alerts.reportAlert, captureError: vi.fn() }));
+
+/** F-033 against a real, migrated Postgres. Stripe is in memory: what it would answer. */
+const url = process.env.DATABASE_URL;
+const startedAt = Date.now();
+const tag = `ord-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+const admin = { id: 1, email: "admin@example.test" };
+let payload: Payload;
+let n = 0;
+
+async function product(data: Record<string, unknown> = {}): Promise<number> {
+  const doc = await payload.create({
+    collection: "products",
+    locale: "es",
+    data: { name: `${tag} ${n++}`, status: "draft", ...data } as never,
+    overrideAccess: true,
+  });
+  return doc.id;
+}
+
+async function variant(productId: number, price = 10): Promise<{ id: number; sku: string }> {
+  const doc = await payload.create({
+    collection: "variants",
+    data: { product: productId, sku: `${tag}-${n++}`, price, active: true },
+    overrideAccess: true,
+  });
+  // The collection normalises the SKU: the order copies what is saved.
+  return { id: doc.id, sku: doc.sku };
+}
+
+async function stocked(quantity: number): Promise<{ id: number; sku: string }> {
+  const created = await variant(await product());
+  if (quantity > 0) {
+    await receiveLot(payload, admin, { variantId: created.id, code: "L0", quantity });
+  }
+  return created;
+}
+
+async function stockOf(variantId: number): Promise<number> {
+  const { rows } = await payload.db.drizzle.execute<{ total: string | null }>(
+    sql`SELECT sum(quantity_available) AS total FROM lots WHERE variant_id = ${variantId}`,
+  );
+  return Number(rows[0]?.total ?? 0);
+}
+
+interface Line {
+  variant: number;
+  unit: number;
+  quantity: number;
+  kind?: "product" | "packaging";
+  original?: number;
+}
+
+/** A paid session as F-032 creates it and Stripe returns it. */
+function paid(lines: Line[], over: Partial<PaidSession> = {}) {
+  const id = `cs_test_${tag}_${n++}`;
+  const shipping = 790;
+  const total = lines.reduce((sum, line) => sum + line.unit * line.quantity, shipping);
+  const session: PaidSession & { payment_status: string } = {
+    id,
+    payment_status: "paid",
+    payment_intent: `pi_${id}`,
+    amount_total: total,
+    currency: "chf",
+    metadata: { cart: "c".repeat(32), site: siteOrigin(), locale: "de", zone: "Schweiz" },
+    customer_details: { email: `${tag}@example.com`, name: "Ana Muster" },
+    collected_information: {
+      shipping_details: {
+        name: "Ana Muster",
+        address: { line1: "Bahnhofweg 9", postal_code: "3000", city: "Bern", country: "CH" },
+      },
+    },
+    custom_fields: [],
+    total_details: { amount_shipping: shipping },
+    ...over,
+  };
+  const items = lines.map((line) => ({
+    description: `Line ${line.variant}`,
+    quantity: line.quantity,
+    amount_total: line.unit * line.quantity,
+    price: {
+      unit_amount: line.unit,
+      product: {
+        metadata: {
+          kind: line.kind ?? "product",
+          variant: String(line.variant),
+          original: String(line.original ?? line.unit),
+        },
+      },
+    },
+  }));
+  return { session, items, total };
+}
+
+type Paid = ReturnType<typeof paid>;
+
+function stripeFor(...sessions: Paid[]) {
+  const refunds: { amount: number; payment_intent: string; key: string }[] = [];
+  const state = { failRefunds: false };
+  const api: StripeApi = {
+    retrieveSession: (id) => {
+      const found = sessions.find((entry) => entry.session.id === id);
+      return found ? Promise.resolve(found.session) : Promise.reject(new Error("No such session"));
+    },
+    lineItems: (id) =>
+      Promise.resolve(sessions.find((entry) => entry.session.id === id)?.items ?? []),
+    refund: (params, key) => {
+      if (state.failRefunds) return Promise.reject(new Error("Stripe is down"));
+      // Stripe answers the same refund for a repeated idempotency key.
+      if (!refunds.some((refund) => refund.key === key)) {
+        refunds.push({ amount: params.amount, payment_intent: params.payment_intent, key });
+      }
+      return Promise.resolve({});
+    },
+  };
+  return { api, refunds, state };
+}
+
+const eventOf = (entry: Paid, type = "checkout.session.completed"): CheckoutEvent => ({
+  id: `evt_${tag}_${n++}`,
+  type,
+  data: {
+    object: {
+      id: entry.session.id,
+      payment_status: entry.session.payment_status,
+      metadata: entry.session.metadata,
+    },
+  },
+});
+
+async function orderRow(sessionId: string) {
+  const { rows } = await payload.db.drizzle.execute<Record<string, unknown>>(
+    sql`SELECT * FROM orders WHERE stripe_session_id = ${sessionId}`,
+  );
+  return rows[0] ?? null;
+}
+
+async function linesOf(orderId: unknown) {
+  const { rows } = await payload.db.drizzle.execute<Record<string, unknown>>(
+    sql`SELECT * FROM orders_lines WHERE _parent_id = ${Number(orderId)} ORDER BY _order`,
+  );
+  return rows;
+}
+
+async function emailsOf(orderId: unknown) {
+  const { rows } = await payload.db.drizzle.execute<{
+    template: string;
+    to: string;
+    locale: string;
+  }>(
+    sql`SELECT template, "to", locale FROM emails
+        WHERE idempotency_key LIKE ${`order-%:${Number(orderId)}%`} ORDER BY id`,
+  );
+  return rows;
+}
+
+describe.runIf(url)("orders from Stripe events in Postgres (F-033)", () => {
+  beforeAll(async () => {
+    payload = await getPayload({ config });
+    await payload.updateGlobal({
+      slug: "settings",
+      data: { contactEmail: "shop@example.com" },
+      overrideAccess: true,
+    });
+  });
+
+  afterAll(async () => {
+    // The emails these orders queued would be picked up by the next run's outbox tests.
+    await payload.db.drizzle.execute(
+      sql`DELETE FROM emails WHERE template IN ('order-confirmation', 'order-new-admin')
+          AND status = 'pending' AND created_at >= ${new Date(startedAt).toISOString()}`,
+    );
+    await payload.db.destroy?.();
+  });
+
+  beforeEach(() => alerts.reportAlert.mockClear());
+
+  it("CA-3, CA-4, CA-6: a paid session becomes an order with lines, stock movements and emails", async () => {
+    const soap = await stocked(5);
+    const cream = await stocked(2);
+    const box = await stocked(3);
+    const entry = paid([
+      { variant: soap.id, unit: 800, quantity: 2, original: 1000 },
+      { variant: cream.id, unit: 500, quantity: 1 },
+      { variant: box.id, unit: 300, quantity: 1, kind: "packaging" },
+    ]);
+    const stripe = stripeFor(entry);
+    const outcome = await handleStripeEvent(payload, eventOf(entry), stripe.api);
+    expect(outcome).toMatchObject({ result: "created", status: "paid" });
+
+    const order = await orderRow(entry.session.id);
+    expect(order).toMatchObject({
+      status: "paid",
+      email: `${tag}@example.com`,
+      locale: "de",
+      currency: "CHF",
+      shipping_name: "Ana Muster",
+      address_line1: "Bahnhofweg 9",
+      postal_code: "3000",
+      city: "Bern",
+      country: "CH",
+      shipping_zone: "Schweiz",
+      refund_status: "none",
+      stripe_payment_intent_id: `pi_${entry.session.id}`,
+    });
+    expect(String(order?.number)).toMatch(/^SJ-\d{4}-\d{6}$/);
+    expect(Number(order?.subtotal)).toBe(2500);
+    expect(Number(order?.discount)).toBe(400);
+    expect(Number(order?.packaging_amount)).toBe(300);
+    expect(Number(order?.shipping)).toBe(790);
+    expect(Number(order?.total)).toBe(entry.total);
+    expect(Number(order?.refunded)).toBe(0);
+
+    const lines = await linesOf(order?.id);
+    expect(lines.map((line) => [line.sku, line.kind, Number(line.quantity), line.status])).toEqual([
+      [soap.sku, "product", 2, "allocated"],
+      [cream.sku, "product", 1, "allocated"],
+      [box.sku, "packaging", 1, "allocated"],
+    ]);
+    expect(Number(lines[0]?.unit_price)).toBe(800);
+    expect(Number(lines[0]?.original_price)).toBe(1000);
+
+    expect(await stockOf(soap.id)).toBe(3);
+    expect(await stockOf(cream.id)).toBe(1);
+    expect(await stockOf(box.id)).toBe(2);
+    const { rows: movements } = await payload.db.drizzle.execute<{ delta: number; reason: string }>(
+      sql`SELECT delta, reason FROM stock_movements
+          WHERE ref_type = 'order' AND ref_id = ${String(order?.id)} ORDER BY id`,
+    );
+    expect(movements.map((m) => [Number(m.delta), m.reason])).toEqual([
+      [-2, "sale"],
+      [-1, "sale"],
+      [-1, "sale"],
+    ]);
+
+    expect(await emailsOf(order?.id)).toEqual([
+      { template: "order-confirmation", to: `${tag}@example.com`, locale: "de" },
+      { template: "order-new-admin", to: "shop@example.com", locale: "es" },
+    ]);
+    expect(stripe.refunds).toEqual([]);
+    expect(await orderBySession(payload, entry.session.id)).toEqual({
+      number: order?.number,
+      status: "paid",
+      refunded: 0,
+    });
+    expect(await orderBySession(payload, "cs_test_unknown")).toBeNull();
+  });
+
+  it("CA-2: the same event twice creates one order and takes the stock once", async () => {
+    const soap = await stocked(5);
+    const entry = paid([{ variant: soap.id, unit: 800, quantity: 1 }]);
+    const stripe = stripeFor(entry);
+    const event = eventOf(entry);
+    expect((await handleStripeEvent(payload, event, stripe.api)).result).toBe("created");
+    expect((await handleStripeEvent(payload, event, stripe.api)).result).toBe("duplicate");
+    expect(await stockOf(soap.id)).toBe(4);
+    const order = await orderRow(entry.session.id);
+    expect(await emailsOf(order?.id)).toHaveLength(2);
+  });
+
+  it("plan D-2: completed and async_payment_succeeded of one session are one order, even at once", async () => {
+    const soap = await stocked(5);
+    const entry = paid([{ variant: soap.id, unit: 800, quantity: 1 }]);
+    const stripe = stripeFor(entry);
+    const results = await Promise.all([
+      handleStripeEvent(payload, eventOf(entry), stripe.api),
+      handleStripeEvent(
+        payload,
+        eventOf(entry, "checkout.session.async_payment_succeeded"),
+        stripe.api,
+      ),
+    ]);
+    expect(results.map((r) => r.result).sort()).toEqual(["created", "duplicate"]);
+    expect(await stockOf(soap.id)).toBe(4);
+  });
+
+  it("CA-4: a pack takes its components", async () => {
+    const a = await stocked(4);
+    const b = await stocked(4);
+    const packProduct = await product({
+      kind: "pack",
+      components: [
+        { variant: a.id, quantity: 2 },
+        { variant: b.id, quantity: 1 },
+      ],
+    });
+    const pack = await variant(packProduct, 45);
+    const entry = paid([{ variant: pack.id, unit: 4500, quantity: 1 }]);
+    const outcome = await handleStripeEvent(payload, eventOf(entry), stripeFor(entry).api);
+    expect(outcome.result).toBe("created");
+    expect(await stockOf(a.id)).toBe(2);
+    expect(await stockOf(b.id)).toBe(3);
+  });
+
+  it("CA-5: two payments at once for the last unit: one order keeps it, the other is refunded", async () => {
+    const last = await stocked(1);
+    const other = await stocked(5);
+    const first = paid([
+      { variant: last.id, unit: 800, quantity: 1 },
+      { variant: other.id, unit: 500, quantity: 1 },
+    ]);
+    const second = paid([
+      { variant: other.id, unit: 500, quantity: 1 },
+      { variant: last.id, unit: 800, quantity: 1 },
+    ]);
+    const stripe = stripeFor(first, second);
+    const outcomes = await Promise.all([
+      handleStripeEvent(payload, eventOf(first), stripe.api),
+      handleStripeEvent(payload, eventOf(second), stripe.api),
+    ]);
+    expect(outcomes.map((o) => o.result)).toEqual(["created", "created"]);
+    expect(await stockOf(last.id)).toBe(0);
+    expect(await stockOf(other.id)).toBe(3);
+
+    const orders = [await orderRow(first.session.id), await orderRow(second.session.id)];
+    const refunded = orders.filter((order) => Number(order?.refunded) > 0);
+    expect(refunded).toHaveLength(1);
+    const short = refunded[0]!;
+    expect(short).toMatchObject({ status: "paid", refund_status: "done" });
+    expect(Number(short.refunded)).toBe(800);
+    const lines = await linesOf(short.id);
+    expect(
+      lines.map((line) => [line.sku, line.status, Number(line.refunded_amount)]).sort(),
+    ).toEqual(
+      [
+        [last.sku, "refunded", 800],
+        [other.sku, "allocated", 0],
+      ].sort(),
+    );
+    expect(stripe.refunds).toEqual([
+      {
+        amount: 800,
+        payment_intent: short.stripe_payment_intent_id,
+        key: `order-${String(short.id)}-shortage`,
+      },
+    ]);
+  });
+
+  it("CA-5, plan D-3: with no stock at all the order is cancelled, all is refunded and the packaging stays", async () => {
+    const gone = await stocked(0);
+    const box = await stocked(3);
+    const entry = paid([
+      { variant: gone.id, unit: 800, quantity: 1 },
+      { variant: box.id, unit: 300, quantity: 1, kind: "packaging" },
+    ]);
+    const stripe = stripeFor(entry);
+    const outcome = await handleStripeEvent(payload, eventOf(entry), stripe.api);
+    expect(outcome).toMatchObject({ result: "created", status: "cancelled" });
+    const order = await orderRow(entry.session.id);
+    expect(order).toMatchObject({ status: "cancelled", refund_status: "done" });
+    expect(Number(order?.refunded)).toBe(entry.total);
+    expect(await stockOf(box.id)).toBe(3);
+    expect(stripe.refunds[0]?.amount).toBe(entry.total);
+    expect((await emailsOf(order?.id))[0]?.template).toBe("order-confirmation");
+  });
+
+  it("plan D-5: a refund Stripe refuses leaves the order pending with an alert, and the retry finishes it", async () => {
+    const gone = await stocked(0);
+    const kept = await stocked(2);
+    const entry = paid([
+      { variant: gone.id, unit: 800, quantity: 1 },
+      { variant: kept.id, unit: 500, quantity: 1 },
+    ]);
+    const stripe = stripeFor(entry);
+    stripe.state.failRefunds = true;
+    const event = eventOf(entry);
+    expect((await handleStripeEvent(payload, event, stripe.api)).result).toBe("created");
+    expect(await orderRow(entry.session.id)).toMatchObject({ refund_status: "pending" });
+    expect(alerts.reportAlert).toHaveBeenCalledWith(
+      "stripe-webhook",
+      expect.stringContaining("Refund"),
+      expect.anything(),
+    );
+
+    stripe.state.failRefunds = false;
+    expect((await handleStripeEvent(payload, event, stripe.api)).result).toBe("duplicate");
+    expect(await orderRow(entry.session.id)).toMatchObject({ refund_status: "done" });
+    expect(stripe.refunds).toHaveLength(1);
+  });
+
+  it("CA-8: a failure writes nothing (no event, no order, no number, no stock), so the retry works", async () => {
+    const soap = await stocked(5);
+    const entry = paid([{ variant: soap.id, unit: 800, quantity: 1 }], {
+      customer_details: { email: "not-an-address" },
+    });
+    const stripe = stripeFor(entry);
+    const event = eventOf(entry);
+    const counter = async () => {
+      const { rows } = await payload.db.drizzle.execute<{ total: string | null }>(
+        sql`SELECT sum(last) AS total FROM order_counters`,
+      );
+      return Number(rows[0]?.total ?? 0);
+    };
+    const before = await counter();
+    await expect(handleStripeEvent(payload, event, stripe.api)).rejects.toThrow();
+    expect(await orderRow(entry.session.id)).toBeNull();
+    expect(await stockOf(soap.id)).toBe(5);
+    expect(await counter()).toBe(before);
+
+    entry.session.customer_details = { email: `${tag}@example.com` };
+    expect((await handleStripeEvent(payload, event, stripe.api)).result).toBe("created");
+    expect(await stockOf(soap.id)).toBe(4);
+    expect(await counter()).toBe(before + 1);
+  });
+
+  it("CA-3, CA-7: an unpaid completed session, a failed delayed payment and other events create nothing", async () => {
+    const soap = await stocked(5);
+    const entry = paid([{ variant: soap.id, unit: 800, quantity: 1 }]);
+    entry.session.payment_status = "unpaid";
+    const stripe = stripeFor(entry);
+    expect((await handleStripeEvent(payload, eventOf(entry), stripe.api)).result).toBe("ignored");
+    const failed = eventOf(entry, "checkout.session.async_payment_failed");
+    expect((await handleStripeEvent(payload, failed, stripe.api)).result).toBe("payment-failed");
+    expect((await handleStripeEvent(payload, failed, stripe.api)).result).toBe("duplicate");
+    expect(
+      (await handleStripeEvent(payload, eventOf(entry, "payment_intent.succeeded"), stripe.api))
+        .result,
+    ).toBe("ignored");
+    expect(
+      (
+        await handleStripeEvent(
+          payload,
+          { id: "evt_x", type: "checkout.session.completed", data: { object: { id: 5 } } },
+          stripe.api,
+        )
+      ).result,
+    ).toBe("ignored");
+    expect(await orderRow(entry.session.id)).toBeNull();
+    expect(await stockOf(soap.id)).toBe(5);
+  });
+
+  it("ignores a session of another environment on the same Stripe account", async () => {
+    const soap = await stocked(5);
+    const entry = paid([{ variant: soap.id, unit: 800, quantity: 1 }]);
+    entry.session.metadata = { ...entry.session.metadata, site: "https://other.example" };
+    const outcome = await handleStripeEvent(payload, eventOf(entry), stripeFor(entry).api);
+    expect(outcome.result).toBe("ignored");
+    expect(await orderRow(entry.session.id)).toBeNull();
+  });
+
+  it("refuses with an alert a paid session whose lines do not name their variants", async () => {
+    const soap = await stocked(5);
+    const entry = paid([{ variant: soap.id, unit: 800, quantity: 1 }]);
+    entry.session.amount_total = 1;
+    const outcome = await handleStripeEvent(payload, eventOf(entry), stripeFor(entry).api);
+    expect(outcome).toMatchObject({ result: "refused" });
+    expect(alerts.reportAlert).toHaveBeenCalled();
+    expect(await stockOf(soap.id)).toBe(5);
+  });
+
+  it("deletes event ids older than 90 days", async () => {
+    await payload.db.drizzle.execute(sql`
+      INSERT INTO stripe_events (id, type, received_at)
+      VALUES (${`evt_old_${tag}`}, 'x', now() - interval '91 days'),
+             (${`evt_new_${tag}`}, 'x', now() - interval '89 days')`);
+    expect(await purgeStripeEvents(payload)).toBeGreaterThanOrEqual(1);
+    const { rows } = await payload.db.drizzle.execute<{ id: string }>(
+      sql`SELECT id FROM stripe_events WHERE id IN (${`evt_old_${tag}`}, ${`evt_new_${tag}`})`,
+    );
+    expect(rows.map((row) => row.id)).toEqual([`evt_new_${tag}`]);
+  });
+});

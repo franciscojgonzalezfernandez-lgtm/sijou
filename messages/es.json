@@ -281,7 +281,11 @@
     "processingTitle": "Estamos procesando tu pago",
     "processingText": "Tu pago se está procesando. Esta página se actualiza sola; no hace falta que pagues otra vez.",
     "emailSent": "Te escribiremos a {email}.",
-    "keepShopping": "Seguir comprando"
+    "keepShopping": "Seguir comprando",
+    "orderNumber": "Pedido {number}",
+    "cancelledTitle": "Tu pedido se ha agotado",
+    "cancelledText": "Lo que pediste se agotó mientras pagabas. Te hemos devuelto el importe completo por el mismo medio de pago.",
+    "partlyRefunded": "Algún artículo se agotó mientras pagabas: te hemos devuelto su importe. Los detalles van en el email."
   },
   "AllProducts": {
     "title": "Todos los productos",
@@ -339,6 +343,23 @@
     "testSubject": "Email de prueba de {store}",
     "testHeading": "Los emails funcionan",
     "testBody": "Si lees esto, la tienda puede enviar emails en español.",
-    "testSentAt": "Enviado el {date}."
+    "testSentAt": "Enviado el {date}.",
+    "orderSubject": "Tu pedido {number} en {store}",
+    "orderHeading": "Gracias por tu pedido",
+    "orderNumber": "Número de pedido: {number}",
+    "orderIntro": "Hemos recibido tu pago y estamos preparando tu pedido. Te avisaremos cuando salga.",
+    "orderShortage": "Uno o varios artículos se agotaron mientras pagabas. Te hemos devuelto {amount} por el mismo medio de pago; el resto del pedido sigue adelante.",
+    "orderLineRefunded": "agotado, reembolsado",
+    "orderSubtotal": "Subtotal",
+    "orderDiscount": "Descuentos",
+    "orderPackaging": "Packaging",
+    "orderShipping": "Envío",
+    "orderFree": "gratis",
+    "orderTotal": "Total pagado",
+    "orderRefundedTotal": "Reembolsado",
+    "orderShipTo": "Dirección de envío",
+    "orderCancelledSubject": "Tu pedido {number} no ha podido completarse",
+    "orderCancelledHeading": "Lo sentimos: tu pedido se ha agotado",
+    "orderCancelledIntro": "Lo que pediste se agotó mientras pagabas. Te hemos devuelto el importe completo, {amount}, por el mismo medio de pago. Puede tardar unos días en verse en tu cuenta."
   }
 }

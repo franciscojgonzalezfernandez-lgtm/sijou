@@ -1,4 +1,5 @@
 import type { FrameLocator, Page } from "@playwright/test";
+import Stripe from "stripe";
 
 import { adminSession } from "./admin-session";
 import {
@@ -67,6 +68,42 @@ async function chooseSwitzerland(page: Page) {
   await page.getByLabel("País de envío").selectOption("CH");
   await page.getByRole("button", { name: "Calcular el envío" }).click();
   await expect(page.locator("#cart").getByRole("status").first()).toContainText("Envío a Suiza");
+}
+
+/**
+ * F-033: what Stripe's event destination (or `stripe listen`) does after a payment: a signed
+ * `checkout.session.completed` for the session. The server reads the real session from Stripe.
+ * Delivered twice, to show the second one changes nothing (CA-2).
+ */
+async function deliverPaymentEvent(page: Page, sessionId: string) {
+  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? new URL(page.url()).origin).replace(/\/$/, "");
+  const body = JSON.stringify({
+    id: `evt_e2e_${sessionId.slice(-24)}`,
+    object: "event",
+    type: "checkout.session.completed",
+    data: {
+      object: {
+        id: sessionId,
+        object: "checkout.session",
+        payment_status: "paid",
+        metadata: { site },
+      },
+    },
+  });
+  const signature = new Stripe(process.env.STRIPE_SECRET_KEY!).webhooks.generateTestHeaderString({
+    payload: body,
+    secret: process.env.STRIPE_WEBHOOK_SECRET!,
+  });
+  const results: string[] = [];
+  for (let i = 0; i < 2; i += 1) {
+    const response = await page.request.post("/api/webhooks/stripe", {
+      data: body,
+      headers: { "stripe-signature": signature, "content-type": "application/json" },
+    });
+    expect(response.status()).toBe(200);
+    results.push(((await response.json()) as { result: string }).result);
+  }
+  return results;
 }
 
 /**
@@ -182,13 +219,36 @@ test.describe("F-032 checkout", () => {
       await expect(page).toHaveURL(/\/es\/pago\/confirmacion\?session_id=cs_test_/, {
         timeout: 60_000,
       });
-      await expect(page.locator("[data-outcome]")).toHaveAttribute(
-        "data-outcome",
-        /paid|processing/,
-      );
       await expect(total(page)).toHaveText(cartTotal);
       await expect(page.getByText("c•••@example.test")).toBeVisible();
-      await expectAccessible(page);
+
+      await test.step("F-033: the payment event creates the order, once", async () => {
+        const sessionId = new URL(page.url()).searchParams.get("session_id")!;
+        // `stripe listen` may have delivered Stripe's own event first: then both are duplicates.
+        const results = await deliverPaymentEvent(page, sessionId);
+        expect(["created", "duplicate"]).toContain(results[0]);
+        expect(results[1]).toBe("duplicate");
+
+        await page.reload();
+        await expect(page.locator("[data-outcome]")).toHaveAttribute("data-outcome", "paid");
+        const number = await page.locator("[data-order-number]").getAttribute("data-order-number");
+        expect(number).toMatch(/^SJ-\d{4}-\d{6}$/);
+        await expectAccessible(page);
+
+        // CA-3, CA-4: one order in the panel, with its line, and the stock went down by two.
+        const orders = await api<{
+          docs: { number: string; status: string; lines: { quantity: number }[] }[];
+        }>(page.request, "get", `/api/orders?where[stripeSessionId][equals]=${sessionId}&depth=0`);
+        expect(orders.docs).toHaveLength(1);
+        expect(orders.docs[0]).toMatchObject({ number, status: "paid" });
+        expect(orders.docs[0]?.lines.map((line) => line.quantity)).toEqual([2]);
+        const lots = await api<{ docs: { quantityAvailable: number }[] }>(
+          page.request,
+          "get",
+          `/api/lots?where[variant][equals]=${cream.variantId}&depth=0`,
+        );
+        expect(lots.docs.reduce((sum, lot) => sum + lot.quantityAvailable, 0)).toBe(3);
+      });
 
       // F-033 CA-9: the cart is empty after the payment.
       await visit(page, "/es/carrito", inCart);
