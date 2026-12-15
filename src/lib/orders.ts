@@ -25,6 +25,7 @@ import type { OrderEmailData } from "@/emails/templates";
 import { siteOrigin } from "./checkout";
 import { enqueueEmail } from "./email/outbox";
 import { reportAlert } from "./observability";
+import { recordHistory } from "./order-management";
 import { sell } from "./packs";
 import type { Tx } from "./stock";
 import { stripeClient } from "./stripe";
@@ -49,6 +50,8 @@ export interface StripeApi {
     },
     idempotencyKey: string,
   ): Promise<unknown>;
+  /** F-040 D-8: how the customer paid (`card`, `twint`…), for the panel. */
+  paymentMethod?(paymentIntentId: string): Promise<string | null>;
 }
 
 function liveStripe(): StripeApi {
@@ -67,6 +70,11 @@ function liveStripe(): StripeApi {
       return items;
     },
     refund: (params, idempotencyKey) => stripe.refunds.create(params, { idempotencyKey }),
+    paymentMethod: async (id) => {
+      const intent = await stripe.paymentIntents.retrieve(id, { expand: ["payment_method"] });
+      const method = intent.payment_method;
+      return typeof method === "object" && method !== null ? method.type : null;
+    },
   };
 }
 
@@ -310,6 +318,28 @@ async function refundShortage(payload: Payload, stripe: StripeApi, refund: Pendi
   }
 }
 
+/**
+ * F-040 D-8: notes how the order was paid, after the commit. Only for the admin to read: a
+ * failure leaves it empty and never fails the webhook.
+ */
+async function notePaymentMethod(
+  payload: Payload,
+  stripe: StripeApi,
+  orderId: number,
+  paymentIntentId: string | null,
+) {
+  if (!paymentIntentId || !stripe.paymentMethod) return;
+  try {
+    const method = await stripe.paymentMethod(paymentIntentId);
+    if (!method) return;
+    await payload.db.drizzle.execute(
+      sql`UPDATE orders SET payment_method = ${method} WHERE id = ${orderId}`,
+    );
+  } catch (error) {
+    console.warn(`[orders] payment method of order ${orderId} not read`, error);
+  }
+}
+
 /** A refund that was cut short (the process died after the commit) is finished on Stripe's retry. */
 async function finishPendingRefund(payload: Payload, stripe: StripeApi, sessionId: string) {
   const { rows } = await payload.db.drizzle.execute<{
@@ -386,6 +416,8 @@ export async function handleStripeEvent(
         refund_status = ${allocation.refund > 0 ? "pending" : "none"}
       WHERE id = ${orderId}`);
     await insertLines(tx, orderId, allocation.lines);
+    // F-040 CA-3: the history starts with the payment, made by nobody in the panel.
+    await recordHistory(tx, orderId, null, allocation.status, null, now);
     await queueEmails(payload, tx, orderId, draft, emailData(draft, allocation, number));
     return { orderId, number, allocation, productIds };
   });
@@ -395,6 +427,7 @@ export async function handleStripeEvent(
     return { result: "duplicate" };
   }
   for (const id of done.productIds) expireProductStock(id);
+  await notePaymentMethod(payload, stripe, done.orderId, draft.paymentIntentId);
   if (done.allocation.refund > 0) {
     await refundShortage(payload, stripe, {
       orderId: done.orderId,
