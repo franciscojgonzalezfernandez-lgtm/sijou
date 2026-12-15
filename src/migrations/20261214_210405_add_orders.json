@@ -9032,6 +9032,14 @@
           "primaryKey": false,
           "notNull": false
         },
+        "season": {
+          "name": "season",
+          "type": "enum_settings_season",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'autumn'"
+        },
         "low_stock_threshold": {
           "name": "low_stock_threshold",
           "type": "numeric",
@@ -9462,6 +9470,18 @@
         "featured",
         "offers"
       ]
+    },
+    "public.enum_settings_season": {
+      "name": "enum_settings_season",
+      "schema": "public",
+      "values": [
+        "auto",
+        "autumn",
+        "winter",
+        "spring",
+        "summer",
+        "off"
+      ]
     }
   },
   "schemas": {},
@@ -9474,6 +9494,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "f7d738b2-1915-4025-88b5-72905a21d2d3",
+  "id": "478e3e2d-7fbd-4c5e-88ca-8ba8ac36aed6",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

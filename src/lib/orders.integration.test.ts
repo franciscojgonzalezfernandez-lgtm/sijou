@@ -22,6 +22,7 @@ vi.mock("./observability", () => ({ reportAlert: alerts.reportAlert, captureErro
 
 /** F-033 against a real, migrated Postgres. Stripe is in memory: what it would answer. */
 const url = process.env.DATABASE_URL;
+const startedAt = Date.now();
 const tag = `ord-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 const admin = { id: 1, email: "admin@example.test" };
 let payload: Payload;
@@ -184,6 +185,11 @@ describe.runIf(url)("orders from Stripe events in Postgres (F-033)", () => {
   });
 
   afterAll(async () => {
+    // The emails these orders queued would be picked up by the next run's outbox tests.
+    await payload.db.drizzle.execute(
+      sql`DELETE FROM emails WHERE template IN ('order-confirmation', 'order-new-admin')
+          AND status = 'pending' AND created_at >= ${new Date(startedAt).toISOString()}`,
+    );
     await payload.db.destroy?.();
   });
 
