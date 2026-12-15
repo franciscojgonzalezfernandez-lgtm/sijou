@@ -83,6 +83,7 @@ export interface Config {
     'audit-log': AuditLog;
     'slug-history': SlugHistory;
     emails: Email;
+    orders: Order;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -110,6 +111,7 @@ export interface Config {
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
     'slug-history': SlugHistorySelect<false> | SlugHistorySelect<true>;
     emails: EmailsSelect<false> | EmailsSelect<true>;
+    orders: OrdersSelect<false> | OrdersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -824,7 +826,7 @@ export interface Email {
   to: string;
   status: 'pending' | 'sending' | 'sent' | 'captured' | 'failed' | 'bounced';
   subject?: string | null;
-  template: 'test' | 'admin-password-reset';
+  template: 'test' | 'admin-password-reset' | 'order-confirmation' | 'order-new-admin';
   locale: 'es' | 'en' | 'de';
   attempts: number;
   nextAttemptAt?: string | null;
@@ -848,6 +850,88 @@ export interface Email {
     | null;
   lockedUntil?: string | null;
   sensitive?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Los pedidos pagados. Los crea el pago; por ahora, solo lectura.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders".
+ */
+export interface Order {
+  id: number;
+  number: string;
+  status: 'paid' | 'cancelled';
+  email: string;
+  locale: 'en' | 'de' | 'es';
+  lines?:
+    | {
+        name: string;
+        sku?: string | null;
+        kind: 'product' | 'packaging';
+        quantity: number;
+        /**
+         * En céntimos (Rappen).
+         */
+        unitPrice: number;
+        /**
+         * En céntimos (Rappen).
+         */
+        originalPrice: number;
+        status: 'allocated' | 'refunded';
+        /**
+         * En céntimos (Rappen).
+         */
+        refundedAmount: number;
+        variantId: number;
+        promotionId?: number | null;
+        promotionName?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * En céntimos (Rappen).
+   */
+  subtotal: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  discount: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  packagingAmount: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  shipping: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  total: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  refunded: number;
+  /**
+   * «Pendiente»: Stripe no pudo devolver el dinero; hay que repetirlo.
+   */
+  refundStatus: 'none' | 'pending' | 'done';
+  currency: string;
+  shippingName: string;
+  addressLine1: string;
+  addressLine2?: string | null;
+  postalCode: string;
+  city: string;
+  state?: string | null;
+  country: string;
+  phone?: string | null;
+  company?: string | null;
+  vatId?: string | null;
+  shippingZone?: string | null;
+  stripeSessionId: string;
+  stripePaymentIntentId?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1366,6 +1450,55 @@ export interface EmailsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders_select".
+ */
+export interface OrdersSelect<T extends boolean = true> {
+  number?: T;
+  status?: T;
+  email?: T;
+  locale?: T;
+  lines?:
+    | T
+    | {
+        name?: T;
+        sku?: T;
+        kind?: T;
+        quantity?: T;
+        unitPrice?: T;
+        originalPrice?: T;
+        status?: T;
+        refundedAmount?: T;
+        variantId?: T;
+        promotionId?: T;
+        promotionName?: T;
+        id?: T;
+      };
+  subtotal?: T;
+  discount?: T;
+  packagingAmount?: T;
+  shipping?: T;
+  total?: T;
+  refunded?: T;
+  refundStatus?: T;
+  currency?: T;
+  shippingName?: T;
+  addressLine1?: T;
+  addressLine2?: T;
+  postalCode?: T;
+  city?: T;
+  state?: T;
+  country?: T;
+  phone?: T;
+  company?: T;
+  vatId?: T;
+  shippingZone?: T;
+  stripeSessionId?: T;
+  stripePaymentIntentId?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -1616,6 +1749,10 @@ export interface Setting {
    */
   featuredCollection?: (number | null) | ProductCollection;
   /**
+   * Lo que cae o flota detrás de toda la tienda. La automática cambia sola el 21 de marzo, el 21 de junio, el 23 de septiembre y el 21 de diciembre.
+   */
+  season: 'auto' | 'autumn' | 'winter' | 'spring' | 'summer' | 'off';
+  /**
    * Se avisa cuando una variante baja de estas unidades.
    */
   lowStockThreshold?: number | null;
@@ -1769,6 +1906,7 @@ export interface SettingsSelect<T extends boolean = true> {
   contactEmail?: T;
   impressumAddress?: T;
   featuredCollection?: T;
+  season?: T;
   lowStockThreshold?: T;
   offerDaysBeforeExpiry?: T;
   expiryWarningDays?: T;

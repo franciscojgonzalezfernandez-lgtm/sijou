@@ -46,3 +46,6 @@ Los productos reponibles sin stock se pueden reservar pagando el 100 % por adela
 
 ## Dudas
 - [DUDA: CA-10, ¿se salta a la siguiente reserva que cabe o se espera a poder servir la primera? Se propone saltar.]
+
+## Notas de otras features
+- **F-033 (14-12-2026):** el segundo pedido de un carrito mixto (CA-5b de F-033) se hace aquí. El punto de enganche es `splitReservations()` en `src/domain/orders/orders.ts`, que hoy devuelve siempre un solo pedido. El email de confirmación ya avisa de las líneas agotadas; aquí se añade la frase y el enlace para reservar.

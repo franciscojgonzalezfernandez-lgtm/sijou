@@ -1,9 +1,17 @@
 import { z } from "zod";
 
+import { type PaymentsMode, stripeMode } from "./domain/checkout/mode";
+
 /** An optional URL; an empty value (as in .env.example) counts as unset. */
 const optionalUrl = z.preprocess(
   (value) => (value === "" ? undefined : value),
   z.url({ protocol: /^https?$/ }).optional(),
+);
+
+/** Optional text; an empty value (as in .env.example) counts as unset. */
+const optionalText = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  z.string().trim().optional(),
 );
 
 /**
@@ -16,6 +24,15 @@ export const serverEnvSchema = z.object({
   NEXT_PUBLIC_SITE_URL: z.url({ protocol: /^https?$/ }),
   // F-005: optional. Without a DSN Sentry stays off; a mistyped one fails here, not in silence.
   SENTRY_DSN: optionalUrl,
+  // F-032: optional. Without the two keys the shop does not take payments. A restricted key
+  // (rk_…) is preferred to the full secret key (plan D-2).
+  STRIPE_SECRET_KEY: optionalText,
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: optionalText,
+  // F-033: the signing secret of this environment's webhook destination.
+  STRIPE_WEBHOOK_SECRET: optionalText,
+  // F-032 D-7: the switch for «Pagar». Only "on" takes payments, and only with the three values
+  // above; anything else leaves the keys in place and the button off.
+  PAYMENTS: optionalText,
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -63,7 +80,16 @@ export function trustedOrigins(source: Source, siteURL: string): string[] {
 
 export function parseServerEnv(source: Source): ServerEnv {
   const result = serverEnvSchema.safeParse(withDefaults(source));
-  if (result.success) return result.data;
+  if (result.success) {
+    // F-032 CA-10: a live Stripe key outside production, or keys of two modes, stop the start.
+    const payments = paymentsModeOf(result.data, source);
+    if (payments.kind === "error") {
+      throw new Error(
+        `Invalid environment variables (see .env.example):\n- ${payments.variable}: ${payments.reason}`,
+      );
+    }
+    return result.data;
+  }
   const problems = result.error.issues.map((issue) => {
     const path = issue.path.join(".");
     // On previews the database URL comes from PREVIEW_DATABASE_URL (withPreviewDatabase).
@@ -75,6 +101,15 @@ export function parseServerEnv(source: Source): ServerEnv {
       : `- ${name}: ${issue.message}`;
   });
   throw new Error(`Invalid environment variables (see .env.example):\n${problems.join("\n")}`);
+}
+
+/** F-032 CA-10: off, test or live, from the two Stripe keys and where this runs. */
+export function paymentsModeOf(env: ServerEnv, source: Source): PaymentsMode {
+  return stripeMode(
+    env.STRIPE_SECRET_KEY,
+    env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
+    source.VERCEL_ENV,
+  );
 }
 
 let cached: ServerEnv | undefined;

@@ -52,9 +52,13 @@ export async function generateMetadata({
   params,
 }: PageProps<"/[locale]/pages/[slug]">): Promise<Metadata> {
   const { locale, page } = await load(params);
+  const t = await getTranslations({ locale, namespace: "Pages" });
   return {
     title: await pageTitle(locale, page.name, { override: page.seoTitle }),
-    description: metaDescription(page.seoDescription) ?? undefined,
+    // A page without any text still gets a description: search engines show one.
+    description:
+      metaDescription(page.seoDescription) ??
+      (page.kind === "glossary" ? t("glossaryDescription") : undefined),
     alternates: buildAlternates(locale, pagePaths(page.slugs), (l) => Boolean(page.slugs[l])),
     ...(page.preview && { robots: { index: false } }),
   };

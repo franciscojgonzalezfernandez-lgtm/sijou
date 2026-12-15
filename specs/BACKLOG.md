@@ -72,6 +72,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | [F-025](./F-025-seo-tecnico/spec.md) | **SEO técnico**: metadatos automáticos, canonical, hreflang, sitemaps por idioma, robots, datos estructurados (Product, Offer, Breadcrumb, Article, Organization, FAQ), Open Graph, redirecciones 301 al cambiar un slug | RF-SEO-01…07 | F-021, F-022 | P0 |✅ |
 | F-026 | **Diseño visual de la tienda**: aplicar la marca Sijôu (tokens de F-004) a las plantillas públicas (cabecera, pie, inicio, listados, ficha, carrito vacío, 404), composición de las fotos de producto y estados vacíos, sin bajar de Lighthouse (Rendimiento ≥ 85, resto ≥ 90) ni de WCAG 2.2 AA. Va después de F-025 para no alterar el orden natural | RNF-03 | F-004, F-021, F-022, F-024, F-025, N-04 | P0 | ⬜ |
 | [F-027](./F-027-movimiento-brisa/spec.md) | **Dirección de arte: movimiento «Brisa»**: hojas de olivo que caen, rama que se mece con el viento, hero de la portada y tarjetas que aparecen al bajar | RNF-02, RNF-03 | F-004, F-020 | P0 | ✅ |
+| [F-028](./F-028-animacion-estacional/spec.md) | **Animación estacional**: el panel elige Otoño, Invierno, Primavera o Verano y la tienda muestra la animación de esa estación sobre el motor de «Brisa» | RNF-02, RNF-03 | F-018, F-027 | P1 | ✅ |
 
 ## Fase 3 — Compra
 
@@ -79,8 +80,8 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 |---|---|---|---|---|---|
 | [F-030](./F-030-carrito/spec.md) | **Carrito**: añadir y quitar, país de envío, recálculo en servidor de precios, promociones y stock | RF-CHK-02/03 | F-022, F-031, F-007 (solo fusionar al iniciar sesión, CA-1) | P0 | ✅ |
 | [F-031](./F-031-reglas-envio/spec.md) | **Envíos**: zonas con tarifa fija, umbral de envío gratis, países bloqueables, sección en el panel | RF-CHK-03 | F-018, N-08 | P0 | ✅ |
-| [F-032](./F-032-checkout/spec.md) | **Checkout Stripe integrado** (tarjeta, TWINT, Apple Pay, Google Pay), packaging, compra como invitado y datos de empresa | RF-CHK-01/04/05, RF-CLI-01/04 | F-030, F-031, F-016, N-02 | P0 | 📐 |
-| [F-033](./F-033-webhook-pedido/spec.md) | **Webhook de pago → pedido**: idempotente, descuento FEFO en transacción, gestión de stock insuficiente, email de confirmación | RF-STK-04, RF-CHK-05, ADR-06 | F-032, F-013, F-006 | P0 | 📐 |
+| [F-032](./F-032-checkout/spec.md) | **Checkout Stripe integrado** (tarjeta, TWINT, Apple Pay, Google Pay), packaging, compra como invitado y datos de empresa | RF-CHK-01/04/05, RF-CLI-01/04 | F-030, F-031, F-016, N-02 | P0 | ✅ |
+| [F-033](./F-033-webhook-pedido/spec.md) | **Webhook de pago → pedido**: idempotente, descuento FEFO en transacción, gestión de stock insuficiente, email de confirmación | RF-STK-04, RF-CHK-05, ADR-06 | F-032, F-013, F-006 | P0 | ✅ |
 | [F-034](./F-034-cuenta-cliente/spec.md) | **Cuenta del cliente**: historial y seguimiento, direcciones, lista de deseos, repetir pedido, idioma, exportar y borrar datos | RF-CLI-03/05 | F-007, F-033 | P0 | 📝 |
 
 ## Fase 4 — Operaciones (panel)

@@ -240,7 +240,11 @@ export async function getPage(locale: Locale, slug: string): Promise<StorePage |
     questions,
     glossary: entries,
     seoTitle: doc.seo?.title?.trim() || null,
-    seoDescription: doc.seo?.description?.trim() || firstParagraph(content),
+    // Then the first answer: a page of questions often has no text of its own.
+    seoDescription:
+      doc.seo?.description?.trim() ||
+      firstParagraph(content) ||
+      firstParagraph(questions[0]?.answer),
     hrefs: links.hrefs,
     photos: Object.fromEntries(photos),
   };

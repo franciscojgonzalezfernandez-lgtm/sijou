@@ -183,5 +183,22 @@ describe("content pages (F-050)", () => {
     expect(mine).toMatchObject([
       { letter: "O", entries: [{ name: `Öl ${tag}`, inci: "Butyrospermum", products: [] }] },
     ]);
+    expect(page?.seoDescription).toBeNull();
+  });
+
+  it("a page of questions without text is described by its first answer", async () => {
+    const id = await makePage("preguntas", { kind: "faq" });
+    let row: string | null | undefined;
+    for (const locale of LOCALES) {
+      const doc = await save(id, locale, {
+        name: `${tag} preguntas ${locale}`,
+        content: null,
+        questions: [{ id: row, question: "¿Dura?", answer: paragraph(text(`Un año ${locale}.`)) }],
+      });
+      row = doc.questions?.[0]?.id;
+    }
+    await save(id, "es", { status: "published" });
+    const page = await getPage("en", `${tag}-preguntas-en`);
+    expect(page?.seoDescription).toBe("Un año en.");
   });
 });

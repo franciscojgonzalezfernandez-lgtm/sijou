@@ -37,3 +37,6 @@ Una revisión de seguridad completa antes de abrir la tienda.
 
 ## Dudas
 - Ninguna.
+
+## Notas de otras features
+- **F-032 (14-12-2026):** la CSP tiene que permitir Stripe en `/checkout`: `script-src https://js.stripe.com`, `frame-src https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com` y `connect-src https://api.stripe.com`.

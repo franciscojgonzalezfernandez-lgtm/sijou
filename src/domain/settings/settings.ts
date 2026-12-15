@@ -1,3 +1,5 @@
+import { DEFAULT_SEASON, type SeasonSetting, seasonSetting } from "@/domain/season/season";
+
 /**
  * Shop settings (F-018 CA-1, CA-2). Business data, not storefront texts: nothing is translated.
  * Features never read the Payload global directly; they call `getSettings()`, which returns
@@ -15,6 +17,8 @@ export interface Settings {
   expiryWarningDays: number;
   /** Who gets stock and order alerts; falls back to `contactEmail` when empty. */
   alertEmails: string[];
+  /** The storefront's seasonal animation (F-028 CA-1). */
+  season: SeasonSetting;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -26,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   offerDaysBeforeExpiry: 30,
   expiryWarningDays: 30,
   alertEmails: [],
+  season: DEFAULT_SEASON,
 };
 
 export const MAX_ALERT_EMAILS = 5;
@@ -41,6 +46,7 @@ export interface RawSettings {
   offerDaysBeforeExpiry?: number | null;
   expiryWarningDays?: number | null;
   alertEmails?: { email?: string | null }[] | null;
+  season?: string | null;
 }
 
 function text(value: string | null | undefined): string | null {
@@ -76,6 +82,7 @@ export function resolveSettings(raw: RawSettings | null | undefined): Settings {
     ),
     expiryWarningDays: count(raw?.expiryWarningDays, DEFAULT_SETTINGS.expiryWarningDays),
     alertEmails: alertEmails.length > 0 ? alertEmails : contactEmail ? [contactEmail] : [],
+    season: seasonSetting(raw?.season),
   };
 }
 
