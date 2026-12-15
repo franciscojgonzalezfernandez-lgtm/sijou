@@ -125,6 +125,8 @@ module.exports = {
         "categories:accessibility": ["error", { minScore: 0.9 }],
         "categories:best-practices": ["error", { minScore: 0.9 }],
         "categories:seo": ["error", { minScore: 0.9 }],
+        // Constitution I: nothing jumps while the page loads.
+        "cumulative-layout-shift": ["error", { maxNumericValue: 0.1 }],
         // F-020 CA-7: JavaScript per page, as transferred (Brotli). Only on deployed URLs: the
         // local `next start` serves the chunks uncompressed. The constitution's 100 kB is below
         // what React and Next.js alone weigh today (about 175 kB); this ceiling stops growth

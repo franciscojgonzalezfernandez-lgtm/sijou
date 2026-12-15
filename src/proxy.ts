@@ -6,6 +6,7 @@ import { PAGE_SEGMENT, splitCategoryPage } from "./domain/catalog/listing";
 import { reservedSegments } from "./domain/catalog/tree";
 import { defaultLocale, isLocale, locales, type Locale } from "./i18n/locales";
 import { routing } from "./i18n/routing";
+import { adminLoginRedirect, SESSION_COOKIE } from "./lib/admin-gate";
 import { isOutsideAdminVisit } from "./lib/admin-navigation";
 import { isCategoryPath, movedCategoryPath } from "./lib/category-gate";
 import { productRoute } from "./lib/product-gate";
@@ -65,9 +66,19 @@ function decoded(segment: string): string {
 
 export default async function proxy(request: NextRequest) {
   const [first = "", ...rest] = request.nextUrl.pathname.split("/").filter(Boolean);
-  // The admin panel only passes through here to be opened from a link on another site.
+  // The admin panel passes through here for two things only; next-intl never sees it.
   if (first === "admin") {
     const { method, headers, nextUrl } = request;
+    // Without a session: a real redirect to the login (lib/admin-gate.ts).
+    const login = adminLoginRedirect({
+      method,
+      pathname: nextUrl.pathname,
+      search: nextUrl.search,
+      hasSessionCookie: request.cookies.has(SESSION_COOKIE),
+      isRsc: headers.has("rsc"),
+    });
+    if (login) return NextResponse.redirect(new URL(login, request.url), 307);
+    // Opened from a link on another site (lib/admin-navigation.ts).
     if (!isOutsideAdminVisit({ method, pathname: nextUrl.pathname, headers })) {
       return NextResponse.next();
     }
@@ -133,15 +144,7 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except the admin panel (see below), the API, Next/Vercel internals, files with an
-  // extension and the generated icons (F-004 CA-10) and share image (F-025 CA-7), which have no
-  // extension in their URL.
-  matcher: [
-    "/((?!api|admin|_next|_vercel|icon|apple-icon|opengraph-image|.*\\..*).*)",
-    // Admin pages opened from another site (lib/admin-navigation.ts); every other visit skips this.
-    {
-      source: "/admin/:path*",
-      has: [{ type: "header", key: "sec-fetch-site", value: "cross-site" }],
-    },
-  ],
+  // Everything except the API, Next/Vercel internals, files with an extension and the generated
+  // icons (F-004 CA-10) and share image (F-025 CA-7), which have no extension in their URL.
+  matcher: ["/((?!api|_next|_vercel|icon|apple-icon|opengraph-image|.*\\..*).*)"],
 };

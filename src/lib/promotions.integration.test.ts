@@ -121,7 +121,7 @@ describe.runIf(url)("promotions in Postgres (F-017)", () => {
   });
 
   it("CA-1 edge cases: end before start, bad value and empty scope are rejected", async () => {
-    // One instant for both: two calls can fall in different milliseconds and pass as a range.
+    // One timestamp for both ends: two `iso()` calls can land a millisecond apart.
     const at = iso(HOUR);
     const base = {
       name: `${tag} mala`,
