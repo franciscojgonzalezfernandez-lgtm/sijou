@@ -14,6 +14,7 @@ import { Lots } from "./collections/Lots";
 import { StockMovements } from "./collections/StockMovements";
 import { DiscountCodes, DiscountCodeUses } from "./collections/DiscountCodes";
 import { Emails } from "./collections/Emails";
+import { Orders } from "./collections/Orders";
 import { Promotions } from "./collections/Promotions";
 import { ProductCollections } from "./collections/ProductCollections";
 import { Media } from "./collections/Media";
@@ -75,6 +76,7 @@ export default buildConfig({
     AuditLog,
     SlugHistory,
     Emails,
+    Orders,
   ],
   // F-006: every email goes through the outbox (ADR-07).
   email: outboxEmailAdapter,
