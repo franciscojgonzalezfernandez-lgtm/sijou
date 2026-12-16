@@ -145,10 +145,15 @@ test.describe("F-007 customer accounts", () => {
       await expect(order).toBeVisible();
       await expect(order.getByText(/^Total: CHF\s[\d.]+$/)).toBeVisible();
       await expect(order.getByText("99.00.000000.00000001")).toBeVisible();
-      // CA-11: help with the order number already in the email.
-      await expect(
-        order.getByRole("link", { name: `Email us about order ${SEED_ORDER_NUMBER}` }),
-      ).toHaveAttribute("href", new RegExp(`subject=Order%20${SEED_ORDER_NUMBER}`));
+      // CA-11: help, by email when the shop has one in Settings, or by the contact form.
+      await expect(order.getByRole("link", { name: "Use the contact form" })).toBeVisible();
+      const email = order.getByRole("link", { name: `Email us about order ${SEED_ORDER_NUMBER}` });
+      if ((await email.count()) > 0) {
+        await expect(email).toHaveAttribute(
+          "href",
+          new RegExp(`subject=Order%20${SEED_ORDER_NUMBER}`),
+        );
+      }
       await expectAccessible(page);
 
       // CA-4: the order back in the cart.

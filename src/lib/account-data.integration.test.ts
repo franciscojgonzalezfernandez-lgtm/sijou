@@ -7,8 +7,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { EMPTY_CART } from "@/domain/cart/cart";
 import config from "@/payload.config";
 
-import { SEED_SKU } from "../../scripts/seed-data";
-
 import {
   accountOrders,
   deleteAccount,
@@ -18,6 +16,7 @@ import {
 } from "./account-data";
 import type { Customer } from "./auth/customer";
 import { myOrders } from "./my-orders";
+import { receiveLot } from "./stock";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), cacheTag: vi.fn(), cacheLife: vi.fn() }));
@@ -72,10 +71,35 @@ async function order(email: string, variants: number[], created = new Date()) {
 
 beforeAll(async () => {
   payload = await getPayload({ config });
-  const { rows } = await payload.db.drizzle.execute<{ id: number }>(
-    sql`SELECT id FROM variants WHERE sku = ${SEED_SKU}`,
+  // A published product with one variant in stock: CI's database is migrated, not seeded.
+  const product = await payload.create({
+    collection: "products",
+    locale: "es",
+    data: { name: `${tag} soap`, slug: `${tag}-soap`, status: "draft" } as never,
+    overrideAccess: true,
+  });
+  const variant = await payload.create({
+    collection: "variants",
+    data: { product: product.id, sku: `${tag}-sku`, price: 10, active: true },
+    overrideAccess: true,
+  });
+  await receiveLot(
+    payload,
+    { id: 1, email: "admin@example.test" },
+    {
+      variantId: variant.id,
+      code: "L1",
+      quantity: 5,
+    },
   );
-  seedVariant = Number(rows[0]!.id);
+  await payload.update({
+    collection: "products",
+    id: product.id,
+    data: { status: "published" } as never,
+    overrideAccess: true,
+    context: { skipPublishCheck: true },
+  });
+  seedVariant = variant.id;
 });
 
 afterAll(async () => {
