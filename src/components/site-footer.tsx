@@ -21,7 +21,13 @@ async function currentYear(): Promise<number> {
  * What the season drops rests on its top edge (F-028 CA-6).
  * F-050 and F-053 add the CMS and legal page links (D-3).
  */
-export async function SiteFooter({ paths }: { paths: LocalizedPaths }) {
+export async function SiteFooter({
+  paths,
+  seasonal = true,
+}: {
+  paths: LocalizedPaths;
+  seasonal?: boolean;
+}) {
   const locale = await getLocale();
   const [t, settings, year, season] = await Promise.all([
     getTranslations({ locale, namespace: "Footer" }),
@@ -31,7 +37,7 @@ export async function SiteFooter({ paths }: { paths: LocalizedPaths }) {
   ]);
   return (
     <>
-      {season && <FooterDrift season={season} />}
+      {seasonal && season && <FooterDrift season={season} />}
       <footer className="border-line bg-surface text-ink border-t">
         <div className="page-gutter mx-auto flex w-full max-w-(--content-max) flex-col gap-6 py-8 md:flex-row md:items-start md:justify-between">
           <section aria-labelledby="footer-contact" className="type-body-sm flex flex-col gap-1">

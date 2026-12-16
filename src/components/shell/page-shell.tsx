@@ -12,19 +12,30 @@ import type { LocalizedPaths } from "@/i18n/alternates";
  * announcement bar (F-024); behind it all, the "Brisa" motion (F-027) of the
  * season chosen in the admin (F-028).
  */
-export function PageShell({ paths, children }: { paths: LocalizedPaths; children: ReactNode }) {
+export function PageShell({
+  paths,
+  children,
+  seasonal = true,
+}: {
+  paths: LocalizedPaths;
+  children: ReactNode;
+  /** False on pages that are not part of the shop's journey (the component catalogue). */
+  seasonal?: boolean;
+}) {
   return (
     <>
-      <Suspense fallback={null}>
-        <SeasonLayer />
-      </Suspense>
+      {seasonal && (
+        <Suspense fallback={null}>
+          <SeasonLayer />
+        </Suspense>
+      )}
       {/* F-024 CA-3: its cache ends at its next start or end, apart from the header's. */}
       <Suspense fallback={null}>
         <AnnouncementBar />
       </Suspense>
       <SiteHeader paths={paths} />
       {children}
-      <SiteFooter paths={paths} />
+      <SiteFooter paths={paths} seasonal={seasonal} />
     </>
   );
 }
