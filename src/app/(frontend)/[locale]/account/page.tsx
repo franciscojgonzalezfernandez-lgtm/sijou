@@ -18,12 +18,15 @@ import { OrderDetails, STATUS_TEXT } from "@/components/orders/order-details";
 import { PageShell } from "@/components/shell/page-shell";
 import { SimpleMain } from "@/components/shell/simple-main";
 import { Button } from "@/components/ui/button";
+import { Link } from "@/components/ui/link";
 import { safeNext } from "@/domain/auth/auth";
 import { formatPrice } from "@/i18n/formats";
 import { isLocale, type Locale, locales } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
 import { fixedPaths, localeOf } from "@/i18n/paths";
 import { accountOrders } from "@/lib/account-data";
+import { removeWishAction } from "@/lib/account-data-actions";
+import { wishlist } from "@/lib/wishlist";
 import { signOut } from "@/lib/account-actions";
 import { type Customer, currentCustomer } from "@/lib/auth/customer";
 import { getSettings } from "@/lib/settings";
@@ -95,12 +98,14 @@ export default async function AccountPage({
 
 /** F-034: the account of a signed-in customer (CA-1, CA-4, CA-5, CA-7, CA-8, CA-11). */
 async function SignedIn({ locale, customer }: { locale: Locale; customer: Customer }) {
-  const [t, o, names, orders, settings] = await Promise.all([
+  const payload = await getPayload({ config });
+  const [t, o, names, orders, settings, wishes] = await Promise.all([
     getTranslations({ locale, namespace: "Account" }),
     getTranslations({ locale, namespace: "MyOrders" }),
     getTranslations({ locale, namespace: "LocaleSwitcher" }),
-    accountOrders(await getPayload({ config }), customer),
+    accountOrders(payload, customer),
     getSettings(),
+    wishlist(payload, customer.id, locale),
   ]);
   const repeat: RepeatTexts = {
     submit: t("repeat"),
@@ -184,6 +189,51 @@ async function SignedIn({ locale, customer }: { locale: Locale; customer: Custom
             </div>
           </details>
         ))}
+      </section>
+
+      <section aria-labelledby="account-wishlist" className="flex flex-col gap-4">
+        <h2 id="account-wishlist" className="type-heading text-brand">
+          {t("wishTitle")}
+        </h2>
+        {wishes.length === 0 ? (
+          <p className="type-body measure">{t("wishEmpty")}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {wishes.map((wish) => (
+              <li
+                key={wish.id}
+                data-wish={wish.id}
+                className="border-line flex flex-wrap items-center justify-between gap-3 border-b pb-3"
+              >
+                <span className="type-body flex flex-col gap-1">
+                  {wish.slug ? (
+                    <Link href={{ pathname: "/products/[slug]", params: { slug: wish.slug } }}>
+                      {wish.name}
+                    </Link>
+                  ) : (
+                    <span>{wish.name}</span>
+                  )}
+                  {wish.status !== "available" && (
+                    <span className="type-body-sm text-ink-muted">
+                      {t(wish.status === "soldOut" ? "wishSoldOut" : "wishUnavailable")}
+                    </span>
+                  )}
+                </span>
+                <form action={removeWishAction}>
+                  <input type="hidden" name="locale" value={locale} />
+                  <input type="hidden" name="product" value={wish.id} />
+                  <Button
+                    type="submit"
+                    variant="ghost"
+                    aria-label={t("wishRemove", { name: wish.name })}
+                  >
+                    {t("wishRemoveShort")}
+                  </Button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section aria-labelledby="account-language" className="flex flex-col gap-3">

@@ -290,7 +290,14 @@
     "deleting": "Wird gelöscht…",
     "deleteInvalid": "Die E-Mail stimmt nicht mit der deines Kontos überein.",
     "deleted": "Wir haben dein Konto und deine persönlichen Daten gelöscht.",
-    "invalid": "Bitte prüfe deine Auswahl."
+    "invalid": "Bitte prüfe deine Auswahl.",
+    "wishLabel": "{name} auf deine Wunschliste setzen",
+    "wishTitle": "Wunschliste",
+    "wishEmpty": "Speichere hier die Produkte, die dir gefallen, mit dem Herz bei jedem Produkt.",
+    "wishSoldOut": "Ausverkauft",
+    "wishUnavailable": "Nicht mehr erhältlich",
+    "wishRemove": "{name} von der Liste entfernen",
+    "wishRemoveShort": "Entfernen"
   },
   "Cart": {
     "metaTitle": "Warenkorb",

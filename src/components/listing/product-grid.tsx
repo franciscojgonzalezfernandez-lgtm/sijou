@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@/components/ui/link";
+import { WishButton } from "@/components/account/wish-button";
 import { Price, type PriceLabels } from "@/components/ui/price";
 import type { CardPrice, StockBadge } from "@/domain/catalog/listing";
 import { formatPrice } from "@/i18n/formats";
@@ -75,7 +76,10 @@ export async function ProductGrid({
   /** No banner above: the first photo is the page's largest image (LCP). */
   priority: boolean;
 }) {
-  const t = await getTranslations({ locale, namespace: "Listing" });
+  const [t, a] = await Promise.all([
+    getTranslations({ locale, namespace: "Listing" }),
+    getTranslations({ locale, namespace: "Account" }),
+  ]);
   return (
     <ul
       aria-label={label}
@@ -83,6 +87,13 @@ export async function ProductGrid({
     >
       {products.map((product, index) => (
         <li key={product.id} className="group reveal relative flex flex-col gap-3">
+          {/* F-034 CA-3: above the card's link, which covers the whole card. */}
+          <WishButton
+            product={product.id}
+            locale={locale}
+            label={a("wishLabel", { name: product.name })}
+            className="absolute top-2 right-2 z-10"
+          />
           <div className="bg-surface reveal-media aspect-square overflow-hidden rounded-md">
             {product.image && (
               // F-010 D-2: Payload already generates WebP sizes; Vercel image optimization would use quota.

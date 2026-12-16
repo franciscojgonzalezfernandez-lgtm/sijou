@@ -290,7 +290,14 @@
     "deleting": "Borrando…",
     "deleteInvalid": "El email no coincide con el de tu cuenta.",
     "deleted": "Hemos borrado tu cuenta y tus datos personales.",
-    "invalid": "Revisa lo que has elegido."
+    "invalid": "Revisa lo que has elegido.",
+    "wishLabel": "Guardar {name} en tu lista de deseos",
+    "wishTitle": "Lista de deseos",
+    "wishEmpty": "Guarda aquí los productos que te gustan con el corazón de cada producto.",
+    "wishSoldOut": "Agotado",
+    "wishUnavailable": "Ya no está disponible",
+    "wishRemove": "Quitar {name} de la lista",
+    "wishRemoveShort": "Quitar"
   },
   "Cart": {
     "metaTitle": "Carrito",

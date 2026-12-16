@@ -51,6 +51,9 @@ export function repeatLines(
     if (change.ok) {
       result.cart = change.cart;
       result.added.push(line.name);
+    } else if (change.reason === "tooMany") {
+      // Still sold, but the cart already holds all of today's stock.
+      result.short.push(line.name);
     } else {
       result.missing.push(line.name);
     }
@@ -137,6 +140,29 @@ export interface ExportOrder {
 export const EXPORT_VERSION = 1;
 
 /** CA-7, plan D-6: the downloaded file. No tokens, hashes or sessions: only the person's data. */
-export function exportDocument(profile: ExportProfile, orders: readonly ExportOrder[], at: Date) {
-  return { version: EXPORT_VERSION, exportedAt: at.toISOString(), profile, orders };
+export function exportDocument(
+  profile: ExportProfile,
+  orders: readonly ExportOrder[],
+  wishlist: readonly ExportWish[],
+  at: Date,
+) {
+  return { version: EXPORT_VERSION, exportedAt: at.toISOString(), profile, orders, wishlist };
+}
+
+/** CA-3, CA-7: a saved product in the export. */
+export interface ExportWish {
+  name: string;
+  savedAt: string;
+}
+
+/** CA-3: how a saved product stands today. */
+export type WishStatus = "available" | "soldOut" | "unavailable";
+
+/**
+ * CA-3: «no disponible» when the shop no longer shows it or it has no active variant; «agotado»
+ * when it is shown but nothing is left.
+ */
+export function wishStatus(visible: boolean, available: readonly number[]): WishStatus {
+  if (!visible || available.length === 0) return "unavailable";
+  return available.some((units) => units > 0) ? "available" : "soldOut";
 }

@@ -17,6 +17,7 @@ import {
 import type { Customer } from "./auth/customer";
 import { myOrders } from "./my-orders";
 import { receiveLot } from "./stock";
+import { toggleWish, wishedIds, wishlist } from "./wishlist";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), cacheTag: vi.fn(), cacheLife: vi.fn() }));
@@ -26,6 +27,7 @@ const tag = `acc${Date.now()}${Math.floor(Math.random() * 1e6)}`;
 let payload: Payload;
 let n = 0;
 let seedVariant = 0;
+let seedProduct = 0;
 
 async function customer(name: string): Promise<Customer> {
   const id = randomUUID();
@@ -100,6 +102,7 @@ beforeAll(async () => {
     context: { skipPublishCheck: true },
   });
   seedVariant = variant.id;
+  seedProduct = product.id;
 });
 
 afterAll(async () => {
@@ -209,5 +212,55 @@ describe("customer account (F-034)", () => {
     await payload.db.drizzle.execute(
       sql`DELETE FROM emails WHERE idempotency_key = ${`${tag}-mail`}`,
     );
+  });
+
+  it("CA-3: the wishlist saves, marks and forgets products", async () => {
+    const ana = await customer("wish");
+    const hidden = await payload.create({
+      collection: "products",
+      locale: "es",
+      data: { name: `${tag} draft`, slug: `${tag}-draft`, status: "draft" } as never,
+      overrideAccess: true,
+    });
+
+    expect(await toggleWish(payload, ana.id, seedProduct)).toBe(true);
+    // A product the shop does not show cannot be added.
+    expect(await toggleWish(payload, ana.id, hidden.id)).toBe(false);
+    expect(await wishedIds(payload, ana.id)).toEqual([seedProduct]);
+    expect(await wishlist(payload, ana.id, "es")).toEqual([
+      { id: seedProduct, name: `${tag} soap`, slug: `${tag}-soap`, status: "available" },
+    ]);
+
+    // Hidden after saving: listed, not linked, marked.
+    await payload.update({
+      collection: "products",
+      id: seedProduct,
+      data: { status: "draft" } as never,
+      overrideAccess: true,
+      context: { skipPublishCheck: true },
+    });
+    expect(await wishlist(payload, ana.id, "es")).toMatchObject([
+      { id: seedProduct, slug: null, status: "unavailable" },
+    ]);
+    await payload.update({
+      collection: "products",
+      id: seedProduct,
+      data: { status: "published" } as never,
+      overrideAccess: true,
+      context: { skipPublishCheck: true },
+    });
+
+    // A second click removes it; deleting the account removes the list.
+    expect(await toggleWish(payload, ana.id, seedProduct)).toBe(false);
+    expect(await wishedIds(payload, ana.id)).toEqual([]);
+    await toggleWish(payload, ana.id, seedProduct);
+    const exported = await exportAccount(payload, ana, new Date());
+    expect(exported.wishlist.map((wish) => wish.name)).toEqual([`${tag} soap`]);
+    expect(exported.wishlist[0]?.savedAt).toMatch(/^\d{4}-/);
+    await deleteAccount(payload, ana);
+    const { rows } = await payload.db.drizzle.execute<{ count: number }>(
+      sql`SELECT count(*)::int AS count FROM wishlist WHERE user_id = ${ana.id}`,
+    );
+    expect(rows[0]?.count).toBe(0);
   });
 });
