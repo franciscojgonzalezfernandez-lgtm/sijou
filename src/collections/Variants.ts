@@ -148,6 +148,8 @@ export const Variants: CollectionConfig = {
   slug: "variants",
   labels: { singular: "Variante", plural: "Variantes" },
   admin: {
+    // F-019 CA-8: menu group, with its colour and icons.
+    group: "Catálogo",
     useAsTitle: "sku",
     defaultColumns: [
       "sku",
@@ -276,7 +278,7 @@ export const Variants: CollectionConfig = {
       ],
     },
     {
-      // F-013 CA-7: total, lots, history, and the forms to register and adjust stock.
+      // F-013 CA-7, F-019: totals, lots, history and the one «Mover stock» form.
       name: "stock",
       type: "ui",
       admin: { components: { Field: "/components/admin/StockPanel#StockPanel" } },
@@ -291,6 +293,8 @@ export const Variants: CollectionConfig = {
         readOnly: true,
         position: "sidebar",
         description: "Unidades que se pueden vender ahora (lotes sin caducar).",
+        // F-019 CA-10: coloured badge in the list.
+        components: { Cell: "/components/admin/StockCell#StockCell" },
       },
     },
     {

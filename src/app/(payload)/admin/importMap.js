@@ -32,6 +32,7 @@ import { GenerateVariants as GenerateVariants_1404c89798160485600360d7c7bdb8f6 }
 import { ProductReference as ProductReference_c4ff8ac14a7ea0fddd5adb86f9795082 } from '../../../components/admin/ProductReference'
 import { VariantValueSelect as VariantValueSelect_905ca4022f8a41e2e8250787b5b1bdba } from '../../../components/admin/VariantValueSelect'
 import { StockPanel as StockPanel_75c753e6ff40ec490beedc39f4ee815a } from '../../../components/admin/StockPanel'
+import { StockCell as StockCell_880f3b00a5215345be06b6fdb1c9b7fe } from '../../../components/admin/StockCell'
 import { ZurichDay as ZurichDay_7e4aeb6908e4c6dea5fd76e92f0a420c } from '../../../components/admin/ZurichDay'
 import { DeleteImpact as DeleteImpact_0ee5050373c51326073e1af284aa9d47 } from '../../../components/admin/DeleteImpact'
 import { ZurichDateTime as ZurichDateTime_3d0a63cd69af695e1558d7d08bb4b75d } from '../../../components/admin/ZurichDateTime'
@@ -86,6 +87,7 @@ export const importMap = {
   "/components/admin/ProductReference#ProductReference": ProductReference_c4ff8ac14a7ea0fddd5adb86f9795082,
   "/components/admin/VariantValueSelect#VariantValueSelect": VariantValueSelect_905ca4022f8a41e2e8250787b5b1bdba,
   "/components/admin/StockPanel#StockPanel": StockPanel_75c753e6ff40ec490beedc39f4ee815a,
+  "/components/admin/StockCell#StockCell": StockCell_880f3b00a5215345be06b6fdb1c9b7fe,
   "/components/admin/ZurichDay#ZurichDay": ZurichDay_7e4aeb6908e4c6dea5fd76e92f0a420c,
   "/components/admin/DeleteImpact#DeleteImpact": DeleteImpact_0ee5050373c51326073e1af284aa9d47,
   "/components/admin/ZurichDateTime#ZurichDateTime": ZurichDateTime_3d0a63cd69af695e1558d7d08bb4b75d,
