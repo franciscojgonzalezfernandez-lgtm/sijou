@@ -12,7 +12,7 @@
 
 ## Fase 2
 - [ ] CA-2 direcciones (y rellenarlas en el checkout)
-- [ ] CA-3 lista de deseos
+- [x] CA-3 lista de deseos (fase 2a: tabla, corazón en ficha y listados, sección en «Mi cuenta», exportación y borrado)
 
 ## Cuando existan
 - [ ] CA-6 reservas y avisos (F-060, F-063)

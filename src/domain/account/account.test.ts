@@ -8,6 +8,7 @@ import {
   EXPORT_VERSION,
   exportDocument,
   repeatLines,
+  wishStatus,
 } from "./account";
 
 const entry = (available: number, sellable = true, price = 2490): CatalogEntry => ({
@@ -48,7 +49,9 @@ describe("repeatLines (F-034 CA-4)", () => {
   it("counts what the cart already holds and skips empty lines", () => {
     const cart: Cart = { ...EMPTY_CART, lines: [{ variantId: 1, quantity: 3, seenPrice: 2490 }] };
     const result = repeatLines(cart, [line(1, 2), line(2, 0)], new Map([[1, entry(3)]]));
-    expect(result.missing).toEqual(["Product 1"]);
+    // Still sold: the cart already holds all of today's stock.
+    expect(result.short).toEqual(["Product 1"]);
+    expect(result.missing).toEqual([]);
     expect(result.cart).toBe(cart);
   });
 
@@ -106,11 +109,22 @@ describe("anonymizeOrder (F-034 CA-8)", () => {
 describe("exportDocument (F-034 CA-7)", () => {
   it("stamps the version and the moment", () => {
     const profile = { name: "Ana", email: "a@example.com", locale: "de", createdAt: "x" };
-    expect(exportDocument(profile, [], new Date("2026-12-16T10:00:00Z"))).toEqual({
+    const wishlist = [{ name: "Soap", savedAt: "y" }];
+    expect(exportDocument(profile, [], wishlist, new Date("2026-12-16T10:00:00Z"))).toEqual({
       version: EXPORT_VERSION,
       exportedAt: "2026-12-16T10:00:00.000Z",
       profile,
       orders: [],
+      wishlist,
     });
+  });
+});
+
+describe("wishStatus (F-034 CA-3)", () => {
+  it("marks what is hidden, without variants or sold out", () => {
+    expect(wishStatus(false, [3])).toBe("unavailable");
+    expect(wishStatus(true, [])).toBe("unavailable");
+    expect(wishStatus(true, [0, 0])).toBe("soldOut");
+    expect(wishStatus(true, [0, 2])).toBe("available");
   });
 });

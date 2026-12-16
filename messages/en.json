@@ -290,7 +290,14 @@
     "deleting": "Deleting…",
     "deleteInvalid": "The email does not match your account's.",
     "deleted": "We have deleted your account and your personal data.",
-    "invalid": "Please check your choice."
+    "invalid": "Please check your choice.",
+    "wishLabel": "Save {name} to your wishlist",
+    "wishTitle": "Wishlist",
+    "wishEmpty": "Save the products you like here with the heart on each product.",
+    "wishSoldOut": "Sold out",
+    "wishUnavailable": "No longer available",
+    "wishRemove": "Remove {name} from the list",
+    "wishRemoveShort": "Remove"
   },
   "Cart": {
     "metaTitle": "Cart",

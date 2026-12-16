@@ -19,6 +19,7 @@ import { defaultLocale, isLocale, type Locale } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
 import { attemptKey, recordFailure, tooManyFailures } from "@/lib/auth/attempts";
 import { readAccountCart, saveAccountCart } from "@/lib/auth/customer";
+import { setAccountHint } from "@/lib/auth/hint";
 import { getAuth } from "@/lib/auth/server";
 import { readCart, writeCart } from "@/lib/cart";
 
@@ -86,6 +87,7 @@ export async function signIn(_: AccountState, form: FormData): Promise<AccountSt
   const merged = mergeCarts(await readAccountCart(userId), await readCart());
   await writeCart(merged);
   await saveAccountCart(userId, merged);
+  await setAccountHint(true);
   redirect(safeNext(form.get("next"), accountPath(locale)));
 }
 
@@ -141,6 +143,7 @@ export async function verifyEmail(_: AccountState, form: FormData): Promise<Acco
     if (error instanceof APIError) return { status: "expired" };
     throw error;
   }
+  await setAccountHint(true);
   redirect(`${accountPath(locale)}?verified=1`);
 }
 
@@ -183,5 +186,6 @@ export async function signOut(form: FormData): Promise<void> {
   const auth = await getAuth();
   await auth.api.signOut({ headers: await headers() });
   await writeCart(EMPTY_CART);
+  await setAccountHint(false);
   redirect(accountPath(locale));
 }

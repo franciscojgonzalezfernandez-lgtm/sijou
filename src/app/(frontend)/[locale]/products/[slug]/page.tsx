@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { ProductGallery } from "@/components/product/product-gallery";
+import { WishButton } from "@/components/account/wish-button";
 import { PurchaseForm } from "@/components/product/purchase-form";
 import { VariantPicker } from "@/components/product/variant-picker";
 import { JsonLd } from "@/components/seo/json-ld";
@@ -155,9 +156,10 @@ const ROOT_ID = "product";
 /** The product page (F-022): gallery, variants, price, stock, purchase block and details. */
 export default async function ProductPage({ params }: PageProps<"/[locale]/products/[slug]">) {
   const { locale, product } = await load(params);
-  const [c, m] = await Promise.all([
+  const [c, m, a] = await Promise.all([
     getTranslations({ locale: locale satisfies Locale, namespace: "Category" }),
     getTranslations({ locale, namespace: "Metadata" }),
+    getTranslations({ locale, namespace: "Account" }),
   ]);
   const url = absoluteUrl(productPaths(product.slugs)[locale]);
   const current = defaultVariant(product.variants);
@@ -215,7 +217,16 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
             />
           )}
           <div className="flex min-w-0 flex-col gap-6">
-            <h1 className="type-title text-brand">{product.name}</h1>
+            <div className="flex items-start justify-between gap-4">
+              <h1 className="type-title text-brand">{product.name}</h1>
+              {/* F-034 CA-3 */}
+              <WishButton
+                product={product.id}
+                locale={locale}
+                label={a("wishLabel", { name: product.name })}
+                className="shrink-0"
+              />
+            </div>
             {product.shortDescription && (
               <p className="type-body measure">{product.shortDescription}</p>
             )}

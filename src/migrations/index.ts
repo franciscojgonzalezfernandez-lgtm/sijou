@@ -24,6 +24,7 @@ import * as migration_20261216_023823_contact_emails from './20261216_023823_con
 import * as migration_20261216_031126_add_blog from './20261216_031126_add_blog';
 import * as migration_20261216_032847_add_legal_pages from './20261216_032847_add_legal_pages';
 import * as migration_20261216_033626_customer_accounts from './20261216_033626_customer_accounts';
+import * as migration_20261216_060012_wishlist from './20261216_060012_wishlist';
 
 export const migrations = [
   {
@@ -155,5 +156,10 @@ export const migrations = [
     up: migration_20261216_033626_customer_accounts.up,
     down: migration_20261216_033626_customer_accounts.down,
     name: '20261216_033626_customer_accounts',
+  },
+  {
+    up: migration_20261216_060012_wishlist.up,
+    down: migration_20261216_060012_wishlist.down,
+    name: '20261216_060012_wishlist'
   },
 ];

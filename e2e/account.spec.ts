@@ -191,4 +191,53 @@ test.describe("F-007 customer accounts", () => {
       expect((await page.request.get("/api/account/export")).status()).toBe(401);
     });
   });
+
+  test("F-034 CA-3: the heart saves a product to the wishlist, which the account lists", async ({
+    page,
+  }) => {
+    const heart = page.getByRole("button", {
+      name: `Save ${seedProduct.name.en} to your wishlist`,
+    });
+    // Without a session the heart leads to the sign-in form.
+    await visit(page, seedProductPaths.en, { ready: (p) => p.locator("#product[data-enhanced]") });
+    await expect(heart).toHaveAttribute("aria-pressed", "false");
+    await heart.click();
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+
+    test.skip(!hasTestCustomer, "Needs the seeded test customer (previews and CI only)");
+    await withLock("seed-customer", async () => {
+      await signIn(page, SEED_CUSTOMER_EMAIL, password);
+      // Back on the product page (the sign-in URL also names it, in `next`).
+      await expect(page).toHaveURL((url) => url.pathname === seedProductPaths.en);
+      // Start from an empty list, whatever an earlier run left.
+      await visit(page, "/en/account");
+      const saved = page.locator("[data-wish]");
+      for (let left = await saved.count(); left > 0; left -= 1) {
+        await saved.first().getByRole("button").click();
+        await expect(saved).toHaveCount(left - 1);
+      }
+
+      await visit(page, seedProductPaths.en, {
+        ready: (p) => p.locator("#product[data-enhanced]"),
+      });
+      await expect(heart).toHaveAttribute("aria-pressed", "false");
+      await heart.click();
+      await expect(heart).toHaveAttribute("aria-pressed", "true");
+      await expectAccessible(page);
+
+      await visit(page, "/en/account");
+      const wish = page.locator("[data-wish]");
+      await expect(wish).toHaveCount(1);
+      await expect(wish.getByRole("link", { name: seedProduct.name.en })).toBeVisible();
+      await expectAccessible(page);
+      await wish
+        .getByRole("button", { name: `Remove ${seedProduct.name.en} from the list` })
+        .click();
+      await expect(page.locator("[data-wish]")).toHaveCount(0);
+      await expect(page.getByText(/Save the products you like here/)).toBeVisible();
+
+      await page.getByRole("button", { name: "Sign out" }).click();
+      await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    });
+  });
 });

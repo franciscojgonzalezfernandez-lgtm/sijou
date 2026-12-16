@@ -99,6 +99,14 @@ export async function exportAccount(payload: Payload, customer: Customer, at: Da
            address_line2, postal_code, city, state, country, phone, company, vat_id
     FROM orders WHERE lower(email) = lower(${customer.email}) ORDER BY created_at DESC`);
   const ids = orders.map((order) => Number(order.id));
+  // CA-3: the saved products, by name in the account's language (Spanish when it has none).
+  const { rows: wishes } = await db.execute<{ name: string | null; created_at: string | Date }>(sql`
+    SELECT coalesce(own.name, es.name) AS name, w.created_at
+    FROM wishlist w
+    LEFT JOIN products_locales own
+      ON own._parent_id = w.product_id AND own._locale = ${customer.locale ?? "es"}
+    LEFT JOIN products_locales es ON es._parent_id = w.product_id AND es._locale = 'es'
+    WHERE w.user_id = ${customer.id} ORDER BY w.created_at DESC`);
   const [lines, parcels] =
     ids.length === 0
       ? [{ rows: [] }, { rows: [] }]
@@ -168,6 +176,7 @@ export async function exportAccount(payload: Payload, customer: Customer, at: Da
       createdAt: iso(users[0]?.created_at ?? null) ?? "",
     },
     exported,
+    wishes.map((wish) => ({ name: wish.name ?? "", savedAt: iso(wish.created_at) ?? "" })),
     at,
   );
 }
