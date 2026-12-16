@@ -13,6 +13,8 @@ export const AUDITED_ENTITIES = {
   shipping: "Envíos",
   pages: "Página",
   ingredients: "Ingrediente",
+  posts: "Artículo",
+  "post-topics": "Tema del blog",
 } as const;
 
 export type AuditedEntity = keyof typeof AUDITED_ENTITIES;

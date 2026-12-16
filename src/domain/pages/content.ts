@@ -1,7 +1,13 @@
 /** What a rich text (Lexical) holds besides text: internal links and images (F-050). */
 
 /** Collections an internal link may point to. */
-export const LINKABLE = ["pages", "products", "categories", "product-collections"] as const;
+export const LINKABLE = [
+  "pages",
+  "products",
+  "categories",
+  "product-collections",
+  "posts",
+] as const;
 export type Linkable = (typeof LINKABLE)[number];
 
 export interface InternalLink {

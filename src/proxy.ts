@@ -11,7 +11,14 @@ import { adminLoginRedirect, SESSION_COOKIE } from "./lib/admin-gate";
 import { isOutsideAdminVisit } from "./lib/admin-navigation";
 import { isCategoryPath, movedCategoryPath } from "./lib/category-gate";
 import { productRoute } from "./lib/product-gate";
-import { collectionExists, currentSlug, orderLinkExists, pageExists } from "./lib/slug-gate";
+import {
+  collectionExists,
+  currentSlug,
+  orderLinkExists,
+  pageExists,
+  postExists,
+  topicExists,
+} from "./lib/slug-gate";
 
 // F-003 CA-2, CA-3, CA-9: negotiate cookie → Accept-Language → EN and redirect unprefixed paths.
 const intl = createMiddleware(routing);
@@ -50,6 +57,14 @@ const COLLECTIONS = Object.fromEntries(
 /** First segment of content pages, per language ("/es/paginas/{slug}"). */
 const PAGES = Object.fromEntries(
   locales.map((locale) => [locale, routing.pathnames["/pages/[slug]"][locale].split("/")[1]]),
+) as Record<Locale, string>;
+
+/** Segments of the blog's pages and topics, per language ("/es/blog/tema/{slug}"). */
+const BLOG_PAGE = Object.fromEntries(
+  locales.map((locale) => [locale, routing.pathnames["/blog/page/[page]"][locale].split("/")[2]]),
+) as Record<Locale, string>;
+const BLOG_TOPIC = Object.fromEntries(
+  locales.map((locale) => [locale, routing.pathnames["/blog/topic/[slug]"][locale].split("/")[2]]),
 ) as Record<Locale, string>;
 
 /** Set by Next while an admin previews a draft; the page itself checks that it is genuine. */
@@ -165,6 +180,26 @@ export default async function proxy(request: NextRequest) {
       const current = rest.length === 2 ? await currentSlug("page", first, slug) : null;
       if (current) return moved(request, pathOf(first, [PAGES[first], current]));
       return NextResponse.rewrite(new URL(`/${first}/404`, request.url));
+    }
+  }
+  // F-051: an unknown, unpublished or not yet due article or topic is a real 404, and an old
+  // slug moves to the current one, except while an admin previews a draft.
+  if (isLocale(first) && rest[0] === "blog" && !request.cookies.has(DRAFT_MODE_COOKIE)) {
+    const [, second, third] = rest.map(decoded);
+    if (second !== undefined && second !== BLOG_PAGE[first]) {
+      const topic = second === BLOG_TOPIC[first];
+      const slug = (topic ? third : second) ?? "";
+      const kind = topic ? "topic" : "post";
+      const size = topic ? (rest.length === 3 || rest.length === 5 ? rest.length : 0) : 2;
+      const exists = topic ? topicExists : postExists;
+      if (rest.length !== size || !(await exists(first, slug))) {
+        const current = rest.length === size ? await currentSlug(kind, first, slug) : null;
+        if (current) {
+          const head = topic ? ["blog", BLOG_TOPIC[first], current] : ["blog", current];
+          return moved(request, pathOf(first, [...head, ...rest.slice(head.length).map(decoded)]));
+        }
+        return NextResponse.rewrite(new URL(`/${first}/404`, request.url));
+      }
     }
   }
   return intl(request);

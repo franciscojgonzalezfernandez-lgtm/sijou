@@ -84,6 +84,34 @@ export function faqJsonLd(questions: readonly { question: string; answer: string
 }
 
 /** `Organization` and `WebSite` with the search box, for the home page. */
+/** F-051 CA-6: a blog article. Dates as ISO strings, the image as an absolute URL. */
+export function articleJsonLd(input: {
+  headline: string;
+  description: string | null;
+  url: string;
+  image: string | null;
+  datePublished: string;
+  dateModified: string;
+  author: string;
+  publisher: string;
+  inLanguage: string;
+}): Thing {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: input.headline,
+    ...(input.description ? { description: input.description } : {}),
+    mainEntityOfPage: input.url,
+    url: input.url,
+    ...(input.image ? { image: [input.image] } : {}),
+    datePublished: input.datePublished,
+    dateModified: input.dateModified,
+    author: { "@type": "Person", name: input.author },
+    publisher: { "@type": "Organization", name: input.publisher },
+    inLanguage: input.inLanguage,
+  };
+}
+
 export function siteJsonLd(input: {
   name: string;
   url: string;

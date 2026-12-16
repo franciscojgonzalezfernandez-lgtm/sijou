@@ -215,7 +215,7 @@ export async function photosById(
 }
 
 /** The cards of these products, in this order, sellable ones only (F-021 rules). */
-async function cards(
+export async function cards(
   payload: Payload,
   locale: Locale,
   ids: readonly number[],

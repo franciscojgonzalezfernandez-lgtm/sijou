@@ -14,6 +14,7 @@ import {
   SEED_ORDER_NUMBER,
   SEED_ORDER_TOKEN,
   SEED_SKU,
+  seedBlog,
   seedPages,
   seedProduct,
   seedTaxonomy,
@@ -50,6 +51,7 @@ await seedCategoriesAndCollections(payload);
 await seedLots(payload);
 await seedOrder(payload);
 await seedContentPages(payload);
+await seedBlogPosts(payload);
 
 process.exit(0);
 
@@ -415,4 +417,83 @@ async function seedContentPages(payload: Payload) {
     await payload.update({ collection: "pages", id, data: { status: "published" } });
   }
   payload.logger.info("Seed: sample content pages ready");
+}
+
+/** F-051: the blog's topics and a sample article about the sample product, published. */
+async function seedBlogPosts(payload: Payload) {
+  const b = seedBlog;
+  const existing = await payload.find({
+    collection: "posts",
+    locale: "es",
+    where: { slug: { equals: b.post.slug.es } },
+    limit: 1,
+    depth: 0,
+  });
+  if (existing.totalDocs > 0) return;
+
+  const [product, image] = await Promise.all([
+    payload.find({
+      collection: "products",
+      locale: "es",
+      where: { slug: { equals: seedProduct.slug.es } },
+      limit: 1,
+      depth: 0,
+    }),
+    payload.find({
+      collection: "media",
+      locale: "es",
+      where: { alt: { equals: seedProduct.alt.es } },
+      limit: 1,
+      depth: 0,
+    }),
+  ]);
+  const topics: number[] = [];
+  for (const topic of b.topics) {
+    const doc = await payload.create({
+      collection: "post-topics",
+      locale: "es",
+      data: { name: topic.name.es, slug: topic.slug.es, status: "draft", position: topics.length },
+    });
+    for (const locale of contentLocales) {
+      await payload.update({
+        collection: "post-topics",
+        id: doc.id,
+        locale,
+        data: { name: topic.name[locale], slug: topic.slug[locale] },
+      });
+    }
+    await payload.update({ collection: "post-topics", id: doc.id, data: { status: "published" } });
+    topics.push(doc.id);
+  }
+  const post = await payload.create({
+    collection: "posts",
+    locale: "es",
+    data: {
+      name: b.post.name.es,
+      slug: b.post.slug.es,
+      status: "draft",
+      topics: topics.slice(1, 2),
+      image: image.docs[0]?.id,
+      products: product.docs.map((doc) => doc.id),
+    },
+  });
+  for (const locale of contentLocales) {
+    await payload.update({
+      collection: "posts",
+      id: post.id,
+      locale,
+      data: {
+        name: b.post.name[locale],
+        slug: b.post.slug[locale],
+        excerpt: b.post.excerpt[locale],
+        content: richText(b.post.text[locale]),
+      },
+    });
+  }
+  await payload.update({
+    collection: "posts",
+    id: post.id,
+    data: { status: "published", publishedAt: "2026-12-01T08:00:00.000Z" },
+  });
+  payload.logger.info("Seed: blog topics and sample article ready");
 }
