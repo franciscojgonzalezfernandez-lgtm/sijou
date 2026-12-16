@@ -1,6 +1,6 @@
-import { revalidateTag } from "next/cache";
 import type { PayloadRequest } from "payload";
 
+import { expireTag } from "@/lib/expire-tag";
 import type { Localized } from "@/domain/home/blocks";
 
 type Data = Record<string, unknown>;
@@ -50,9 +50,5 @@ export function byId(rows: unknown): Map<string, Data> {
 
 /** Expires a cache tag at once; a no-op outside Next.js (scripts, integration tests). */
 export function revalidate(tag: string): void {
-  try {
-    revalidateTag(tag, { expire: 0 });
-  } catch {
-    // Not running inside Next.js: nothing cached to expire.
-  }
+  expireTag(tag);
 }

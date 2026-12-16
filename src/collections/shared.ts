@@ -1,7 +1,7 @@
-import { revalidateTag } from "next/cache";
 import type { CollectionSlug, TextField, Validate, Where } from "payload";
 
 import { slugify } from "@/domain/products/slug";
+import { expireTag } from "@/lib/expire-tag";
 
 /** Cache tag for everything the storefront reads from the catalog. */
 export const CATALOG_TAG = "catalog";
@@ -11,11 +11,7 @@ export const CATALOG_TAG = "catalog";
  * Outside a Next.js request (seed script, migrations) there is no cache to expire.
  */
 export function expireCatalog(): void {
-  try {
-    revalidateTag(CATALOG_TAG, { expire: 0 });
-  } catch {
-    // Not running inside Next.js: nothing cached to expire.
-  }
+  expireTag(CATALOG_TAG);
 }
 
 /**
@@ -30,11 +26,7 @@ export function stockTag(productId: number): string {
 /** Expire one product's stock tag after a committed stock change. */
 export function expireProductStock(productId: number | null): void {
   if (productId === null) return;
-  try {
-    revalidateTag(stockTag(productId), { expire: 0 });
-  } catch {
-    // Not running inside Next.js (scripts, integration tests without the mock).
-  }
+  expireTag(stockTag(productId));
 }
 
 /**
