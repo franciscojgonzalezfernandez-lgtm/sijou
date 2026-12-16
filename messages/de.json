@@ -366,6 +366,17 @@
     "contactHeading": "Danke für deine Nachricht",
     "contactBody": "Wir haben deine Nachricht erhalten und antworten so bald wie möglich."
   },
+  "PackingSlip": {
+    "title": "Lieferschein",
+    "order": "Bestellung {number}",
+    "date": "Datum: {date}",
+    "shipTo": "Lieferadresse",
+    "quantity": "Menge",
+    "item": "Artikel",
+    "sku": "Artikelnummer",
+    "packaging": "Verpackung",
+    "thanks": "Vielen Dank für deine Bestellung."
+  },
   "Contact": {
     "metaTitle": "Kontakt",
     "metaDescription": "Schreib uns: Wir antworten so bald wie möglich.",

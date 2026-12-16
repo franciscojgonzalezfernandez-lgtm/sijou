@@ -366,6 +366,17 @@
     "contactHeading": "Gracias por escribirnos",
     "contactBody": "Hemos recibido tu mensaje y te responderemos lo antes posible."
   },
+  "PackingSlip": {
+    "title": "Albarán",
+    "order": "Pedido {number}",
+    "date": "Fecha: {date}",
+    "shipTo": "Enviar a",
+    "quantity": "Cantidad",
+    "item": "Artículo",
+    "sku": "Referencia",
+    "packaging": "Packaging",
+    "thanks": "Gracias por tu pedido."
+  },
   "Contact": {
     "metaTitle": "Contacto",
     "metaDescription": "Escríbenos: te responderemos lo antes posible.",

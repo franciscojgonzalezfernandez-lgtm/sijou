@@ -366,6 +366,17 @@
     "contactHeading": "Thank you for writing to us",
     "contactBody": "We have received your message and will reply as soon as we can."
   },
+  "PackingSlip": {
+    "title": "Packing slip",
+    "order": "Order {number}",
+    "date": "Date: {date}",
+    "shipTo": "Ship to",
+    "quantity": "Quantity",
+    "item": "Item",
+    "sku": "Reference",
+    "packaging": "Packaging",
+    "thanks": "Thank you for your order."
+  },
   "Contact": {
     "metaTitle": "Contact",
     "metaDescription": "Write to us: we will reply as soon as we can.",

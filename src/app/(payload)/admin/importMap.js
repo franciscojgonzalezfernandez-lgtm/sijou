@@ -41,6 +41,9 @@ import { AuditChanges as AuditChanges_ecf9c3b42cc1b683ce8744dcd9f23b0a } from '.
 import { AuditFilters as AuditFilters_4719d239e8fcc827d06b50e19fe4325a } from '../../../components/admin/AuditFilters'
 import { EmailPreview as EmailPreview_907a8f7f4d65452e61b9de85ba4d46b0 } from '../../../components/admin/EmailPreview'
 import { TestEmailButton as TestEmailButton_d43a103d2165ff81486e25a24fa1511a } from '../../../components/admin/TestEmailButton'
+import { OrderPanel as OrderPanel_8b28ebe98fbe82a3f57b5b26e67e2be2 } from '../../../components/admin/OrderPanel'
+import { MoneyCell as MoneyCell_3dfc0f7b84281e0b148b7a6aac00bfe2 } from '../../../components/admin/MoneyCell'
+import { OrderFilters as OrderFilters_f95df0484071f85a6ff4df228fc18008 } from '../../../components/admin/OrderFilters'
 import { CountryPicker as CountryPicker_c46acd7d756b5bf739d9138d687a4b29 } from '../../../components/admin/CountryPicker'
 import { ZoneRowLabel as ZoneRowLabel_add39a7e492a2c8b7f097d851b299a3f } from '../../../components/admin/ZoneRowLabel'
 import { AccessibleControls as AccessibleControls_59624f63e8347caf482a1693801e00cc } from '../../../components/admin/AccessibleControls'
@@ -92,6 +95,9 @@ export const importMap = {
   "/components/admin/AuditFilters#AuditFilters": AuditFilters_4719d239e8fcc827d06b50e19fe4325a,
   "/components/admin/EmailPreview#EmailPreview": EmailPreview_907a8f7f4d65452e61b9de85ba4d46b0,
   "/components/admin/TestEmailButton#TestEmailButton": TestEmailButton_d43a103d2165ff81486e25a24fa1511a,
+  "/components/admin/OrderPanel#OrderPanel": OrderPanel_8b28ebe98fbe82a3f57b5b26e67e2be2,
+  "/components/admin/MoneyCell#MoneyCell": MoneyCell_3dfc0f7b84281e0b148b7a6aac00bfe2,
+  "/components/admin/OrderFilters#OrderFilters": OrderFilters_f95df0484071f85a6ff4df228fc18008,
   "/components/admin/CountryPicker#CountryPicker": CountryPicker_c46acd7d756b5bf739d9138d687a4b29,
   "/components/admin/ZoneRowLabel#ZoneRowLabel": ZoneRowLabel_add39a7e492a2c8b7f097d851b299a3f,
   "/components/admin/AccessibleControls#AccessibleControls": AccessibleControls_59624f63e8347caf482a1693801e00cc,
