@@ -6,6 +6,9 @@ const FOOTER = { es: "Legal", en: "Legal", de: "Rechtliches" } as const;
 const PAGES = { es: "/es/paginas/", en: "/en/pages/", de: "/de/seiten/" } as const;
 
 test.describe("F-053 legal pages", () => {
+  // The sample legal pages exist only where the seed runs (previews and CI). Production gets
+  // the real texts from the shop owner (N-06); until then these checks would only fail there.
+  test.skip(process.env.DEPLOY_ENV === "Production", "needs the seeded legal pages");
   for (const locale of ["es", "en", "de"] as const) {
     test(`CA-2: the footer links every legal page (${locale})`, async ({ page }) => {
       await visit(page, `/${locale}`);
