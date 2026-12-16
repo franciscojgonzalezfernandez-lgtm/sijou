@@ -7,8 +7,13 @@
 export const TEMPLATE_IDS = [
   "test",
   "admin-password-reset",
+  "contact-message",
+  "contact-received",
   "order-confirmation",
   "order-new-admin",
+  // F-041: a parcel left, and the whole order arrived.
+  "order-shipped",
+  "order-delivered",
 ] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -39,9 +44,25 @@ export const STATUS_LABELS: Record<EmailStatus, string> = {
 export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   test: "Email de prueba",
   "admin-password-reset": "Restablecer contraseña del panel",
+  "contact-message": "Consulta desde la web",
+  "contact-received": "Acuse de una consulta",
   "order-confirmation": "Confirmación de pedido",
   "order-new-admin": "Pedido nuevo (aviso a la tienda)",
+  "order-shipped": "Pedido en camino",
+  "order-delivered": "Pedido entregado (petición de opinión)",
 };
+
+/** F-052 D-7: a contact message is answered to the customer; every other email, to the shop. */
+export function replyToFor(
+  template: string,
+  data: Record<string, unknown> | null,
+  contactEmail: string | null,
+): string | null {
+  if (template === "contact-message" && typeof data?.email === "string" && data.email) {
+    return data.email;
+  }
+  return contactEmail;
+}
 
 const MINUTE = 60_000;
 

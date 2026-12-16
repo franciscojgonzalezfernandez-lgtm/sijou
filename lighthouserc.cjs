@@ -19,6 +19,24 @@ const TAXONOMY_PATHS = [
   "/de/kollektionen/lieblinge",
   "/es/colecciones/favoritos",
 ];
+// F-050: a seeded content page of each kind (keep in sync with scripts/seed-data.ts).
+const CONTENT_PATHS = [
+  "/en/pages/sample-about",
+  "/de/seiten/muster-ueber-uns",
+  "/es/paginas/muestra-nosotros",
+  "/en/pages/sample-questions",
+  "/de/seiten/muster-fragen",
+  "/es/paginas/muestra-preguntas",
+  "/en/pages/sample-glossary",
+  "/de/seiten/muster-glossar",
+  "/es/paginas/muestra-glosario",
+  // F-051 CA-8: the blog, a topic and the sample article.
+  "/en/blog",
+  "/de/blog/thema/anwendung",
+  "/es/blog/muestra-aplicar-crema",
+  "/en/blog/sample-apply-cream",
+  "/de/blog/muster-creme-auftragen",
+];
 const withProducts = process.env.DEPLOY_ENV !== "Production";
 // F-008 D-7: while the demo catalogue exists (the workflow probes its product page and sets
 // LH_DEMO), a demo product, category and collection are audited too, in production as well.
@@ -52,6 +70,10 @@ const FIXED_PATHS = [
   "/en/offers",
   "/de/angebote",
   "/es/ofertas",
+  // F-052
+  "/en/contact",
+  "/de/kontakt",
+  "/es/contacto",
 ];
 const NOINDEX_PATHS = [
   "/en/search",
@@ -66,6 +88,12 @@ const NOINDEX_PATHS = [
 ];
 // F-023: a results page per language, finding the seeded sample product (noindex, like search).
 const SEARCH_PATHS = ["/en/search?q=lavender", "/de/suche?q=lavendel", "/es/buscar?q=lavanda"];
+// F-041 D-8: «Mis pedidos» of the seeded sample order (scripts/seed-data.ts). Noindex on purpose.
+const MY_ORDERS_PATHS = [
+  "/en/my-orders/sample-order-token-only-for-test-data-0001",
+  "/de/meine-bestellungen/sample-order-token-only-for-test-data-0001",
+  "/es/mis-pedidos/sample-order-token-only-for-test-data-0001",
+];
 // F-004 CA-9: the component catalogue is noindex, so it is only audited where is-crawlable is
 // skipped (deployed URLs, below).
 const CATALOG_PATHS = ["/en/catalog", "/de/katalog", "/es/catalogo"];
@@ -76,10 +104,10 @@ const urlsFor = (base) =>
   [
     ...LOCALES.map((l) => `/${l}`),
     ...FIXED_PATHS,
-    ...(withProducts ? [...PRODUCT_PATHS, ...TAXONOMY_PATHS] : []),
+    ...(withProducts ? [...PRODUCT_PATHS, ...TAXONOMY_PATHS, ...CONTENT_PATHS] : []),
     ...(withDemo ? DEMO_PATHS : []),
     ...(likeDeployed ? [...CATALOG_PATHS, ...NOINDEX_PATHS] : []),
-    ...(likeDeployed && withProducts ? SEARCH_PATHS : []),
+    ...(likeDeployed && withProducts ? [...SEARCH_PATHS, ...MY_ORDERS_PATHS] : []),
     ...(likeDeployed && withDemo ? CART_WITH_LINES : []),
   ]
     .filter(inLocale)

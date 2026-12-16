@@ -16,12 +16,14 @@ import {
  * the result.
  */
 export const FIXED_LINKS = ["products", "featured", "offers"] as const;
-export type FixedLink = (typeof FIXED_LINKS)[number];
+/** F-051 D-5: «Blog» follows them once an article is visible. */
+export type FixedLink = (typeof FIXED_LINKS)[number] | "blog";
 
 export const FIXED_PATHNAMES = {
   products: "/products",
   featured: "/featured",
   offers: "/offers",
+  blog: "/blog",
 } as const satisfies Record<FixedLink, string>;
 
 export interface MenuCategory {
@@ -38,10 +40,18 @@ export interface MenuCollection {
   slug: string;
 }
 
+/** A content page marked «Mostrar en el menú» (F-050 CA-7). */
+export interface MenuPage {
+  id: number;
+  name: string;
+  slug: string;
+}
+
 export interface Menu {
   fixed: readonly FixedLink[];
   categories: MenuCategory[];
   collections: MenuCollection[];
+  pages: readonly MenuPage[];
 }
 
 /** A collection as read for one language, with its menu checkbox (D-2). */
@@ -73,7 +83,7 @@ export function buildMenu(
   collections: readonly CollectionEntry[],
   locale: Locale,
   now: Date,
-): Menu {
+): Omit<Menu, "pages"> {
   return {
     fixed: FIXED_LINKS,
     categories: branch(tree, null, locale, 1),

@@ -11,7 +11,7 @@ import { isLocale } from "@/i18n/locales";
 export const SLUG_HISTORY = "slug-history";
 
 /** The kinds of document whose public URL carries a slug. */
-export const SLUG_KINDS = ["product", "category", "collection"] as const;
+export const SLUG_KINDS = ["product", "category", "collection", "page", "post", "topic"] as const;
 export type SlugKind = (typeof SLUG_KINDS)[number];
 
 /**

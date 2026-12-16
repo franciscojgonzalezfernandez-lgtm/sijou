@@ -176,11 +176,15 @@
   "Menu": {
     "products": "Todos los productos",
     "featured": "Destacados",
-    "offers": "Ofertas"
+    "offers": "Ofertas",
+    "blog": "Blog"
   },
   "Footer": {
     "contact": "Contacto",
-    "copyright": "© {year} {name}"
+    "copyright": "© {year} {name}",
+    "pages": "Información",
+    "contactForm": "Escríbenos",
+    "blog": "Blog"
   },
   "SearchForm": {
     "label": "Buscar en la tienda",
@@ -360,7 +364,26 @@
     "orderShipTo": "Dirección de envío",
     "orderCancelledSubject": "Tu pedido {number} no ha podido completarse",
     "orderCancelledHeading": "Lo sentimos: tu pedido se ha agotado",
-    "orderCancelledIntro": "Lo que pediste se agotó mientras pagabas. Te hemos devuelto el importe completo, {amount}, por el mismo medio de pago. Puede tardar unos días en verse en tu cuenta."
+    "orderCancelledIntro": "Lo que pediste se agotó mientras pagabas. Te hemos devuelto el importe completo, {amount}, por el mismo medio de pago. Puede tardar unos días en verse en tu cuenta.",
+    "myOrdersLink": "Mis pedidos",
+    "myOrdersHint": "En «Mis pedidos» puedes ver el estado de tu pedido y el seguimiento de cada envío.",
+    "shippedSubject": "Tu pedido {number} está en camino",
+    "shippedHeading": "Tu pedido está en camino",
+    "shippedIntro": "Acabamos de entregar tu paquete al transportista.",
+    "shippedParcel": "En este paquete",
+    "shippedMoreToCome": "El resto de tu pedido saldrá en otro paquete. Te avisaremos.",
+    "shippedCarrier": "Transportista: {carrier}",
+    "shippedTracking": "Número de seguimiento: {number}",
+    "shippedTrack": "Seguir el envío",
+    "deliveredSubject": "Tu pedido {number} ha llegado. ¿Qué te ha parecido?",
+    "deliveredHeading": "Tu pedido ha llegado",
+    "deliveredHeadingName": "{name}, tu pedido ha llegado",
+    "deliveredIntro": "Tu pedido {number} consta como entregado. Esperamos que lo disfrutes.",
+    "deliveredOpinion": "Nos encantaría saber qué te ha parecido. Solo tienes que responder a este email: lo leemos todo.",
+    "deliveredThanks": "Gracias por comprar en {store}.",
+    "contactSubject": "Hemos recibido tu mensaje · {store}",
+    "contactHeading": "Gracias por escribirnos",
+    "contactBody": "Hemos recibido tu mensaje y te responderemos lo antes posible."
   },
   "PackingSlip": {
     "title": "Albarán",
@@ -372,5 +395,93 @@
     "sku": "Referencia",
     "packaging": "Packaging",
     "thanks": "Gracias por tu pedido."
+  },
+  "MyOrders": {
+    "metaTitle": "Mis pedidos",
+    "title": "Mis pedidos",
+    "intro": "Aquí ves por dónde van tus pedidos y el seguimiento de cada envío. Guarda este enlace: quien lo tenga puede ver esta página.",
+    "orderTitle": "Pedido {number}",
+    "orderDate": "Hecho el {date}",
+    "status": "Estado",
+    "statusReceived": "Recibido",
+    "statusPreparing": "En preparación",
+    "statusShipped": "Enviado",
+    "statusDelivered": "Entregado",
+    "statusCancelled": "Cancelado",
+    "statusReceivedText": "Hemos recibido tu pago. Pronto empezaremos a prepararlo.",
+    "statusPreparingText": "Estamos preparando tu pedido.",
+    "statusShippedText": "Tu pedido está en camino.",
+    "statusDeliveredText": "Tu pedido ha sido entregado.",
+    "statusCancelledText": "Este pedido se canceló y se devolvió su importe.",
+    "items": "Artículos",
+    "lineQuantity": "{count} × {name}",
+    "lineShipped": "Enviado",
+    "linePending": "Pendiente de envío",
+    "lineRefunded": "Reembolsado",
+    "parcels": "Envíos",
+    "parcel": "Paquete {number}",
+    "carrier": "Transportista",
+    "tracking": "Número de seguimiento",
+    "track": "Seguir el envío",
+    "trackLabel": "Seguir el envío: paquete {number}, en la web de {carrier} (se abre en otra pestaña)",
+    "shippedOn": "Enviado el {date}",
+    "deliveredOn": "Entregado el {date}",
+    "contents": "Contiene",
+    "noParcels": "Todavía no ha salido ningún paquete.",
+    "otherOrders": "Tus otros pedidos",
+    "contact": "¿Alguna duda con un pedido? Escríbenos a <email></email>.",
+    "keepShopping": "Seguir comprando"
+  },
+  "Pages": {
+    "letters": "Índice por letra",
+    "otherLetters": "Otros",
+    "inci": "INCI: {name}",
+    "foundIn": "Lo encontrarás en:",
+    "glossaryEmpty": "Todavía no hay ingredientes en el glosario.",
+    "glossaryDescription": "Los ingredientes de nuestra cosmética natural: qué son, para qué sirven y en qué productos los encontrarás."
+  },
+  "Contact": {
+    "metaTitle": "Contacto",
+    "metaDescription": "Escríbenos: te responderemos lo antes posible.",
+    "title": "Contacto",
+    "intro": "¿Tienes una pregunta sobre un pedido o un producto? Escríbenos y te responderemos lo antes posible.",
+    "emailUs": "También puedes escribirnos a <link>{email}</link>.",
+    "name": "Nombre",
+    "email": "Email",
+    "order": "Número de pedido (opcional)",
+    "subject": "Asunto",
+    "chooseSubject": "Elige un asunto",
+    "message": "Mensaje",
+    "honeypot": "No rellenes este campo",
+    "privacy": "Usamos tus datos solo para responderte. No guardamos tu mensaje más allá del registro de emails enviados.",
+    "send": "Enviar mensaje",
+    "sending": "Enviando…",
+    "sent": "Mensaje enviado. Te hemos mandado un email de confirmación.",
+    "limited": "Has enviado varios mensajes seguidos. Inténtalo de nuevo dentro de una hora o escríbenos por email.",
+    "failed": "No hemos podido enviar el mensaje. Inténtalo de nuevo o escríbenos por email.",
+    "errorSummary": "Revisa {count, plural, one {# campo} other {# campos}}:",
+    "errors": {
+      "required": "Este campo es obligatorio.",
+      "invalid": "Revisa este dato: no parece válido.",
+      "tooLong": "Es demasiado largo.",
+      "tooShort": "Escribe al menos 10 caracteres."
+    },
+    "subjects": {
+      "order": "Un pedido",
+      "product": "Un producto",
+      "shipping": "Envíos y devoluciones",
+      "other": "Otra consulta"
+    }
+  },
+  "Blog": {
+    "title": "Blog",
+    "description": "Ingredientes, uso de los productos y rituales de bienestar.",
+    "pageTitle": "{title} · página {page}",
+    "topics": "Temas",
+    "all": "Todos",
+    "empty": "Todavía no hay artículos aquí.",
+    "minutes": "{count, plural, one {# minuto} other {# minutos}} de lectura",
+    "by": "Por {author}",
+    "related": "Productos de este artículo"
   }
 }

@@ -36,6 +36,18 @@ describe("scrubString (CA-2)", () => {
     expect(scrubString("cookie payload-token=abc123; lang=de")).toBe(`cookie ${TOKEN}; lang=de`);
   });
 
+  it("F-041: hides the secret of a «Mis pedidos» link in any language", () => {
+    const secret = "sample-link_".padEnd(43, "x");
+    for (const segment of ["mis-pedidos", "my-orders", "meine-bestellungen"]) {
+      const scrubbed = scrubString(`GET https://shop.example/es/${segment}/${secret} failed`);
+      expect(scrubbed).not.toContain(secret);
+      expect(scrubbed).toContain(`/${segment}/`);
+    }
+    // A product slug of the same length elsewhere is not a secret.
+    const slug = `/es/productos/${"a".repeat(40)}`;
+    expect(scrubString(slug)).toBe(slug);
+  });
+
   it("leaves ordinary text, ids and commit hashes alone", () => {
     const text = "TypeError: x is undefined at 0123456789abcdef (line 42, 2026-12-06)";
     expect(scrubString(text)).toBe(text);

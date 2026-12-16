@@ -55,9 +55,15 @@ export function oldSlugs(
   });
 }
 
-const TABLES = { product: "products", collection: "product_collections" } as const;
+const TABLES = {
+  product: "products",
+  collection: "product_collections",
+  page: "pages",
+  post: "posts",
+  topic: "post_topics",
+} as const;
 
-/** The current slug in `locale` of the product or collection an old `slug` belonged to. */
+/** The current slug in `locale` of the product, collection or page an old `slug` belonged to. */
 export async function currentSlug(
   kind: keyof typeof TABLES,
   locale: Locale,
@@ -81,6 +87,56 @@ export function collectionExists(locale: Locale, slug: string): Promise<boolean>
   return remembered(`collection?${locale}/${slug}`, true, async () => {
     const { rowCount } = await db().query(
       "SELECT 1 FROM product_collections_locales WHERE _locale = $1 AND slug = $2 LIMIT 1",
+      [locale, slug],
+    );
+    return (rowCount ?? 0) > 0;
+  });
+}
+
+/**
+ * F-041 D-4: true when some order has this «Mis pedidos» secret, so a link nobody was given is a
+ * real 404 before the page starts streaming. With the database down the page decides.
+ */
+export function orderLinkExists(token: string): Promise<boolean> {
+  return remembered(`order-link?${token}`, true, async () => {
+    const { rowCount } = await db().query("SELECT 1 FROM orders WHERE access_token = $1 LIMIT 1", [
+      token,
+    ]);
+    return (rowCount ?? 0) > 0;
+  });
+}
+
+/** F-050: true when `slug` is a published page's slug now in `locale`. */
+export function pageExists(locale: Locale, slug: string): Promise<boolean> {
+  return remembered(`page?${locale}/${slug}`, true, async () => {
+    const { rowCount } = await db().query(
+      `SELECT 1 FROM pages_locales l JOIN pages p ON p.id = l._parent_id
+       WHERE l._locale = $1 AND l.slug = $2 AND p.status = 'published' LIMIT 1`,
+      [locale, slug],
+    );
+    return (rowCount ?? 0) > 0;
+  });
+}
+
+/** F-051 CA-3: true when `slug` is an article the shop shows now (published, its date come). */
+export function postExists(locale: Locale, slug: string): Promise<boolean> {
+  return remembered(`post?${locale}/${slug}`, true, async () => {
+    const { rowCount } = await db().query(
+      `SELECT 1 FROM posts_locales l JOIN posts p ON p.id = l._parent_id
+       WHERE l._locale = $1 AND l.slug = $2 AND p.status = 'published'
+         AND (p.published_at IS NULL OR p.published_at <= now()) LIMIT 1`,
+      [locale, slug],
+    );
+    return (rowCount ?? 0) > 0;
+  });
+}
+
+/** F-051: true when `slug` is a published blog topic's slug now in `locale`. */
+export function topicExists(locale: Locale, slug: string): Promise<boolean> {
+  return remembered(`topic?${locale}/${slug}`, true, async () => {
+    const { rowCount } = await db().query(
+      `SELECT 1 FROM post_topics_locales l JOIN post_topics p ON p.id = l._parent_id
+       WHERE l._locale = $1 AND l.slug = $2 AND p.status = 'published' LIMIT 1`,
       [locale, slug],
     );
     return (rowCount ?? 0) > 0;

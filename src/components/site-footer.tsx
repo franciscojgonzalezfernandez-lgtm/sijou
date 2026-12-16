@@ -3,7 +3,10 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import { FooterDrift } from "@/components/breeze/footer-drift";
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { isCurrent, pageHref } from "@/components/shell/hrefs";
+import { Link } from "@/components/ui/link";
 import type { LocalizedPaths } from "@/i18n/alternates";
+import { getPageLinks } from "@/lib/pages";
 import { getSeason } from "@/lib/season";
 import { getSettings } from "@/lib/settings";
 
@@ -18,19 +21,28 @@ async function currentYear(): Promise<number> {
 /**
  * Shop footer (F-020 CA-4): contact details from Configuración (F-018), languages and copyright.
  * What the season drops rests on its top edge (F-028 CA-6).
- * F-050 and F-053 add the CMS and legal page links (D-3).
+ * Between them, the content pages marked «Mostrar en el pie» (F-050 CA-7); F-053 adds the legal
+ * ones the same way.
  */
-export async function SiteFooter({ paths }: { paths: LocalizedPaths }) {
+export async function SiteFooter({
+  paths,
+  seasonal = true,
+}: {
+  paths: LocalizedPaths;
+  seasonal?: boolean;
+}) {
   const locale = await getLocale();
-  const [t, settings, year, season] = await Promise.all([
+  const [t, settings, year, season, pages] = await Promise.all([
     getTranslations({ locale, namespace: "Footer" }),
     getSettings(),
     currentYear(),
     getSeason(),
+    getPageLinks(locale),
   ]);
+  const links = pages.filter((page) => page.showInFooter);
   return (
     <>
-      {season && <FooterDrift season={season} />}
+      {seasonal && season && <FooterDrift season={season} />}
       <footer className="border-line bg-surface text-ink border-t">
         <div className="page-gutter mx-auto flex w-full max-w-(--content-max) flex-col gap-6 py-8 md:flex-row md:items-start md:justify-between">
           <section aria-labelledby="footer-contact" className="type-body-sm flex flex-col gap-1">
@@ -43,6 +55,11 @@ export async function SiteFooter({ paths }: { paths: LocalizedPaths }) {
                 {settings.impressumAddress}
               </address>
             )}
+            <p>
+              <Link variant="nav" href="/contact">
+                {t("contactForm")}
+              </Link>
+            </p>
             {settings.contactEmail && (
               <p>
                 <a
@@ -54,6 +71,26 @@ export async function SiteFooter({ paths }: { paths: LocalizedPaths }) {
               </p>
             )}
           </section>
+          {links.length > 0 && (
+            <nav aria-labelledby="footer-pages" className="type-body-sm flex flex-col gap-1">
+              <h2 id="footer-pages" className="type-heading text-brand">
+                {t("pages")}
+              </h2>
+              <ul className="flex flex-col">
+                {links.map((page) => (
+                  <li key={page.id}>
+                    <Link
+                      variant="nav"
+                      href={pageHref(page.slug)}
+                      current={isCurrent(locale, pageHref(page.slug), paths[locale])}
+                    >
+                      {page.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
           <LocaleSwitcher paths={paths} />
         </div>
         <div className="border-line border-t">

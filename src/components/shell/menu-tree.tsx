@@ -4,7 +4,7 @@ import { Link } from "@/components/ui/link";
 import type { Menu, MenuCategory } from "@/domain/catalog/menu";
 import type { Locale } from "@/i18n/locales";
 
-import { categoryHref, collectionHref, fixedHref, isCurrent } from "./hrefs";
+import { categoryHref, collectionHref, fixedHref, isCurrent, pageHref } from "./hrefs";
 
 interface Props {
   menu: Menu;
@@ -92,6 +92,22 @@ export async function MenuTree({ menu, locale, current }: Props) {
             ))}
           </ul>
         </section>
+      )}
+      {menu.pages.length > 0 && (
+        <ul className="border-line flex flex-col border-t pt-3">
+          {menu.pages.map((page) => (
+            <li key={page.id}>
+              <Link
+                variant="nav"
+                href={pageHref(page.slug)}
+                current={isCurrent(locale, pageHref(page.slug), current)}
+                className="w-full"
+              >
+                {page.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
     </nav>
   );

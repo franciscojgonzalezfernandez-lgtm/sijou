@@ -92,7 +92,8 @@ describe("renderEmail", () => {
       expect(email.text).toMatch(/31[.,]90/);
       expect(email.text).toMatch(/5[.,]00/);
       expect(email.text).toContain("Bahnhofweg 9");
-      expect(email.text).toContain("Ana Muster");
+      // The plain-text version writes headings in capitals.
+      expect(email.html).toContain("Ana Muster");
     },
   );
 
@@ -131,5 +132,180 @@ describe("renderEmail", () => {
       data: { lines: [null, "x"], address: "none", total: "12" },
     });
     expect(email.subject).toContain("Tu pedido");
+  });
+});
+
+describe("F-041 order emails", () => {
+  const myOrdersUrl =
+    "https://shop.example/de/meine-bestellungen/tok_0123456789abcdefghijklmnopqrstuv";
+  const photo = "https://cdn.example/soap-192.jpg";
+  const shipped = {
+    number: "SJ-2026-000041",
+    lines: [
+      { name: "Reisseife", quantity: 2, image: photo },
+      { name: "Feigenkerze", quantity: 1, image: null },
+    ],
+    carrier: "Die Post",
+    trackingNumber: "99.00.123",
+    trackingUrl: "https://example.test/track/99.00.123",
+    moreToCome: true,
+    myOrdersUrl,
+  };
+
+  const SHIPPED_SUBJECTS: Record<Locale, string> = {
+    es: "Tu pedido SJ-2026-000041 está en camino",
+    en: "Your order SJ-2026-000041 is on its way",
+    de: "Deine Bestellung SJ-2026-000041 ist unterwegs",
+  };
+
+  it.each(Object.entries(SHIPPED_SUBJECTS) as [Locale, string][])(
+    "CA-1, CA-3: «en camino» in %s has the lines, the carrier, the tracking and «Mis pedidos»",
+    async (locale, subject) => {
+      const email = await renderEmail("order-shipped", { locale, settings, data: shipped });
+      expect(email.subject).toBe(subject);
+      expect(email.html).toContain(`lang="${locale}"`);
+      expect(email.text).toContain("2 × Reisseife");
+      expect(email.text).toContain("1 × Feigenkerze");
+      expect(email.text).toContain("Die Post");
+      expect(email.text).toContain("99.00.123");
+      expect(email.html).toContain('href="https://example.test/track/99.00.123"');
+      expect(email.html).toContain(`href="${myOrdersUrl}"`);
+      // No prices and no address in this email.
+      expect(email.text).not.toContain("CHF");
+    },
+  );
+
+  it("CA-7: shows the product's photo beside its line, as decoration, and none without one", async () => {
+    const email = await renderEmail("order-shipped", { locale: "de", settings, data: shipped });
+    const images = email.html.match(/<img[^>]*>/g) ?? [];
+    expect(images).toHaveLength(1);
+    expect(images[0]).toContain(`src="${photo}"`);
+    expect(images[0]).toContain('alt=""');
+    expect(images[0]).toContain('width="96"');
+    expect(images[0]).toContain('height="96"');
+    expect(email.text).toContain("Der Rest deiner Bestellung");
+  });
+
+  it("edge case: without a tracking link only the number; without both, only the carrier", async () => {
+    const numberOnly = await renderEmail("order-shipped", {
+      locale: "es",
+      settings,
+      data: { ...shipped, trackingUrl: null, moreToCome: false },
+    });
+    expect(numberOnly.text).toContain("Número de seguimiento: 99.00.123");
+    expect(numberOnly.text).not.toContain("Seguir el envío");
+    expect(numberOnly.text).not.toContain("El resto de tu pedido");
+
+    const carrierOnly = await renderEmail("order-shipped", {
+      locale: "es",
+      settings,
+      data: { ...shipped, trackingUrl: null, trackingNumber: null },
+    });
+    expect(carrierOnly.text).toContain("Transportista: Die Post");
+    expect(carrierOnly.text).not.toContain("Número de seguimiento");
+  });
+
+  it("never turns a stored value that is not a web address into a link or a photo", async () => {
+    const email = await renderEmail("order-shipped", {
+      locale: "en",
+      settings,
+      data: {
+        ...shipped,
+        trackingUrl: "javascript:alert(1)",
+        myOrdersUrl: "javascript:alert(2)",
+        lines: [{ name: "Soap", quantity: 1, image: "javascript:alert(3)" }, "broken", null],
+      },
+    });
+    expect(email.html).not.toContain("javascript:");
+    expect(email.html).not.toContain("<img");
+    expect(email.text).toContain("1 × Soap");
+  });
+
+  const DELIVERED: Record<Locale, [string, string]> = {
+    es: ["Tu pedido SJ-2026-000041 ha llegado. ¿Qué te ha parecido?", "responder a este email"],
+    en: ["Your order SJ-2026-000041 has arrived. How was it?", "reply to this email"],
+    de: [
+      "Deine Bestellung SJ-2026-000041 ist angekommen. Wie gefällt sie dir?",
+      "Antworte einfach",
+    ],
+  };
+
+  it.each(Object.entries(DELIVERED) as [Locale, [string, string]][])(
+    "CA-2, CA-3: the thank-you in %s asks for the opinion as a reply and links «Mis pedidos»",
+    async (locale, [subject, ask]) => {
+      const email = await renderEmail("order-delivered", {
+        locale,
+        settings,
+        data: { number: "SJ-2026-000041", name: "Ana Muster", myOrdersUrl },
+      });
+      expect(email.subject).toBe(subject);
+      expect(email.text).toContain(ask);
+      // The plain-text version writes headings in capitals.
+      expect(email.html).toContain("Ana Muster");
+      expect(email.html).toContain(`href="${myOrdersUrl}"`);
+    },
+  );
+
+  it("the thank-you still reads without a name or a link", async () => {
+    const email = await renderEmail("order-delivered", { locale: "en", settings, data: {} });
+    expect(email.html).toContain("Your order has arrived");
+    expect(email.html).not.toContain("My orders</a>");
+  });
+
+  const confirmation = {
+    number: "SJ-2026-000041",
+    cancelled: false,
+    lines: [
+      { name: "Reisseife", quantity: 2, amount: 1600, refunded: false, image: photo },
+      { name: "Feigenkerze", quantity: 1, amount: 2400, refunded: false },
+    ],
+    subtotal: 4000,
+    discount: 0,
+    packaging: 0,
+    shipping: 790,
+    total: 4790,
+    refunded: 0,
+    shippingName: "Ana Muster",
+    address: ["Bahnhofweg 9", "3000 Bern", "CH"],
+    email: "ana@example.com",
+    myOrdersUrl,
+    adminUrl: "https://shop.example/admin/collections/orders/41",
+  };
+
+  it("CA-3, CA-7: the confirmation gains the photos and the «Mis pedidos» link", async () => {
+    const email = await renderEmail("order-confirmation", {
+      locale: "de",
+      settings,
+      data: confirmation,
+    });
+    expect(email.html.match(/<img[^>]*>/g)).toHaveLength(1);
+    expect(email.html).toContain(`src="${photo}"`);
+    expect(email.html).toContain(`href="${myOrdersUrl}"`);
+    expect(email.text).toContain("Meine Bestellungen");
+    expect(email.html).not.toContain("/admin/collections/orders");
+  });
+
+  it("a confirmation queued before F-041 (no photos, no link) renders as before", async () => {
+    const { myOrdersUrl: _link, adminUrl: _admin, ...old } = confirmation;
+    const email = await renderEmail("order-confirmation", {
+      locale: "es",
+      settings,
+      data: { ...old, lines: old.lines.map(({ image: _image, ...line }) => line) },
+    });
+    expect(email.html).not.toContain("<img");
+    expect(email.text).not.toContain("Mis pedidos");
+    expect(email.text).toContain("2 × Reisseife");
+  });
+
+  it("CA-4: the shop's notice links the order in the panel and stays without photos", async () => {
+    const email = await renderEmail("order-new-admin", {
+      locale: "es",
+      settings,
+      data: confirmation,
+    });
+    expect(email.html).toContain('href="https://shop.example/admin/collections/orders/41"');
+    expect(email.text).toContain("Abrir el pedido en el panel");
+    expect(email.html).not.toContain("<img");
+    expect(email.html).not.toContain("meine-bestellungen");
   });
 });

@@ -10,6 +10,9 @@ import sharp from "sharp";
 import { AccessibleNameFeature } from "./components/admin/lexical-accessible-name/server";
 import { AuditLog } from "./collections/AuditLog";
 import { Categories } from "./collections/Categories";
+import { Ingredients } from "./collections/Ingredients";
+import { Posts } from "./collections/Posts";
+import { PostTopics } from "./collections/PostTopics";
 import { Lots } from "./collections/Lots";
 import { StockMovements } from "./collections/StockMovements";
 import { DiscountCodes, DiscountCodeUses } from "./collections/DiscountCodes";
@@ -18,6 +21,7 @@ import { Orders } from "./collections/Orders";
 import { Promotions } from "./collections/Promotions";
 import { ProductCollections } from "./collections/ProductCollections";
 import { Media } from "./collections/Media";
+import { Pages } from "./collections/Pages";
 import { Products } from "./collections/Products";
 import { Users } from "./collections/Users";
 import { Variants } from "./collections/Variants";
@@ -77,6 +81,11 @@ export default buildConfig({
     SlugHistory,
     Emails,
     Orders,
+    // Shop content (F-050): listed last so the admin menu keeps its group order (F-019).
+    Pages,
+    Ingredients,
+    Posts,
+    PostTopics,
   ],
   // F-006: every email goes through the outbox (ADR-07).
   email: outboxEmailAdapter,

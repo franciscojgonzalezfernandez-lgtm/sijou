@@ -18,6 +18,10 @@ import * as migration_20261206_140306_add_emails from './20261206_140306_add_ema
 import * as migration_20261214_200212_add_season from './20261214_200212_add_season';
 import * as migration_20261214_210405_add_orders from './20261214_210405_add_orders';
 import * as migration_20261215_173510_add_order_management from './20261215_173510_add_order_management';
+import * as migration_20261216_000622_add_order_lifecycle_emails from './20261216_000622_add_order_lifecycle_emails';
+import * as migration_20261216_021803_add_pages from './20261216_021803_add_pages';
+import * as migration_20261216_023823_contact_emails from './20261216_023823_contact_emails';
+import * as migration_20261216_031126_add_blog from './20261216_031126_add_blog';
 
 export const migrations = [
   {
@@ -118,6 +122,26 @@ export const migrations = [
   {
     up: migration_20261215_173510_add_order_management.up,
     down: migration_20261215_173510_add_order_management.down,
-    name: '20261215_173510_add_order_management'
+    name: '20261215_173510_add_order_management',
+  },
+  {
+    up: migration_20261216_000622_add_order_lifecycle_emails.up,
+    down: migration_20261216_000622_add_order_lifecycle_emails.down,
+    name: '20261216_000622_add_order_lifecycle_emails',
+  },
+  {
+    up: migration_20261216_021803_add_pages.up,
+    down: migration_20261216_021803_add_pages.down,
+    name: '20261216_021803_add_pages',
+  },
+  {
+    up: migration_20261216_023823_contact_emails.up,
+    down: migration_20261216_023823_contact_emails.down,
+    name: '20261216_023823_contact_emails',
+  },
+  {
+    up: migration_20261216_031126_add_blog.up,
+    down: migration_20261216_031126_add_blog.down,
+    name: '20261216_031126_add_blog'
   },
 ];

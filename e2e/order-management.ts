@@ -12,6 +12,23 @@ interface OrderDoc {
   history: { from: string | null; to: string; by: string | null }[];
 }
 
+interface OrderEmail {
+  id: number;
+  template: string;
+  to: string;
+  status: string;
+}
+
+/** F-041 CA-6: the emails the panel lists for an order. */
+async function emailsOf(page: Page, orderId: number): Promise<OrderEmail[]> {
+  const answer = await api<{ emails: OrderEmail[] }>(
+    page.request,
+    "get",
+    `/api/orders/${orderId}/emails`,
+  );
+  return answer.emails;
+}
+
 const panel = (page: Page, number: string) =>
   page.getByRole("region", { name: `Pedido ${number}` });
 
@@ -84,6 +101,76 @@ export async function manageOrder(page: Page, number: string, product: string, a
   );
   await expect(shipping).toBeHidden();
 
+  // F-041 CA-1, CA-5, CA-6: the parcel queued one «en camino» email, listed in the order.
+  const emails = region.getByRole("region", { name: "Emails del pedido" });
+  await expect(emails.getByRole("link", { name: "Pedido en camino" })).toHaveCount(1);
+  const shipped = (await emailsOf(page, order.id)).filter(
+    (entry) => entry.template === "order-shipped",
+  );
+  expect(shipped).toHaveLength(1);
+  const sent = await api<{
+    locale: string;
+    data: { trackingNumber: string; myOrdersUrl: string; lines: { name: string }[] };
+  }>(page.request, "get", `/api/emails/${shipped[0]!.id}?depth=0`);
+  // CA-3: in the order's language, with the tracking and the «Mis pedidos» link.
+  expect(sent.locale).toBe("es");
+  expect(sent.data.trackingNumber).toBe(tracking);
+  expect(sent.data.lines.map((line) => line.name)).toEqual([product]);
+  const myOrders = new URL(sent.data.myOrdersUrl).pathname;
+  expect(myOrders).toMatch(/^\/es\/mis-pedidos\/[A-Za-z0-9_-]{43}$/);
+  const preview = await api<{ subject: string; html: string }>(
+    page.request,
+    "get",
+    `/api/emails/${shipped[0]!.id}/preview`,
+  );
+  expect(preview.subject).toBe(`Tu pedido ${number} está en camino`);
+  expect(preview.html).toContain(tracking);
+  expect(preview.html).toContain(sent.data.myOrdersUrl);
+  // CA-7: the product's photo, in the JPEG size mail clients can draw.
+  expect(preview.html).toMatch(/<img[^>]+src="[^"]+\.jpg"/);
+
+  // CA-3, CA-7: «Mis pedidos», as the customer opens it from the email, without signing in.
+  const customer = await page.context().browser()!.newContext();
+  const shop = await customer.newPage();
+  try {
+    await visit(shop, myOrders, { ready: (p) => p.getByRole("heading", { name: "Mis pedidos" }) });
+    const main = shop.getByRole("main");
+    await expect(main.getByRole("heading", { name: `Pedido ${number}` })).toBeVisible();
+    await expect(main.locator(`[data-order="${number}"]`)).toHaveAttribute(
+      "data-status",
+      "shipped",
+    );
+    // Once among the lines and once inside its parcel.
+    await expect(main.getByText(product)).toHaveCount(2);
+    await expect(main.locator(`[data-order="${number}"] img`)).toHaveCount(1);
+    await expect(main.getByText(tracking)).toBeVisible();
+    const track = main.getByRole("link", { name: /Seguir el envío: paquete 1/ });
+    await expect(track).toHaveAttribute("href", `https://example.test/t/${tracking}`);
+    await expect(track).toHaveAttribute("rel", /noreferrer/);
+    // D-5: nothing personal and no prices on the page.
+    const text = await main.innerText();
+    expect(text).not.toContain("CHF");
+    expect(text).not.toContain("4242");
+    await expect(shop.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await expect(shop.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
+    expect(
+      await shop.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    // The other languages lead to the same order.
+    const german = await shop.request.get(
+      myOrders.replace("/es/mis-pedidos/", "/de/meine-bestellungen/"),
+    );
+    expect(german.status()).toBe(200);
+    expect(await german.text()).toContain(number);
+    // A secret nobody was given is a real 404.
+    const unknown = await shop.request.get(`/es/mis-pedidos/${"x".repeat(43)}`);
+    expect(unknown.status()).toBe(404);
+    const noSecret = await shop.request.get("/es/mis-pedidos");
+    expect(noSecret.status()).toBe(404);
+  } finally {
+    await customer.close();
+  }
+
   // CA-6: an internal note.
   await region.getByLabel("Nota nueva").fill("Lleva muestra de regalo");
   await region.getByRole("button", { name: "Añadir la nota" }).click();
@@ -99,7 +186,21 @@ export async function manageOrder(page: Page, number: string, product: string, a
   await region.getByRole("button", { name: "Marcar como entregado" }).click();
   await expect(state).toHaveText("Entregado");
   await expect(region.getByRole("list").last()).toContainText("Enviado → Entregado");
+  // F-041 CA-2, CA-5: the delivery queued the thank-you that asks for an opinion, once.
+  await expect(
+    emails.getByRole("link", { name: "Pedido entregado (petición de opinión)" }),
+  ).toHaveCount(1);
   await expectAccessible(page);
+  const afterDelivery = await emailsOf(page, order.id);
+  expect(afterDelivery.filter((entry) => entry.template === "order-delivered")).toHaveLength(1);
+  expect(afterDelivery.filter((entry) => entry.template === "order-shipped")).toHaveLength(1);
+  const opinion = await api<{ subject: string; html: string }>(
+    page.request,
+    "get",
+    `/api/emails/${afterDelivery.find((entry) => entry.template === "order-delivered")!.id}/preview`,
+  );
+  expect(opinion.subject).toContain(number);
+  expect(opinion.html).toContain("responder a este email");
 
   const saved = await api<OrderDoc>(page.request, "get", `/api/orders/${order.id}?depth=0`);
   expect(saved.status).toBe("delivered");

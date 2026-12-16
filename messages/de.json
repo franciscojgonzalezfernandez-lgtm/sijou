@@ -176,11 +176,15 @@
   "Menu": {
     "products": "Alle Produkte",
     "featured": "Highlights",
-    "offers": "Angebote"
+    "offers": "Angebote",
+    "blog": "Blog"
   },
   "Footer": {
     "contact": "Kontakt",
-    "copyright": "© {year} {name}"
+    "copyright": "© {year} {name}",
+    "pages": "Informationen",
+    "contactForm": "Schreib uns",
+    "blog": "Blog"
   },
   "SearchForm": {
     "label": "Im Shop suchen",
@@ -360,7 +364,26 @@
     "orderShipTo": "Lieferadresse",
     "orderCancelledSubject": "Deine Bestellung {number} konnte nicht abgeschlossen werden",
     "orderCancelledHeading": "Es tut uns leid: Deine Bestellung ist ausverkauft",
-    "orderCancelledIntro": "Was du bestellt hast, war während des Bezahlens ausverkauft. Wir haben dir den gesamten Betrag, {amount}, über dasselbe Zahlungsmittel zurückerstattet. Es kann einige Tage dauern, bis er auf deinem Konto erscheint."
+    "orderCancelledIntro": "Was du bestellt hast, war während des Bezahlens ausverkauft. Wir haben dir den gesamten Betrag, {amount}, über dasselbe Zahlungsmittel zurückerstattet. Es kann einige Tage dauern, bis er auf deinem Konto erscheint.",
+    "myOrdersLink": "Meine Bestellungen",
+    "myOrdersHint": "Unter «Meine Bestellungen» siehst du den Status deiner Bestellung und die Sendungsverfolgung jedes Pakets.",
+    "shippedSubject": "Deine Bestellung {number} ist unterwegs",
+    "shippedHeading": "Deine Bestellung ist unterwegs",
+    "shippedIntro": "Wir haben dein Paket soeben dem Versanddienst übergeben.",
+    "shippedParcel": "In diesem Paket",
+    "shippedMoreToCome": "Der Rest deiner Bestellung folgt in einem weiteren Paket. Wir melden uns.",
+    "shippedCarrier": "Versanddienst: {carrier}",
+    "shippedTracking": "Sendungsnummer: {number}",
+    "shippedTrack": "Sendung verfolgen",
+    "deliveredSubject": "Deine Bestellung {number} ist angekommen. Wie gefällt sie dir?",
+    "deliveredHeading": "Deine Bestellung ist angekommen",
+    "deliveredHeadingName": "{name}, deine Bestellung ist angekommen",
+    "deliveredIntro": "Deine Bestellung {number} gilt als zugestellt. Wir hoffen, du hast Freude daran.",
+    "deliveredOpinion": "Wir würden gern wissen, wie sie dir gefällt. Antworte einfach auf diese E-Mail: Wir lesen jede Antwort.",
+    "deliveredThanks": "Danke für deinen Einkauf bei {store}.",
+    "contactSubject": "Wir haben deine Nachricht erhalten · {store}",
+    "contactHeading": "Danke für deine Nachricht",
+    "contactBody": "Wir haben deine Nachricht erhalten und antworten so bald wie möglich."
   },
   "PackingSlip": {
     "title": "Lieferschein",
@@ -372,5 +395,93 @@
     "sku": "Artikelnummer",
     "packaging": "Verpackung",
     "thanks": "Vielen Dank für deine Bestellung."
+  },
+  "MyOrders": {
+    "metaTitle": "Meine Bestellungen",
+    "title": "Meine Bestellungen",
+    "intro": "Hier siehst du, wo deine Bestellungen sind, und die Sendungsverfolgung jedes Pakets. Bewahre diesen Link gut auf: Wer ihn hat, kann diese Seite sehen.",
+    "orderTitle": "Bestellung {number}",
+    "orderDate": "Bestellt am {date}",
+    "status": "Status",
+    "statusReceived": "Eingegangen",
+    "statusPreparing": "In Vorbereitung",
+    "statusShipped": "Versendet",
+    "statusDelivered": "Zugestellt",
+    "statusCancelled": "Storniert",
+    "statusReceivedText": "Wir haben deine Zahlung erhalten. Wir beginnen bald mit der Vorbereitung.",
+    "statusPreparingText": "Wir bereiten deine Bestellung vor.",
+    "statusShippedText": "Deine Bestellung ist unterwegs.",
+    "statusDeliveredText": "Deine Bestellung wurde zugestellt.",
+    "statusCancelledText": "Diese Bestellung wurde storniert und der Betrag erstattet.",
+    "items": "Artikel",
+    "lineQuantity": "{count} × {name}",
+    "lineShipped": "Versendet",
+    "linePending": "Wartet auf Versand",
+    "lineRefunded": "Erstattet",
+    "parcels": "Sendungen",
+    "parcel": "Paket {number}",
+    "carrier": "Versanddienst",
+    "tracking": "Sendungsnummer",
+    "track": "Sendung verfolgen",
+    "trackLabel": "Sendung verfolgen: Paket {number}, auf der Website von {carrier} (öffnet in neuem Tab)",
+    "shippedOn": "Versendet am {date}",
+    "deliveredOn": "Zugestellt am {date}",
+    "contents": "Enthält",
+    "noParcels": "Es ist noch kein Paket unterwegs.",
+    "otherOrders": "Deine anderen Bestellungen",
+    "contact": "Fragen zu einer Bestellung? Schreib uns an <email></email>.",
+    "keepShopping": "Weiter einkaufen"
+  },
+  "Pages": {
+    "letters": "Buchstabenindex",
+    "otherLetters": "Weitere",
+    "inci": "INCI: {name}",
+    "foundIn": "Enthalten in:",
+    "glossaryEmpty": "Das Glossar enthält noch keine Inhaltsstoffe.",
+    "glossaryDescription": "Die Inhaltsstoffe unserer Naturkosmetik: was sie sind, was sie bewirken und in welchen Produkten du sie findest."
+  },
+  "Contact": {
+    "metaTitle": "Kontakt",
+    "metaDescription": "Schreib uns: Wir antworten so bald wie möglich.",
+    "title": "Kontakt",
+    "intro": "Hast du eine Frage zu einer Bestellung oder einem Produkt? Schreib uns, wir antworten so bald wie möglich.",
+    "emailUs": "Du kannst uns auch an <link>{email}</link> schreiben.",
+    "name": "Name",
+    "email": "E-Mail",
+    "order": "Bestellnummer (optional)",
+    "subject": "Betreff",
+    "chooseSubject": "Betreff wählen",
+    "message": "Nachricht",
+    "honeypot": "Dieses Feld bitte nicht ausfüllen",
+    "privacy": "Wir verwenden deine Angaben nur, um dir zu antworten. Deine Nachricht bewahren wir nur im Protokoll der gesendeten E-Mails auf.",
+    "send": "Nachricht senden",
+    "sending": "Wird gesendet…",
+    "sent": "Nachricht gesendet. Wir haben dir eine Bestätigung per E-Mail geschickt.",
+    "limited": "Du hast mehrere Nachrichten hintereinander gesendet. Versuch es in einer Stunde erneut oder schreib uns eine E-Mail.",
+    "failed": "Wir konnten deine Nachricht nicht senden. Versuch es erneut oder schreib uns eine E-Mail.",
+    "errorSummary": "Bitte prüfe {count, plural, one {# Feld} other {# Felder}}:",
+    "errors": {
+      "required": "Dieses Feld ist erforderlich.",
+      "invalid": "Bitte prüfen: Das sieht nicht gültig aus.",
+      "tooLong": "Das ist zu lang.",
+      "tooShort": "Bitte schreib mindestens 10 Zeichen."
+    },
+    "subjects": {
+      "order": "Eine Bestellung",
+      "product": "Ein Produkt",
+      "shipping": "Versand und Rückgabe",
+      "other": "Etwas anderes"
+    }
+  },
+  "Blog": {
+    "title": "Blog",
+    "description": "Inhaltsstoffe, Anwendung unserer Produkte und Wohlfühlrituale.",
+    "pageTitle": "{title} · Seite {page}",
+    "topics": "Themen",
+    "all": "Alle",
+    "empty": "Hier gibt es noch keine Artikel.",
+    "minutes": "{count, plural, one {# Minute} other {# Minuten}} Lesezeit",
+    "by": "Von {author}",
+    "related": "Produkte aus diesem Artikel"
   }
 }
