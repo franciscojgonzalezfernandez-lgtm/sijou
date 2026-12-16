@@ -23,6 +23,7 @@ import { resolveSettings } from "@/domain/settings/settings";
 import type { OrderEmailData } from "@/emails/templates";
 
 import { siteOrigin } from "./checkout";
+import { currentTermsVersion } from "./pages";
 import { enqueueEmail } from "./email/outbox";
 import { reportAlert } from "./observability";
 import { recordHistory } from "./order-management";
@@ -126,20 +127,25 @@ async function nextNumber(tx: Tx, now: Date): Promise<string> {
   return orderNumber(year, Number(rows[0]!.last));
 }
 
-async function insertOrder(tx: Tx, draft: OrderDraft, number: string): Promise<number> {
+async function insertOrder(
+  tx: Tx,
+  draft: OrderDraft,
+  number: string,
+  termsVersion: string | null,
+): Promise<number> {
   const a = draft.address;
   const { rows } = await tx.execute<{ id: number }>(sql`
     INSERT INTO orders
       (number, status, email, locale, subtotal, discount, packaging_amount, shipping, total,
        refunded, refund_status, currency, shipping_name, address_line1, address_line2,
        postal_code, city, state, country, phone, company, vat_id, shipping_zone,
-       stripe_session_id, stripe_payment_intent_id, updated_at, created_at)
+       stripe_session_id, stripe_payment_intent_id, terms_version, updated_at, created_at)
     VALUES
       (${number}, 'paid', ${draft.email}, ${draft.locale}, ${draft.subtotal}, ${draft.discount},
        ${draft.packagingAmount}, ${draft.shipping}, ${draft.total}, 0, 'none', 'CHF',
        ${draft.shippingName}, ${a.line1}, ${a.line2}, ${a.postalCode}, ${a.city}, ${a.state},
        ${a.country}, ${draft.phone}, ${draft.company}, ${draft.vatId}, ${draft.shippingZone},
-       ${draft.sessionId}, ${draft.paymentIntentId}, now(), now())
+       ${draft.sessionId}, ${draft.paymentIntentId}, ${termsVersion}, now(), now())
     RETURNING id`);
   return Number(rows[0]!.id);
 }
@@ -397,6 +403,8 @@ export async function handleStripeEvent(
     return { result: "refused", reason: built.reason };
   }
   const draft = built.draft;
+  // F-053 D-4: the terms the customer was shown, kept with the order.
+  const termsVersion = await currentTermsVersion(payload);
 
   const done = await payload.db.drizzle.transaction(async (tx) => {
     // Two events of one session (completed and async_payment_succeeded) wait for each other.
@@ -408,7 +416,7 @@ export async function handleStripeEvent(
     if (existing.length > 0) return null;
 
     const number = await nextNumber(tx, now);
-    const orderId = await insertOrder(tx, draft, number);
+    const orderId = await insertOrder(tx, draft, number, termsVersion);
     const { sold, productIds } = await sellLines(payload, tx, draft, orderId);
     const allocation = allocate(draft, sold);
     await tx.execute(sql`

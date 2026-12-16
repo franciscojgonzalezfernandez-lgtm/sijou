@@ -101,6 +101,37 @@ export const seedPages = {
   },
 } as const;
 
+/**
+ * F-053: sample legal pages for tests and Lighthouse only. They say «muestra» and hold no legal
+ * text: the real ones come from the legal advisers (N-06) and are never seeded.
+ */
+export const seedLegal = {
+  version: "muestra-1",
+  date: "2026-12-01T00:00:00.000Z",
+  pages: [
+    {
+      legal: "impressum",
+      name: { es: "Aviso legal (muestra)", en: "Legal notice (sample)", de: "Impressum (Muster)" },
+      slug: { es: "muestra-aviso-legal", en: "sample-legal-notice", de: "muster-impressum" },
+    },
+    {
+      legal: "terms",
+      name: { es: "Condiciones (muestra)", en: "Terms (sample)", de: "AGB (Muster)" },
+      slug: { es: "muestra-condiciones", en: "sample-terms", de: "muster-agb" },
+    },
+    {
+      legal: "privacy",
+      name: { es: "Privacidad (muestra)", en: "Privacy (sample)", de: "Datenschutz (Muster)" },
+      slug: { es: "muestra-privacidad", en: "sample-privacy", de: "muster-datenschutz" },
+    },
+  ],
+  text: {
+    es: "Texto de muestra para las pruebas. El texto real lo redacta la asesoría legal.",
+    en: "Sample text for tests. The real text is written by the legal advisers.",
+    de: "Mustertext für Tests. Der echte Text kommt von der Rechtsberatung.",
+  },
+} as const;
+
 /** Storefront paths of the sample category and collection in each language (F-012). */
 export const seedCategoryPaths = {
   en: `/en/${seedTaxonomy.category.slug.en}`,

@@ -5,6 +5,7 @@ import { FooterDrift } from "@/components/breeze/footer-drift";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { isCurrent, pageHref } from "@/components/shell/hrefs";
 import { Link } from "@/components/ui/link";
+import { byLegalOrder } from "@/domain/pages/legal";
 import type { LocalizedPaths } from "@/i18n/alternates";
 import { getPageLinks } from "@/lib/pages";
 import { getSeason } from "@/lib/season";
@@ -33,7 +34,11 @@ export async function SiteFooter({ paths }: { paths: LocalizedPaths }) {
     getSeason(),
     getPageLinks(locale),
   ]);
-  const links = pages.filter((page) => page.showInFooter);
+  const links = pages.filter((page) => page.showInFooter && page.legal === null);
+  // F-053 CA-2: the legal pages always, in the law's order, a click away from any page.
+  const legal = byLegalOrder(
+    pages.flatMap((page) => (page.legal === null ? [] : [{ ...page, legal: page.legal }])),
+  );
   return (
     <>
       {season && <FooterDrift season={season} />}
@@ -67,6 +72,26 @@ export async function SiteFooter({ paths }: { paths: LocalizedPaths }) {
               </h2>
               <ul className="flex flex-col">
                 {links.map((page) => (
+                  <li key={page.id}>
+                    <Link
+                      variant="nav"
+                      href={pageHref(page.slug)}
+                      current={isCurrent(locale, pageHref(page.slug), paths[locale])}
+                    >
+                      {page.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+          {legal.length > 0 && (
+            <nav aria-labelledby="footer-legal" className="type-body-sm flex flex-col gap-1">
+              <h2 id="footer-legal" className="type-heading text-brand">
+                {t("legal")}
+              </h2>
+              <ul className="flex flex-col">
+                {legal.map((page) => (
                   <li key={page.id}>
                     <Link
                       variant="nav"

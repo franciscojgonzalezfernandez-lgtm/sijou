@@ -328,6 +328,16 @@ test.describe("F-032 checkout", () => {
       // lay out: the test reads it in the page the server sent.
       await expect(page.getByRole("heading", { level: 1, name: "Pago" })).toBeVisible();
       expect(await page.content()).toContain("El pago necesita JavaScript.");
+      // F-053 CA-3: the terms and the privacy policy, linked before paying, with no checkbox.
+      await expect(page.getByRole("link", { name: "condiciones generales" })).toHaveAttribute(
+        "href",
+        "/es/paginas/muestra-condiciones",
+      );
+      await expect(page.getByRole("link", { name: "política de privacidad" })).toHaveAttribute(
+        "href",
+        "/es/paginas/muestra-privacidad",
+      );
+      await expect(page.getByRole("checkbox")).toHaveCount(0);
       await context.close();
     });
   });

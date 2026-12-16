@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import config from "@/payload.config";
 
-import { getPage, getPageLinks } from "./pages";
+import { getLegalLinks, getPage, getPageLinks } from "./pages";
 import { currentSlug, pageExists } from "./slug-gate";
 
 const draft = vi.hoisted(() => ({ isEnabled: false }));
@@ -184,6 +184,39 @@ describe("content pages (F-050)", () => {
       { letter: "O", entries: [{ name: `Öl ${tag}`, inci: "Butyrospermum", products: [] }] },
     ]);
     expect(page?.seoDescription).toBeNull();
+  });
+
+  it("F-053 CA-4, D-2: a legal page needs a version, and only one of a kind is published", async () => {
+    // Its own kind, so the seeded sample pages are not in the way.
+    const legal = { kind: "legal", legal: "shipping" };
+    const first = await makePage("envios", legal);
+    await complete(first, "envios");
+    await expect(save(first, "es", { status: "published" })).rejects.toMatchObject({
+      data: {
+        errors: [{ message: expect.stringContaining("Falta la versión.") as string }],
+      },
+    });
+    await save(first, "es", { legalVersion: "2027-1", legalDate: "2027-01-15T00:00:00.000Z" });
+    await save(first, "es", { status: "published" });
+
+    const page = await getPage("en", `${tag}-envios-en`);
+    expect(page?.legal).toEqual({ kind: "shipping", version: "2027-1", date: "2027-01-15" });
+    const links = await getLegalLinks("de");
+    expect(links.filter((link) => link.legal === "shipping").map((link) => link.id)).toEqual([
+      first,
+    ]);
+
+    const second = await makePage("envios2", {
+      ...legal,
+      legalVersion: "2027-2",
+      legalDate: "2027-02-01T00:00:00.000Z",
+    });
+    await complete(second, "envios2");
+    await expect(save(second, "es", { status: "published" })).rejects.toMatchObject({
+      data: {
+        errors: [{ message: expect.stringContaining("Ya está publicada") as string }],
+      },
+    });
   });
 
   it("a page of questions without text is described by its first answer", async () => {

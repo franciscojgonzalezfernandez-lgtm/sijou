@@ -9,7 +9,7 @@ import { getPayload, type Payload } from "payload";
 import { contentLocales } from "../src/domain/products/readiness";
 import { lotsOf, receiveLot } from "../src/lib/stock";
 import config from "../src/payload.config";
-import { SEED_SKU, seedPages, seedProduct, seedTaxonomy } from "./seed-data";
+import { SEED_SKU, seedLegal, seedPages, seedProduct, seedTaxonomy } from "./seed-data";
 
 // Test data must never reach production: previews seed their own Neon branch (F-002 CA-2).
 if (process.env.VERCEL_ENV === "production") {
@@ -41,6 +41,7 @@ await seedCatalog(payload);
 await seedCategoriesAndCollections(payload);
 await seedLots(payload);
 await seedContentPages(payload);
+await seedLegalPages(payload);
 
 process.exit(0);
 
@@ -354,4 +355,48 @@ async function seedContentPages(payload: Payload) {
     await payload.update({ collection: "pages", id, data: { status: "published" } });
   }
   payload.logger.info("Seed: sample content pages ready");
+}
+
+/** F-053: sample legal pages (impressum, terms, privacy), published with a version. */
+async function seedLegalPages(payload: Payload) {
+  const l = seedLegal;
+  for (const page of l.pages) {
+    const existing = await payload.find({
+      collection: "pages",
+      locale: "es",
+      where: { slug: { equals: page.slug.es } },
+      limit: 1,
+      depth: 0,
+    });
+    if (existing.totalDocs > 0) continue;
+    const doc = await payload.create({
+      collection: "pages",
+      locale: "es",
+      data: {
+        kind: "legal",
+        legal: page.legal,
+        legalVersion: l.version,
+        legalDate: l.date,
+        name: page.name.es,
+        slug: page.slug.es,
+        status: "draft",
+        position: 0,
+        showInFooter: false,
+      },
+    });
+    for (const locale of contentLocales) {
+      await payload.update({
+        collection: "pages",
+        id: doc.id,
+        locale,
+        data: {
+          name: page.name[locale],
+          slug: page.slug[locale],
+          content: richText(l.text[locale]),
+        },
+      });
+    }
+    await payload.update({ collection: "pages", id: doc.id, data: { status: "published" } });
+  }
+  payload.logger.info("Seed: sample legal pages ready");
 }

@@ -12,6 +12,7 @@ import { timedCacheLife } from "@/domain/home/announcement";
 import type { LinkInput } from "@/domain/home/link";
 import { imageIds, internalLinks, linkKey } from "@/domain/pages/content";
 import { groupByLetter, type LetterGroup } from "@/domain/pages/glossary";
+import { byLegalOrder, isLegalKind, type LegalKind, versionLabel } from "@/domain/pages/legal";
 import type { PageKind } from "@/domain/pages/readiness";
 import type { Locale } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
@@ -45,6 +46,8 @@ export interface StorePage {
   hrefs: Record<string, string>;
   /** Photos placed inside the texts, by id. */
   photos: Record<number, HomeImage>;
+  /** F-053 CA-4: a legal page's kind, version and the day it applies from. */
+  legal: { kind: LegalKind; version: string; date: string } | null;
 }
 
 /** A page as the menu and the footer link it (CA-7). */
@@ -54,6 +57,8 @@ export interface PageLink {
   slug: string;
   showInMenu: boolean;
   showInFooter: boolean;
+  /** F-053: set on legal pages, which go to their own footer group. */
+  legal: LegalKind | null;
 }
 
 const idOf = (value: unknown): number | null =>
@@ -247,6 +252,10 @@ export async function getPage(locale: Locale, slug: string): Promise<StorePage |
       firstParagraph(questions[0]?.answer),
     hrefs: links.hrefs,
     photos: Object.fromEntries(photos),
+    legal:
+      kind === "legal" && isLegalKind(doc.legal) && doc.legalVersion && doc.legalDate
+        ? { kind: doc.legal, version: doc.legalVersion, date: doc.legalDate.slice(0, 10) }
+        : null,
   };
 }
 
@@ -261,7 +270,15 @@ export async function getPageLinks(locale: Locale): Promise<PageLink[]> {
     collection: "pages",
     locale,
     where: { status: { equals: "published" } },
-    select: { name: true, slug: true, showInMenu: true, showInFooter: true, position: true },
+    select: {
+      name: true,
+      slug: true,
+      showInMenu: true,
+      showInFooter: true,
+      position: true,
+      kind: true,
+      legal: true,
+    },
     sort: ["position", "id"],
     depth: 0,
     pagination: false,
@@ -275,8 +292,42 @@ export async function getPageLinks(locale: Locale): Promise<PageLink[]> {
             slug: doc.slug,
             showInMenu: doc.showInMenu === true,
             showInFooter: doc.showInFooter === true,
+            legal: doc.kind === "legal" && isLegalKind(doc.legal) ? doc.legal : null,
           },
         ]
       : [],
   );
+}
+
+/** F-053 CA-2, CA-3: the published legal pages of one language, in the law's order. */
+export async function getLegalLinks(locale: Locale): Promise<(PageLink & { legal: LegalKind })[]> {
+  const pages = await getPageLinks(locale);
+  return byLegalOrder(
+    pages.flatMap((page) => (page.legal === null ? [] : [{ ...page, legal: page.legal }])),
+  );
+}
+
+/**
+ * F-053 D-4: «version · date» of the published terms, read without cache when an order is
+ * created; null while there are none.
+ */
+export async function currentTermsVersion(payload: Payload): Promise<string | null> {
+  const { docs } = await payload.find({
+    collection: "pages",
+    where: {
+      and: [
+        { kind: { equals: "legal" } },
+        { legal: { equals: "terms" } },
+        { status: { equals: "published" } },
+      ],
+    },
+    select: { legalVersion: true, legalDate: true },
+    depth: 0,
+    limit: 1,
+    pagination: false,
+  });
+  const terms = docs[0];
+  return terms?.legalVersion && terms.legalDate
+    ? versionLabel(terms.legalVersion, terms.legalDate)
+    : null;
 }

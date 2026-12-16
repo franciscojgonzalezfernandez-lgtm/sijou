@@ -267,6 +267,16 @@ export const Orders: CollectionConfig = {
     },
     { name: "shippingZone", type: "text", label: "Zona de envío" },
     {
+      // F-053 CA-4: the version of the terms in force when the order was paid.
+      name: "termsVersion",
+      type: "text",
+      label: "Condiciones aceptadas",
+      admin: {
+        readOnly: true,
+        description: "Versión y fecha de las condiciones generales vigentes al pagar.",
+      },
+    },
+    {
       type: "row",
       fields: [
         {

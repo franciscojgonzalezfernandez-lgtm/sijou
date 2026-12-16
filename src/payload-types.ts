@@ -641,7 +641,16 @@ export interface Page {
   /**
    * El glosario muestra los «Ingredientes» publicados.
    */
-  kind: 'text' | 'faq' | 'glossary';
+  kind: 'text' | 'faq' | 'glossary' | 'legal';
+  /**
+   * Solo puede haber una publicada de cada tipo. Va siempre en el pie.
+   */
+  legal?: ('impressum' | 'terms' | 'privacy' | 'returns' | 'shipping') | null;
+  /**
+   * Por ejemplo «2027-1». Cámbiala con cada texto nuevo: los pedidos guardan la de las condiciones.
+   */
+  legalVersion?: string | null;
+  legalDate?: string | null;
   showInMenu?: boolean | null;
   showInFooter?: boolean | null;
   /**
@@ -930,6 +939,10 @@ export interface Order {
   company?: string | null;
   vatId?: string | null;
   shippingZone?: string | null;
+  /**
+   * Versión y fecha de las condiciones generales vigentes al pagar.
+   */
+  termsVersion?: string | null;
   stripeSessionId: string;
   stripePaymentIntentId?: string | null;
   /**
@@ -1305,6 +1318,9 @@ export interface DiscountCodeUsesSelect<T extends boolean = true> {
 export interface PagesSelect<T extends boolean = true> {
   status?: T;
   kind?: T;
+  legal?: T;
+  legalVersion?: T;
+  legalDate?: T;
   showInMenu?: T;
   showInFooter?: T;
   position?: T;
@@ -1534,6 +1550,7 @@ export interface OrdersSelect<T extends boolean = true> {
   company?: T;
   vatId?: T;
   shippingZone?: T;
+  termsVersion?: T;
   stripeSessionId?: T;
   stripePaymentIntentId?: T;
   paymentMethod?: T;

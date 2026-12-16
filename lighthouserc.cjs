@@ -30,6 +30,10 @@ const CONTENT_PATHS = [
   "/en/pages/sample-glossary",
   "/de/seiten/muster-glossar",
   "/es/paginas/muestra-glosario",
+  // F-053: a legal page with its version, and the Impressum with the shop details.
+  "/es/paginas/muestra-condiciones",
+  "/en/pages/sample-legal-notice",
+  "/de/seiten/muster-datenschutz",
 ];
 const withProducts = process.env.DEPLOY_ENV !== "Production";
 // F-008 D-7: while the demo catalogue exists (the workflow probes its product page and sets
