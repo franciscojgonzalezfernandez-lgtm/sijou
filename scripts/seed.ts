@@ -13,6 +13,7 @@ import config from "../src/payload.config";
 import {
   SEED_ORDER_NUMBER,
   SEED_ORDER_TOKEN,
+  SEED_CUSTOMER_EMAIL,
   SEED_SKU,
   seedBlog,
   seedLegal,
@@ -54,8 +55,30 @@ await seedOrder(payload);
 await seedContentPages(payload);
 await seedBlogPosts(payload);
 await seedLegalPages(payload);
+await seedCustomer(payload, password);
 
 process.exit(0);
+
+/**
+ * F-007: a verified test customer for the E2E tests (CI and previews only, like the admin), with
+ * the seed admin's password. Created through Better Auth, so its password is hashed the same way.
+ */
+async function seedCustomer(payload: Payload, secret: string) {
+  const { rows } = await payload.db.drizzle.execute<{ id: string }>(
+    sql`SELECT id FROM auth_user WHERE email = ${SEED_CUSTOMER_EMAIL}`,
+  );
+  if (rows.length === 0) {
+    const { getAuth } = await import("../src/lib/auth/server");
+    const auth = await getAuth();
+    await auth.api.signUpEmail({
+      body: { email: SEED_CUSTOMER_EMAIL, password: secret, name: "Test", locale: "en" },
+    });
+  }
+  await payload.db.drizzle.execute(
+    sql`UPDATE auth_user SET email_verified = true WHERE email = ${SEED_CUSTOMER_EMAIL}`,
+  );
+  payload.logger.info(`Seed: test customer ${SEED_CUSTOMER_EMAIL} ready`);
+}
 
 function richText(text: string) {
   return {

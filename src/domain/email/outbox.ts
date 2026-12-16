@@ -14,6 +14,10 @@ export const TEMPLATE_IDS = [
   // F-041: a parcel left, and the whole order arrived.
   "order-shipped",
   "order-delivered",
+  // F-007: customer accounts (verify the email, reset the password, a sign-up for a known email).
+  "account-verify",
+  "account-reset",
+  "account-exists",
 ] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -50,6 +54,9 @@ export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   "order-new-admin": "Pedido nuevo (aviso a la tienda)",
   "order-shipped": "Pedido en camino",
   "order-delivered": "Pedido entregado (petición de opinión)",
+  "account-verify": "Verificar el email de una cuenta",
+  "account-reset": "Restablecer la contraseña de una cuenta",
+  "account-exists": "Aviso: ya tienes cuenta",
 };
 
 /** F-052 D-7: a contact message is answered to the customer; every other email, to the shop. */

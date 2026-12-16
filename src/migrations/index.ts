@@ -23,6 +23,7 @@ import * as migration_20261216_021803_add_pages from './20261216_021803_add_page
 import * as migration_20261216_023823_contact_emails from './20261216_023823_contact_emails';
 import * as migration_20261216_031126_add_blog from './20261216_031126_add_blog';
 import * as migration_20261216_032847_add_legal_pages from './20261216_032847_add_legal_pages';
+import * as migration_20261216_033626_customer_accounts from './20261216_033626_customer_accounts';
 
 export const migrations = [
   {
@@ -148,6 +149,11 @@ export const migrations = [
   {
     up: migration_20261216_032847_add_legal_pages.up,
     down: migration_20261216_032847_add_legal_pages.down,
-    name: '20261216_032847_add_legal_pages'
+    name: '20261216_032847_add_legal_pages',
+  },
+  {
+    up: migration_20261216_033626_customer_accounts.up,
+    down: migration_20261216_033626_customer_accounts.down,
+    name: '20261216_033626_customer_accounts',
   },
 ];

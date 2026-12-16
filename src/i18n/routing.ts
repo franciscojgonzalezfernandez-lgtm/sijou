@@ -33,6 +33,23 @@ export const routing = defineRouting({
     // F-020 D-4: placeholders until F-023 (search), F-007/F-034 (account) and F-030 (cart).
     "/search": { en: "/search", de: "/suche", es: "/buscar" },
     "/account": { en: "/account", de: "/konto", es: "/cuenta" },
+    // F-007: customer accounts.
+    "/account/register": {
+      en: "/account/register",
+      de: "/konto/registrieren",
+      es: "/cuenta/registro",
+    },
+    "/account/verify": { en: "/account/verify", de: "/konto/bestaetigen", es: "/cuenta/verificar" },
+    "/account/forgot": {
+      en: "/account/forgot",
+      de: "/konto/passwort-vergessen",
+      es: "/cuenta/recuperar",
+    },
+    "/account/reset": {
+      en: "/account/reset",
+      de: "/konto/neues-passwort",
+      es: "/cuenta/nueva-contrasena",
+    },
     "/cart": { en: "/cart", de: "/warenkorb", es: "/carrito" },
     // F-052
     "/contact": { en: "/contact", de: "/kontakt", es: "/contacto" },
