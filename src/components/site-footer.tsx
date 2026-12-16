@@ -24,7 +24,13 @@ async function currentYear(): Promise<number> {
  * Between them, the content pages marked «Mostrar en el pie» (F-050 CA-7); F-053 adds the legal
  * ones the same way.
  */
-export async function SiteFooter({ paths }: { paths: LocalizedPaths }) {
+export async function SiteFooter({
+  paths,
+  seasonal = true,
+}: {
+  paths: LocalizedPaths;
+  seasonal?: boolean;
+}) {
   const locale = await getLocale();
   const [t, settings, year, season, pages] = await Promise.all([
     getTranslations({ locale, namespace: "Footer" }),
@@ -36,7 +42,7 @@ export async function SiteFooter({ paths }: { paths: LocalizedPaths }) {
   const links = pages.filter((page) => page.showInFooter);
   return (
     <>
-      {season && <FooterDrift season={season} />}
+      {seasonal && season && <FooterDrift season={season} />}
       <footer className="border-line bg-surface text-ink border-t">
         <div className="page-gutter mx-auto flex w-full max-w-(--content-max) flex-col gap-6 py-8 md:flex-row md:items-start md:justify-between">
           <section aria-labelledby="footer-contact" className="type-body-sm flex flex-col gap-1">

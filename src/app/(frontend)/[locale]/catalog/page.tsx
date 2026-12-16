@@ -87,7 +87,9 @@ export default async function CatalogPage({ params }: PageProps<"/[locale]/catal
   const catalog = getPathname({ locale, href: "/catalog" });
 
   return (
-    <PageShell paths={catalogPaths()}>
+    // Constitution I: this page already loads every interactive component; the season's
+    // animation would take it past the 200 kB JavaScript budget, and it adds nothing here.
+    <PageShell paths={catalogPaths()} seasonal={false}>
       <ToastRegion closeLabel={common("close")}>
         <main
           id="main"
