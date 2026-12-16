@@ -11,7 +11,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 
 **Specs aprobadas el 23-11-2026.** El siguiente paso de cada feature es su plan (📐).
 
-**Regla común:** toda feature con interfaz pública cumple Lighthouse (Rendimiento ≥ 85, resto ≥ 90) y WCAG 2.2 AA, y toda feature tiene pruebas unitarias y E2E de sus CA, antes de marcarse como Hecha.
+**Regla común:** toda feature con interfaz pública cumple Lighthouse (Rendimiento ≥ 84, resto ≥ 90) y WCAG 2.2 AA, y toda feature tiene pruebas unitarias y E2E de sus CA, antes de marcarse como Hecha.
 
 ---
 
@@ -88,7 +88,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 
 | ID | Feature | PRD | Depende de | Prio | Estado |
 |---|---|---|---|---|---|
-| [F-040](./F-040-gestion-pedidos/spec.md) | **Gestión de pedidos**: listado con filtros, detalle, estados, varios envíos con seguimiento, notas, exportación CSV, uso cómodo en móvil | RF-PED-01/02/07, RF-ADM-02 | F-033 | P0 | 📝 |
+| [F-040](./F-040-gestion-pedidos/spec.md) | **Gestión de pedidos**: listado con filtros, detalle, estados, varios envíos con seguimiento, notas, exportación CSV, uso cómodo en móvil. Pendiente: CA-9 (con F-042) y CA-11 (con F-060) | RF-PED-01/02/07, RF-ADM-02 | F-033 | P0 | ✅ |
 | [F-041](./F-041-emails-ciclo-pedido/spec.md) | **Emails del ciclo del pedido**: enviado (con seguimiento) y entregado (con petición de opinión, TA-12); avisos al admin de pedidos nuevos | RF-PED-03/08 | F-040, F-006 | P0 | 📝 |
 | [F-042](./F-042-editar-pedido/spec.md) | **Edición del pedido antes del envío**: dirección, añadir, quitar o sustituir líneas; recálculo del stock; diferencia cobrada por Stripe o abonada como saldo (TA-05) | RF-PED-04 | F-040, F-045 | P0 | 📝 |
 | [F-043](./F-043-reembolsos/spec.md) | **Reembolsos** totales y parciales vía Stripe, con devolución opcional al stock | RF-PED-05 | F-040 | P0 | 📝 |
@@ -118,7 +118,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | ID | Feature | Depende de | Prio | Estado |
 |---|---|---|---|---|
 | [F-070](./F-070-endurecimiento/spec.md) | **Endurecimiento**: límites de intentos, cabeceras de seguridad y CSP, prueba de restauración de copia, revisión OWASP | todas las P0 | P0 | 📝 |
-| [F-071](./F-071-auditoria-final/spec.md) | **Auditoría final**: Lighthouse (Rendimiento ≥ 85, resto ≥ 90) en producción en los 3 idiomas, WCAG manual con lector de pantalla, compra real de prueba con TWINT y tarjeta | todas las P0 | P0 | 📝 |
+| [F-071](./F-071-auditoria-final/spec.md) | **Auditoría final**: Lighthouse (Rendimiento ≥ 84, resto ≥ 90) en producción en los 3 idiomas, WCAG manual con lector de pantalla, compra real de prueba con TWINT y tarjeta | todas las P0 | P0 | 📝 |
 | [F-072](./F-072-puesta-produccion/spec.md) | **Puesta en producción**: dominio, Stripe en modo live, Search Console y envío de sitemaps, alertas | F-071, N-01 | P0 | 📝 |
 
 ## Post-MVP

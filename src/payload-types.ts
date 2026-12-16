@@ -729,7 +729,7 @@ export interface Email {
   createdAt: string;
 }
 /**
- * Los pedidos pagados. Los crea el pago; por ahora, solo lectura.
+ * Los pedidos pagados. Los crea el pago; aquí se preparan, se envían y se marcan como entregados.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "orders".
@@ -737,7 +737,7 @@ export interface Email {
 export interface Order {
   id: number;
   number: string;
-  status: 'paid' | 'cancelled';
+  status?: ('paid' | 'reserved' | 'preparing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded' | 'exchange') | null;
   email: string;
   locale: 'en' | 'de' | 'es';
   lines?:
@@ -754,7 +754,7 @@ export interface Order {
          * En céntimos (Rappen).
          */
         originalPrice: number;
-        status: 'allocated' | 'refunded';
+        status: 'allocated' | 'shipped' | 'refunded';
         /**
          * En céntimos (Rappen).
          */
@@ -807,6 +807,48 @@ export interface Order {
   shippingZone?: string | null;
   stripeSessionId: string;
   stripePaymentIntentId?: string | null;
+  /**
+   * Como lo llama Stripe: card, twint…
+   */
+  paymentMethod?: string | null;
+  shipments?:
+    | {
+        carrier: string;
+        trackingNumber?: string | null;
+        trackingUrl?: string | null;
+        paidByShop?: boolean | null;
+        lineIds?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        shippedAt: string;
+        deliveredAt?: string | null;
+        createdBy?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  notes?:
+    | {
+        text: string;
+        author?: string | null;
+        at: string;
+        id?: string | null;
+      }[]
+    | null;
+  history?:
+    | {
+        from?: string | null;
+        to: string;
+        by?: string | null;
+        at: string;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1318,6 +1360,37 @@ export interface OrdersSelect<T extends boolean = true> {
   shippingZone?: T;
   stripeSessionId?: T;
   stripePaymentIntentId?: T;
+  paymentMethod?: T;
+  shipments?:
+    | T
+    | {
+        carrier?: T;
+        trackingNumber?: T;
+        trackingUrl?: T;
+        paidByShop?: T;
+        lineIds?: T;
+        shippedAt?: T;
+        deliveredAt?: T;
+        createdBy?: T;
+        id?: T;
+      };
+  notes?:
+    | T
+    | {
+        text?: T;
+        author?: T;
+        at?: T;
+        id?: T;
+      };
+  history?:
+    | T
+    | {
+        from?: T;
+        to?: T;
+        by?: T;
+        at?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }
