@@ -5019,6 +5019,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "stripe_session_id": {
           "name": "stripe_session_id",
           "type": "varchar",
@@ -5398,6 +5404,25 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'text'"
+        },
+        "legal": {
+          "name": "legal",
+          "type": "enum_pages_legal",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "legal_version": {
+          "name": "legal_version",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "legal_date": {
+          "name": "legal_date",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "show_in_menu": {
           "name": "show_in_menu",
@@ -6040,7 +6065,7 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": false,
-          "default": "'Sijôu'"
+          "default": "'Sij\u00f4u'"
         },
         "image_id": {
           "name": "image_id",
@@ -11093,7 +11118,7 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": true,
-          "default": "'Sijôu'"
+          "default": "'Sij\u00f4u'"
         },
         "contact_email": {
           "name": "contact_email",
@@ -11446,7 +11471,19 @@
       "values": [
         "text",
         "faq",
-        "glossary"
+        "glossary",
+        "legal"
+      ]
+    },
+    "public.enum_pages_legal": {
+      "name": "enum_pages_legal",
+      "schema": "public",
+      "values": [
+        "impressum",
+        "terms",
+        "privacy",
+        "returns",
+        "shipping"
       ]
     },
     "public.enum_ingredients_status": {

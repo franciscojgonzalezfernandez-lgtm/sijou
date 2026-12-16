@@ -184,7 +184,8 @@
     "copyright": "© {year} {name}",
     "pages": "Información",
     "contactForm": "Escríbenos",
-    "blog": "Blog"
+    "blog": "Blog",
+    "legal": "Legal"
   },
   "SearchForm": {
     "label": "Buscar en la tienda",
@@ -344,7 +345,8 @@
     "orderNumber": "Pedido {number}",
     "cancelledTitle": "Tu pedido se ha agotado",
     "cancelledText": "Lo que pediste se agotó mientras pagabas. Te hemos devuelto el importe completo por el mismo medio de pago.",
-    "partlyRefunded": "Algún artículo se agotó mientras pagabas: te hemos devuelto su importe. Los detalles van en el email."
+    "partlyRefunded": "Algún artículo se agotó mientras pagabas: te hemos devuelto su importe. Los detalles van en el email.",
+    "legalNotice": "Al pagar aceptas nuestras <terms>condiciones generales</terms>. Así tratamos tus datos: <privacy>política de privacidad</privacy>."
   },
   "AllProducts": {
     "title": "Todos los productos",
@@ -507,7 +509,11 @@
     "inci": "INCI: {name}",
     "foundIn": "Lo encontrarás en:",
     "glossaryEmpty": "Todavía no hay ingredientes en el glosario.",
-    "glossaryDescription": "Los ingredientes de nuestra cosmética natural: qué son, para qué sirven y en qué productos los encontrarás."
+    "glossaryDescription": "Los ingredientes de nuestra cosmética natural: qué son, para qué sirven y en qué productos los encontrarás.",
+    "legalVersion": "Versión {version}",
+    "legalSince": "en vigor desde el {date}",
+    "impressumTitle": "Datos de la tienda",
+    "impressumEmail": "Email:"
   },
   "Contact": {
     "metaTitle": "Contacto",

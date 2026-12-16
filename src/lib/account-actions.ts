@@ -24,15 +24,7 @@ import { readCart, writeCart } from "@/lib/cart";
 
 export type AccountState =
   | {
-      status:
-        | "idle"
-        | "sent"
-        | "done"
-        | "limited"
-        | "wrong"
-        | "unverified"
-        | "expired"
-        | "failed";
+      status: "idle" | "sent" | "done" | "limited" | "wrong" | "unverified" | "expired" | "failed";
     }
   | { status: "invalid"; errors: Partial<Record<AuthField, AuthError>> };
 

@@ -92,9 +92,9 @@ const sessionCookie = () => [...request.jar.keys()].find((name) => name.endsWith
 
 /** A verified account, signed out, ready to sign in with. */
 async function verifiedAccount(name: string, password: string, locale = "es") {
-  expect(
-    await signUp(idle, form({ locale, name: "Ana", email: email(name), password })),
-  ).toEqual({ status: "sent" });
+  expect(await signUp(idle, form({ locale, name: "Ana", email: email(name), password }))).toEqual({
+    status: "sent",
+  });
   const [verify] = await emailsTo(email(name));
   await verifyEmail(idle, form({ locale, token: tokenOf(verify?.data?.url) ?? "" }));
   request.jar.clear();
@@ -188,7 +188,15 @@ describe("customer accounts (F-007)", () => {
     await payload.db.drizzle.execute(
       sql`UPDATE auth_user SET cart = ${serializeCart(cart([[1, 2]]))} WHERE id = ${userId}`,
     );
-    request.jar.set("cart", serializeCart(cart([[1, 1], [2, 3]])));
+    request.jar.set(
+      "cart",
+      serializeCart(
+        cart([
+          [1, 1],
+          [2, 3],
+        ]),
+      ),
+    );
 
     await signIn(idle, form({ email: email("cart"), password: "secret", next: "/es/carrito" }));
     expect(request.redirects).toEqual(["/es/carrito"]);

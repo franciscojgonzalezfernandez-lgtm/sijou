@@ -30,6 +30,10 @@ const CONTENT_PATHS = [
   "/en/pages/sample-glossary",
   "/de/seiten/muster-glossar",
   "/es/paginas/muestra-glosario",
+  // F-053: a legal page with its version, and the Impressum with the shop details.
+  "/es/paginas/muestra-condiciones",
+  "/en/pages/sample-legal-notice",
+  "/de/seiten/muster-datenschutz",
   // F-051 CA-8: the blog, a topic and the sample article.
   "/en/blog",
   "/de/blog/thema/anwendung",

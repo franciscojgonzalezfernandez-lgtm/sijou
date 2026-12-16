@@ -1,19 +1,22 @@
 import { contentLocales, type ContentLocale, isRichTextEmpty } from "@/domain/products/readiness";
 
+import { type LegalInput, legalMissing } from "./legal";
+
 /** What a page or an ingredient still lacks to be published (F-050 CA-1, CA-2, CA-5). */
 
-export const PAGE_KINDS = ["text", "faq", "glossary"] as const;
+export const PAGE_KINDS = ["text", "faq", "glossary", "legal"] as const;
 export type PageKind = (typeof PAGE_KINDS)[number];
 
 export const PAGE_KIND_LABELS: Record<PageKind, string> = {
   text: "Texto",
   faq: "Preguntas frecuentes",
   glossary: "Glosario de ingredientes",
+  legal: "Legal",
 };
 
 type Localized<T> = Partial<Record<ContentLocale, T | null | undefined>> | null | undefined;
 
-export interface PageInput {
+export interface PageInput extends LegalInput {
   kind: PageKind;
   name?: Localized<string>;
   slug?: Localized<string>;
@@ -51,7 +54,9 @@ export function pageMissing(page: PageInput): string[] {
     ...(hasText(page.name?.[locale]) ? [] : ["título"]),
     ...(hasText(page.slug?.[locale]) ? [] : ["slug"]),
     // Questions and ingredients are content enough: the introduction is optional there.
-    ...(page.kind === "text" && isRichTextEmpty(page.content?.[locale]) ? ["contenido"] : []),
+    ...((page.kind === "text" || page.kind === "legal") && isRichTextEmpty(page.content?.[locale])
+      ? ["contenido"]
+      : []),
     ...(page.kind === "faq" &&
     questions.some((q) => !hasText(q.question?.[locale]) || isRichTextEmpty(q.answer?.[locale]))
       ? ["alguna pregunta o respuesta"]
@@ -60,6 +65,7 @@ export function pageMissing(page: PageInput): string[] {
       ? ["texto alternativo de alguna foto"]
       : []),
   ]);
+  if (page.kind === "legal") return [...byLocale, ...legalMissing(page)];
   return page.kind === "faq" && questions.length === 0
     ? [...byLocale, "Falta al menos una pregunta."]
     : byLocale;

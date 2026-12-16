@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { PreviewNotice } from "@/components/home/preview-notice";
 import { Faq } from "@/components/pages/faq";
 import { Glossary } from "@/components/pages/glossary";
+import { ImpressumDetails, LegalVersion } from "@/components/pages/legal";
 import { PageImage, PageText } from "@/components/pages/page-text";
 import { JsonLd } from "@/components/seo/json-ld";
 import { PageShell } from "@/components/shell/page-shell";
@@ -94,7 +95,9 @@ export default async function ContentPage({ params }: PageProps<"/[locale]/pages
           ]}
         />
         <h1 className="type-title text-brand">{page.name}</h1>
+        {page.legal && <LegalVersion legal={page.legal} locale={locale} />}
         {page.image && <PageImage image={page.image} priority />}
+        {page.legal?.kind === "impressum" && <ImpressumDetails locale={locale} />}
         {page.content && <PageText data={page.content} page={page} />}
         {page.kind === "faq" && <Faq page={page} />}
         {page.kind === "glossary" && <Glossary page={page} locale={locale} />}
