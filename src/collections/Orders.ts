@@ -197,6 +197,8 @@ export const Orders: CollectionConfig = {
             { name: "promotionName", type: "text", label: "Promoción" },
           ],
         },
+        // F-041 CA-7 (plan D-10): the product's first photo when it was bought.
+        { name: "image", type: "relationship", relationTo: "media", label: "Foto" },
       ],
     },
     {
@@ -285,6 +287,17 @@ export const Orders: CollectionConfig = {
           admin: { description: "Como lo llama Stripe: card, twint…" },
         },
       ],
+    },
+    {
+      // F-041 CA-3 (plan D-4): the secret of the customer's «Mis pedidos» link. Whoever has it
+      // sees the order's state, so the orders API never returns it.
+      name: "accessToken",
+      type: "text",
+      required: true,
+      unique: true,
+      index: true,
+      access: { read: () => false, create: () => false, update: () => false },
+      admin: { hidden: true },
     },
     // F-040: shown and written by the management panel, never by the generic form.
     {
@@ -396,6 +409,38 @@ export const Orders: CollectionConfig = {
         return new Response(packingSlipHtml(order, settings.storeName), {
           headers: { ...PRIVATE, "Content-Type": "text/html; charset=utf-8" },
         });
+      },
+    },
+    {
+      // F-041 CA-6: the emails queued for this order, oldest first.
+      path: "/:id/emails",
+      method: "get",
+      handler: async (req) => {
+        if (!req.user) return unauthorized();
+        const id = idOf(req.routeParams?.id);
+        if (id === undefined) return notFound();
+        const { docs } = await req.payload.find({
+          collection: "emails",
+          where: { order: { equals: id } },
+          sort: "createdAt",
+          limit: 200,
+          depth: 0,
+          overrideAccess: true,
+          select: { template: true, to: true, status: true, createdAt: true, sentAt: true },
+        });
+        return Response.json(
+          {
+            emails: docs.map((email) => ({
+              id: email.id,
+              template: email.template,
+              to: email.to,
+              status: email.status,
+              createdAt: email.createdAt,
+              sentAt: email.sentAt ?? null,
+            })),
+          },
+          { headers: PRIVATE },
+        );
       },
     },
     {

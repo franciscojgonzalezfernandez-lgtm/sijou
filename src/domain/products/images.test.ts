@@ -111,3 +111,41 @@ describe("Open Graph image (F-025 CA-7)", () => {
     expect(openGraphImage(null)).toBeNull();
   });
 });
+
+describe("emailImage (F-041 CA-7)", () => {
+  const sized = (url: string | null) => ({ sizes: { email: { url } } });
+
+  it("is the email size as an absolute URL", async () => {
+    const { emailImage } = await import("./images");
+    expect(emailImage(sized("/api/media/file/soap-192x192.jpg"), "https://shop.example")).toBe(
+      "https://shop.example/api/media/file/soap-192x192.jpg",
+    );
+    expect(emailImage(sized("https://blob.example/soap-192x192.jpg"), "https://shop.example")).toBe(
+      "https://blob.example/soap-192x192.jpg",
+    );
+  });
+
+  it("is nothing for a photo without that size, or without a usable address", async () => {
+    const { emailImage } = await import("./images");
+    expect(emailImage(sized(null), "https://shop.example")).toBeNull();
+    expect(emailImage({ sizes: { w240: { url: "/a.webp" } } }, "https://shop.example")).toBeNull();
+    expect(emailImage(null, "https://shop.example")).toBeNull();
+    expect(emailImage(sized("/a.jpg"), "not an origin")).toBeNull();
+  });
+
+  it("the email crop is never a candidate for the page's images or the share image", async () => {
+    const { openGraphImage, responsiveImage } = await import("./images");
+    const media = {
+      url: "/a.webp",
+      width: 1000,
+      height: 800,
+      sizes: {
+        w240: { url: "/a-240.webp", width: 240, height: 192 },
+        email: { url: "/a-192.jpg", width: 192, height: 192 },
+      },
+    };
+    expect(responsiveImage(media)?.srcSet).not.toContain("a-192.jpg");
+    expect(responsiveImage(media)?.src).toBe("/a-240.webp");
+    expect(openGraphImage({ ...media, sizes: { email: media.sizes.email } })?.url).toBe("/a.webp");
+  });
+});
