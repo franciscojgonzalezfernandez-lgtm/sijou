@@ -118,7 +118,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 
 | ID | Feature | Depende de | Prio | Estado |
 |---|---|---|---|---|
-| [F-070](./F-070-endurecimiento/spec.md) | **Endurecimiento**: límites de intentos, cabeceras de seguridad y CSP, prueba de restauración de copia, revisión OWASP | todas las P0 | P0 | 📝 |
+| [F-070](./F-070-endurecimiento/spec.md) | **Endurecimiento**: límites de intentos, cabeceras de seguridad y CSP, prueba de restauración de copia, revisión OWASP | todas las P0 | P0 | 🔨 |
 | [F-071](./F-071-auditoria-final/spec.md) | **Auditoría final**: Lighthouse (Rendimiento ≥ 84, resto ≥ 90) en producción en los 3 idiomas, WCAG manual con lector de pantalla, compra real de prueba con TWINT y tarjeta | todas las P0 | P0 | 📝 |
 | [F-072](./F-072-puesta-produccion/spec.md) | **Puesta en producción**: dominio, Stripe en modo live, Search Console y envío de sitemaps, alertas | F-071, N-01 | P0 | 📝 |
 
