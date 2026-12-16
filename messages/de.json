@@ -184,7 +184,8 @@
     "copyright": "© {year} {name}",
     "pages": "Informationen",
     "contactForm": "Schreib uns",
-    "blog": "Blog"
+    "blog": "Blog",
+    "legal": "Rechtliches"
   },
   "SearchForm": {
     "label": "Im Shop suchen",
@@ -289,7 +290,8 @@
     "orderNumber": "Bestellung {number}",
     "cancelledTitle": "Deine Bestellung ist ausverkauft",
     "cancelledText": "Was du bestellt hast, war während des Bezahlens ausverkauft. Wir haben dir den gesamten Betrag über dasselbe Zahlungsmittel zurückerstattet.",
-    "partlyRefunded": "Ein Artikel war während des Bezahlens ausverkauft: Wir haben dir den Betrag zurückerstattet. Die Details stehen in der E-Mail."
+    "partlyRefunded": "Ein Artikel war während des Bezahlens ausverkauft: Wir haben dir den Betrag zurückerstattet. Die Details stehen in der E-Mail.",
+    "legalNotice": "Mit der Zahlung akzeptierst du unsere <terms>AGB</terms>. So gehen wir mit deinen Daten um: <privacy>Datenschutzerklärung</privacy>."
   },
   "AllProducts": {
     "title": "Alle Produkte",
@@ -438,7 +440,11 @@
     "inci": "INCI: {name}",
     "foundIn": "Enthalten in:",
     "glossaryEmpty": "Das Glossar enthält noch keine Inhaltsstoffe.",
-    "glossaryDescription": "Die Inhaltsstoffe unserer Naturkosmetik: was sie sind, was sie bewirken und in welchen Produkten du sie findest."
+    "glossaryDescription": "Die Inhaltsstoffe unserer Naturkosmetik: was sie sind, was sie bewirken und in welchen Produkten du sie findest.",
+    "legalVersion": "Version {version}",
+    "legalSince": "gültig seit {date}",
+    "impressumTitle": "Angaben zum Shop",
+    "impressumEmail": "E-Mail:"
   },
   "Contact": {
     "metaTitle": "Kontakt",

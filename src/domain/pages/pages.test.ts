@@ -112,6 +112,15 @@ describe("page readiness (F-050 CA-1)", () => {
       "Falta en alemán: título, contenido.",
     ]);
     expect(pageMissing({ kind: "text", imageAlts: [] })).toHaveLength(3);
+    // F-053: a legal page needs its text in every language, a version and a date.
+    expect(pageMissing({ kind: "legal", imageAlts: [] })).toEqual([
+      "Falta en español: título, slug, contenido.",
+      "Falta en inglés: título, slug, contenido.",
+      "Falta en alemán: título, slug, contenido.",
+      "Falta el tipo de página legal.",
+      "Falta la versión.",
+      "Falta la fecha de entrada en vigor.",
+    ]);
   });
 
   it("CA-4: questions need both texts in every language, and there must be one", () => {

@@ -6,6 +6,7 @@ import type { PaidSession } from "@/domain/orders/orders";
 import config from "@/payload.config";
 
 import { siteOrigin } from "./checkout";
+import { currentTermsVersion } from "./pages";
 import {
   handleStripeEvent,
   orderBySession,
@@ -260,6 +261,8 @@ describe.runIf(url)("orders from Stripe events in Postgres (F-033)", () => {
       { template: "order-new-admin", to: "shop@example.com", locale: "es" },
     ]);
     expect(stripe.refunds).toEqual([]);
+    // F-053 CA-4: the order keeps the terms in force when it was paid (none = empty).
+    expect(order?.terms_version ?? null).toBe(await currentTermsVersion(payload));
     expect(await orderBySession(payload, entry.session.id)).toEqual({
       number: order?.number,
       status: "paid",

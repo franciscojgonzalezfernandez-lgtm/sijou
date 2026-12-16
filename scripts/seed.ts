@@ -15,6 +15,7 @@ import {
   SEED_ORDER_TOKEN,
   SEED_SKU,
   seedBlog,
+  seedLegal,
   seedPages,
   seedProduct,
   seedTaxonomy,
@@ -52,6 +53,7 @@ await seedLots(payload);
 await seedOrder(payload);
 await seedContentPages(payload);
 await seedBlogPosts(payload);
+await seedLegalPages(payload);
 
 process.exit(0);
 
@@ -496,4 +498,48 @@ async function seedBlogPosts(payload: Payload) {
     data: { status: "published", publishedAt: "2026-12-01T08:00:00.000Z" },
   });
   payload.logger.info("Seed: blog topics and sample article ready");
+}
+
+/** F-053: sample legal pages (impressum, terms, privacy), published with a version. */
+async function seedLegalPages(payload: Payload) {
+  const l = seedLegal;
+  for (const page of l.pages) {
+    const existing = await payload.find({
+      collection: "pages",
+      locale: "es",
+      where: { slug: { equals: page.slug.es } },
+      limit: 1,
+      depth: 0,
+    });
+    if (existing.totalDocs > 0) continue;
+    const doc = await payload.create({
+      collection: "pages",
+      locale: "es",
+      data: {
+        kind: "legal",
+        legal: page.legal,
+        legalVersion: l.version,
+        legalDate: l.date,
+        name: page.name.es,
+        slug: page.slug.es,
+        status: "draft",
+        position: 0,
+        showInFooter: false,
+      },
+    });
+    for (const locale of contentLocales) {
+      await payload.update({
+        collection: "pages",
+        id: doc.id,
+        locale,
+        data: {
+          name: page.name[locale],
+          slug: page.slug[locale],
+          content: richText(l.text[locale]),
+        },
+      });
+    }
+    await payload.update({ collection: "pages", id: doc.id, data: { status: "published" } });
+  }
+  payload.logger.info("Seed: sample legal pages ready");
 }
