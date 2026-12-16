@@ -34,6 +34,8 @@ export const routing = defineRouting({
     "/search": { en: "/search", de: "/suche", es: "/buscar" },
     "/account": { en: "/account", de: "/konto", es: "/cuenta" },
     "/cart": { en: "/cart", de: "/warenkorb", es: "/carrito" },
+    // F-052
+    "/contact": { en: "/contact", de: "/kontakt", es: "/contacto" },
     // F-032: the payment page and where a finished payment lands.
     "/checkout": { en: "/checkout", de: "/kasse", es: "/pago" },
     "/checkout/confirmation": {

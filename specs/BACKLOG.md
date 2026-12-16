@@ -100,9 +100,9 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 
 | ID | Feature | PRD | Depende de | Prio | Estado |
 |---|---|---|---|---|---|
-| [F-050](./F-050-paginas-cms/spec.md) | **Páginas del CMS**: Sobre nosotros, Nuestra filosofía de vida, Preguntas frecuentes, Glosario de ingredientes, páginas legales | RF-CMS-02/04 | F-020 | P0 | 🔨 |
+| [F-050](./F-050-paginas-cms/spec.md) | **Páginas del CMS**: Sobre nosotros, Nuestra filosofía de vida, Preguntas frecuentes, Glosario de ingredientes, páginas legales | RF-CMS-02/04 | F-020 | P0 | ✅ |
 | [F-051](./F-051-blog/spec.md) | **Blog**: artículos en 3 idiomas, categorías, productos enlazados, SEO | RF-CMS-03 | F-050, F-025 | P0 | 📝 |
-| [F-052](./F-052-contacto/spec.md) | **Contacto**: página y formulario con protección antispam (TA-15) | RF-CMS-02 | F-050, F-006 | P0 | 📝 |
+| [F-052](./F-052-contacto/spec.md) | **Contacto**: página y formulario con protección antispam (TA-15) | RF-CMS-02 | F-050, F-006 | P0 | ✅ |
 | [F-053](./F-053-cumplimiento-legal/spec.md) | **Cumplimiento legal en la web**: Impressum, condiciones, privacidad, política de cambios y desistimiento, banner de cookies solo si hace falta | PRD §7 | F-050, N-06 | P0 | 🔨 |
 
 ## Fase 6 — Demanda (P1)

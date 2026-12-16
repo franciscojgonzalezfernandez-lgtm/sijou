@@ -5019,12 +5019,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "terms_version": {
-          "name": "terms_version",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
         "stripe_session_id": {
           "name": "stripe_session_id",
           "type": "varchar",
@@ -5404,25 +5398,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'text'"
-        },
-        "legal": {
-          "name": "legal",
-          "type": "enum_pages_legal",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "legal_version": {
-          "name": "legal_version",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "legal_date": {
-          "name": "legal_date",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
         },
         "show_in_menu": {
           "name": "show_in_menu",
@@ -10611,6 +10586,8 @@
       "values": [
         "test",
         "admin-password-reset",
+        "contact-message",
+        "contact-received",
         "order-confirmation",
         "order-new-admin",
         "order-shipped",
@@ -10689,19 +10666,7 @@
       "values": [
         "text",
         "faq",
-        "glossary",
-        "legal"
-      ]
-    },
-    "public.enum_pages_legal": {
-      "name": "enum_pages_legal",
-      "schema": "public",
-      "values": [
-        "impressum",
-        "terms",
-        "privacy",
-        "returns",
-        "shipping"
+        "glossary"
       ]
     },
     "public.enum_ingredients_status": {
@@ -10876,6 +10841,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "44b326a6-8543-43c0-8d99-5a6f3741d4c9",
+  "id": "2b41a2ea-82b9-4157-a3d3-02a709512d03",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
