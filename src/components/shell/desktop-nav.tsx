@@ -5,7 +5,7 @@ import { Link } from "@/components/ui/link";
 import type { Menu, MenuCategory } from "@/domain/catalog/menu";
 import type { Locale } from "@/i18n/locales";
 
-import { categoryHref, collectionHref, fixedHref, isCurrent } from "./hrefs";
+import { categoryHref, collectionHref, fixedHref, isCurrent, pageHref } from "./hrefs";
 import { ChevronIcon } from "./icons";
 
 interface Props {
@@ -136,6 +136,18 @@ export async function DesktopNav({ menu, locale, current }: Props) {
             </Dropdown>
           </li>
         )}
+        {menu.pages.map((page) => (
+          <li key={page.id}>
+            <Link
+              variant="nav"
+              href={pageHref(page.slug)}
+              current={isCurrent(locale, pageHref(page.slug), current)}
+              className={ITEM}
+            >
+              {page.name}
+            </Link>
+          </li>
+        ))}
       </ul>
     </nav>
   );

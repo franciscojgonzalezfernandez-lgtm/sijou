@@ -40,7 +40,7 @@ const inEvery = (make: (locale: Locale) => string | null): SitemapPage["paths"] 
 /**
  * F-025 CA-4 (plan D-3): every published, indexable page of the shop: home, the fixed listings
  * with products, visible categories and collections with products (page 1), and the products
- * with an active variant. Cached until the catalog changes; at most an hour, since a collection
+ * with an active variant, and the content pages (F-050). Cached until the catalog changes; at most an hour, since a collection
  * appears and disappears with its dates.
  */
 export async function sitemapPages(): Promise<SitemapPage[]> {
@@ -49,7 +49,7 @@ export async function sitemapPages(): Promise<SitemapPage[]> {
   cacheLife("hours");
 
   const payload = await getPayload({ config });
-  const [products, variants, categories, collections, tree] = await Promise.all([
+  const [products, variants, categories, collections, pages, tree] = await Promise.all([
     payload.find({
       collection: "products",
       locale: "all",
@@ -83,6 +83,14 @@ export async function sitemapPages(): Promise<SitemapPage[]> {
         visibleFrom: true,
         visibleUntil: true,
       },
+      depth: 0,
+      pagination: false,
+    }),
+    payload.find({
+      collection: "pages",
+      locale: "all",
+      where: { status: { equals: "published" } },
+      select: { slug: true, updatedAt: true },
       depth: 0,
       pagination: false,
     }),
@@ -150,6 +158,20 @@ export async function sitemapPages(): Promise<SitemapPage[]> {
     }),
   );
 
+  // F-050: content pages; a published one has its slug in every language.
+  const contentPages = pages.docs.map((doc): SitemapPage => {
+    const slugs = (doc.slug ?? {}) as unknown as Slugs;
+    return {
+      paths: inEvery((locale) => {
+        const slug = slugs[locale];
+        return slug
+          ? getPathname({ locale, href: { pathname: "/pages/[slug]", params: { slug } } })
+          : null;
+      }),
+      lastmod: doc.updatedAt,
+    };
+  });
+
   const featured = await Promise.all(
     locales.map(async (locale) => (await getFeaturedListing(locale, 1)).total > 0),
   );
@@ -173,5 +195,6 @@ export async function sitemapPages(): Promise<SitemapPage[]> {
     ...categoryPages,
     ...collectionPages,
     ...productPages,
+    ...contentPages,
   ].filter((page) => Object.keys(page.paths).length > 0);
 }

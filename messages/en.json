@@ -180,7 +180,8 @@
   },
   "Footer": {
     "contact": "Contact",
-    "copyright": "© {year} {name}"
+    "copyright": "© {year} {name}",
+    "pages": "Information"
   },
   "SearchForm": {
     "label": "Search the shop",
@@ -424,5 +425,13 @@
     "otherOrders": "Your other orders",
     "contact": "Any question about an order? Write to us at <email></email>.",
     "keepShopping": "Keep shopping"
+  },
+  "Pages": {
+    "letters": "Index by letter",
+    "otherLetters": "Other",
+    "inci": "INCI: {name}",
+    "foundIn": "You will find it in:",
+    "glossaryEmpty": "There are no ingredients in the glossary yet.",
+    "glossaryDescription": "The ingredients in our natural cosmetics: what they are, what they do and which products contain them."
   }
 }

@@ -180,7 +180,8 @@
   },
   "Footer": {
     "contact": "Kontakt",
-    "copyright": "© {year} {name}"
+    "copyright": "© {year} {name}",
+    "pages": "Informationen"
   },
   "SearchForm": {
     "label": "Im Shop suchen",
@@ -424,5 +425,13 @@
     "otherOrders": "Deine anderen Bestellungen",
     "contact": "Fragen zu einer Bestellung? Schreib uns an <email></email>.",
     "keepShopping": "Weiter einkaufen"
+  },
+  "Pages": {
+    "letters": "Buchstabenindex",
+    "otherLetters": "Weitere",
+    "inci": "INCI: {name}",
+    "foundIn": "Enthalten in:",
+    "glossaryEmpty": "Das Glossar enthält noch keine Inhaltsstoffe.",
+    "glossaryDescription": "Die Inhaltsstoffe unserer Naturkosmetik: was sie sind, was sie bewirken und in welchen Produkten du sie findest."
   }
 }

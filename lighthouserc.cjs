@@ -19,6 +19,18 @@ const TAXONOMY_PATHS = [
   "/de/kollektionen/lieblinge",
   "/es/colecciones/favoritos",
 ];
+// F-050: a seeded content page of each kind (keep in sync with scripts/seed-data.ts).
+const CONTENT_PATHS = [
+  "/en/pages/sample-about",
+  "/de/seiten/muster-ueber-uns",
+  "/es/paginas/muestra-nosotros",
+  "/en/pages/sample-questions",
+  "/de/seiten/muster-fragen",
+  "/es/paginas/muestra-preguntas",
+  "/en/pages/sample-glossary",
+  "/de/seiten/muster-glossar",
+  "/es/paginas/muestra-glosario",
+];
 const withProducts = process.env.DEPLOY_ENV !== "Production";
 // F-008 D-7: while the demo catalogue exists (the workflow probes its product page and sets
 // LH_DEMO), a demo product, category and collection are audited too, in production as well.
@@ -82,7 +94,7 @@ const urlsFor = (base) =>
   [
     ...LOCALES.map((l) => `/${l}`),
     ...FIXED_PATHS,
-    ...(withProducts ? [...PRODUCT_PATHS, ...TAXONOMY_PATHS] : []),
+    ...(withProducts ? [...PRODUCT_PATHS, ...TAXONOMY_PATHS, ...CONTENT_PATHS] : []),
     ...(withDemo ? DEMO_PATHS : []),
     ...(likeDeployed ? [...CATALOG_PATHS, ...NOINDEX_PATHS] : []),
     ...(likeDeployed && withProducts ? [...SEARCH_PATHS, ...MY_ORDERS_PATHS] : []),
