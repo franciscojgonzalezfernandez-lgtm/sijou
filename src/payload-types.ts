@@ -737,7 +737,10 @@ export interface Email {
     | 'order-confirmation'
     | 'order-new-admin'
     | 'order-shipped'
-    | 'order-delivered';
+    | 'order-delivered'
+    | 'account-verify'
+    | 'account-reset'
+    | 'account-exists';
   locale: 'es' | 'en' | 'de';
   attempts: number;
   nextAttemptAt?: string | null;

@@ -596,6 +596,54 @@ function contactReceived({ locale, settings }: TemplateContext): ComposedEmail {
   };
 }
 
+/** F-007: one account email with a button to its link (verify, reset), or none (a notice). */
+function accountEmail(
+  kind: "Verify" | "Reset" | "Exists",
+  { locale, settings, data }: TemplateContext,
+): ComposedEmail {
+  const t = translator(locale);
+  const url = webUrl(data.url);
+  const subject = t(`account${kind}Subject`, { store: settings.storeName });
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang={locale}
+        title={subject}
+        preview={t(`account${kind}Body`)}
+        texts={{ ...layoutTexts(locale, settings), footerWhy: t("accountFooterWhy") }}
+        address={settings.impressumAddress}
+      >
+        <Heading as="h1" style={heading}>
+          {t(`account${kind}Heading`)}
+        </Heading>
+        <Text style={paragraph}>{t(`account${kind}Body`)}</Text>
+        {url && kind !== "Exists" && (
+          <>
+            <Button
+              href={url}
+              style={{
+                backgroundColor: COLORS.brand,
+                color: "#FFFFFF",
+                fontSize: "16px",
+                padding: "12px 20px",
+                borderRadius: "4px",
+                textDecoration: "none",
+              }}
+            >
+              {t(`account${kind}Button`)}
+            </Button>
+            <Text style={{ ...paragraph, marginTop: "24px" }}>
+              {t("accountLinkFallback", { url })}
+            </Text>
+          </>
+        )}
+        <Text style={paragraph}>{t("accountNotYou")}</Text>
+      </EmailLayout>
+    ),
+  };
+}
+
 export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => ComposedEmail> = {
   test: testEmail,
   "admin-password-reset": adminPasswordReset,
@@ -605,4 +653,7 @@ export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => Compose
   "order-new-admin": orderNewAdmin,
   "order-shipped": orderShipped,
   "order-delivered": orderDelivered,
+  "account-verify": (context) => accountEmail("Verify", context),
+  "account-reset": (context) => accountEmail("Reset", context),
+  "account-exists": (context) => accountEmail("Exists", context),
 };

@@ -1,4 +1,7 @@
 /** Sample catalog for previews and local runs (F-010). Shared by the seed, E2E and Lighthouse. */
+/** F-007: the test customer the E2E tests sign in as (never in production). */
+export const SEED_CUSTOMER_EMAIL = "customer@example.test";
+
 export const SEED_SKU = "SEED-LAV-50";
 
 /**

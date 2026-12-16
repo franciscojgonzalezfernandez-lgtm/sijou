@@ -70,3 +70,12 @@ Formularios con los mismos `TextField`, `FieldShell` y `Button` del contacto (F-
 | Las rutas de Better Auth (`/api/auth/*`) quedan públicas | Solo las que usa la tienda, con su límite de peticiones y el de D-7; prueba de integración |
 | Una dependencia nueva en un área sensible | Versión fijada, sin plugins de terceros; F-070 la revisa |
 | Dos sistemas de sesión | Separados a propósito (D-1); una prueba E2E comprueba que un cliente no abre `/admin` ni la API del panel |
+
+## Notas de implementación (fase 1, 2026-12-16)
+- **Fase 1 (esta PR):** email y contraseña (CA-1 parcial, CA-2 a CA-7, CA-9, CA-10). **Fase 2:** Google y Apple (CA-1, CA-8), cuando el cliente dé las credenciales OAuth.
+- **Sin rutas públicas `/api/auth/*`:** la tienda llama a Better Auth desde Server Actions (`auth.api.*`). Desaparece el riesgo de la tabla de riesgos; la fase 2 añadirá solo la ruta de vuelta de OAuth.
+- **Enlaces de los emails:** Better Auth crea el secreto; la tienda construye el enlace a su propia página (`/cuenta/verificar`, `/cuenta/nueva-contrasena`) y la persona confirma con un botón, para que un antivirus de correo que abre enlaces no los gaste.
+- **E2E y emails:** los enlaces van marcados como sensibles y no se guardan al capturar el email, así que el E2E no puede leerlos. Las pruebas de integración siguen los enlaces contra la base de datos (verificación, un solo uso, caducidad); el E2E entra con un cliente de prueba verificado que crea el seed (solo CI y previews, con la contraseña del admin de prueba).
+- **Sin colección «Clientes» en el panel** todavía: llega con F-034 (cuenta del cliente).
+- **Cerrar sesión:** botón en «Mi cuenta» (CA-9); el enlace de la cabecera sigue igual.
+- Las sesiones no guardan IP ni navegador (constitución VI).

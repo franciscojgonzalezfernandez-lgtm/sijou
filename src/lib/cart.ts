@@ -1,5 +1,6 @@
 import "server-only";
 
+import { currentCustomer, saveAccountCart, SESSION_COOKIES } from "@/lib/auth/customer";
 import config from "@payload-config";
 import { cookies } from "next/headers";
 import { getPayload, type Payload } from "payload";
@@ -78,6 +79,11 @@ export async function writeCart(cart: Cart): Promise<number> {
     jar.set(CART_COOKIE, serializeCart(cart), { ...options, httpOnly: true });
   }
   jar.set(CART_COUNT_COOKIE, String(count), { ...options, httpOnly: false });
+  // F-007 D-9: a signed-in customer's cart is kept in the account too.
+  if (SESSION_COOKIES.some((name) => jar.get(name))) {
+    const customer = await currentCustomer();
+    if (customer) await saveAccountCart(customer.id, cart);
+  }
   return count;
 }
 
