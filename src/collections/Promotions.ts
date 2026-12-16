@@ -1,6 +1,6 @@
-import { revalidateTag } from "next/cache";
 import { ValidationError, type CollectionConfig, type Field } from "payload";
 
+import { expireTag } from "@/lib/expire-tag";
 import {
   isValidPromotionRange,
   isValidPromotionValue,
@@ -26,11 +26,7 @@ type Data = Record<string, unknown>;
 
 /** Saving or deleting a promotion shows at once in the shop (D-3). */
 function expirePromotions(): void {
-  try {
-    revalidateTag(PROMOTIONS_TAG, { expire: 0 });
-  } catch {
-    // Not running inside Next.js (scripts, integration tests).
-  }
+  expireTag(PROMOTIONS_TAG);
 }
 
 function zurichDate(name: string, label: string, description: string): Field {
