@@ -37,7 +37,7 @@ describe("scrubString (CA-2)", () => {
   });
 
   it("F-041: hides the secret of a «Mis pedidos» link in any language", () => {
-    const secret = "Zk3v9Qw_x-7Lr2Tn8Bc5Hd1Jf4Mg6Pa0Sy3Ue9Wi2Ok";
+    const secret = "sample-link_".padEnd(43, "x");
     for (const segment of ["mis-pedidos", "my-orders", "meine-bestellungen"]) {
       const scrubbed = scrubString(`GET https://shop.example/es/${segment}/${secret} failed`);
       expect(scrubbed).not.toContain(secret);

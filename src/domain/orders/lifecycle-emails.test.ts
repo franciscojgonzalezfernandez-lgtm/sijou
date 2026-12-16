@@ -15,7 +15,8 @@ import {
   type LifecycleOrder,
 } from "./lifecycle-emails";
 
-const TOKEN = "Zk3v9Qw_x-7Lr2Tn8Bc5Hd1Jf4Mg6Pa0Sy3Ue9Wi2Ok";
+// Made up, in the shape of a real one (43 URL-safe characters).
+const TOKEN = "sample-link_".padEnd(43, "x");
 const ORIGIN = "https://shop.example";
 
 const order: LifecycleOrder = {
