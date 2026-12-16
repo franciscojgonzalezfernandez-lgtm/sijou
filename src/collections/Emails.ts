@@ -148,6 +148,17 @@ export const Emails: CollectionConfig = {
       admin: { description: "Quién lo reenvió o pidió la prueba desde el panel." },
     },
     { name: "providerId", type: "text", label: "Id en Resend", index: true },
+    {
+      // F-041 CA-6 (plan D-6): the order this email is about, so its detail can list them.
+      name: "order",
+      type: "relationship",
+      relationTo: "orders",
+      label: "Pedido",
+      index: true,
+      admin: {
+        components: { Field: "/components/admin/NativeRelationship#NativeRelationship" },
+      },
+    },
     { name: "data", type: "json", admin: { hidden: true } },
     { name: "lockedUntil", type: "date", admin: { hidden: true } },
     { name: "sensitive", type: "checkbox", defaultValue: false, admin: { hidden: true } },

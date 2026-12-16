@@ -36,3 +36,9 @@ El cliente recibe un email cuando su pedido se envía (con el seguimiento) y cua
 
 ## Dudas
 - Ninguna.
+
+## Notas de implementación (16-12-2026)
+- **CA-4** ya estaba cubierto por F-033 (aviso de pedido nuevo a la tienda); aquí gana el enlace al pedido en el panel.
+- **CA-3:** las cuentas de cliente no existen todavía (F-007, F-034), así que «Mis pedidos» es una página con enlace secreto. Enseña el pedido del enlace y los demás pedidos hechos con el mismo email, sin datos personales ni importes (plan D-4, D-5, D-11).
+- **CA-7:** la foto de cada línea se guarda al comprar. En los emails va como decoración (texto alternativo vacío): el nombre del producto es el texto de al lado, y así un programa de correo que bloquee las imágenes no enseña el nombre dos veces.
+- **Fotos subidas antes de esta feature:** no tienen el tamaño JPEG de los emails hasta ejecutar `pnpm media:sizes` (antes `media:og`); mientras, sus líneas salen sin foto.

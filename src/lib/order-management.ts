@@ -20,6 +20,17 @@ import {
   type OrderStatus,
 } from "@/domain/orders/management";
 
+import {
+  deliveredEmail,
+  shippedEmail,
+  type EmailLine,
+  type LifecycleOrder,
+} from "@/domain/orders/lifecycle-emails";
+import { emailImage } from "@/domain/products/images";
+import { serverEnv } from "@/env";
+import { isLocale } from "@/i18n/locales";
+
+import { enqueueEmail } from "./email/outbox";
 import type { Tx } from "./stock";
 
 /**
@@ -107,6 +118,82 @@ async function setStatus(
   await recordHistory(tx, order.id, order.status, to, actor.email, now);
 }
 
+/* -------------------------------------------------------------------------------------------- */
+/* F-041: the customer's emails, queued in the transaction of the change they tell               */
+/* -------------------------------------------------------------------------------------------- */
+
+const siteOrigin = (): string => serverEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+
+/** What the emails need of the order; null when it cannot be written to (no valid language). */
+async function lifecycleOrder(tx: Tx, orderId: number): Promise<LifecycleOrder | null> {
+  const { rows } = await tx.execute<{
+    number: string;
+    locale: string;
+    email: string;
+    shipping_name: string;
+    access_token: string;
+  }>(sql`
+    SELECT number, locale, email, shipping_name, access_token FROM orders WHERE id = ${orderId}`);
+  const row = rows[0];
+  if (!row || !isLocale(row.locale)) return null;
+  return {
+    id: orderId,
+    number: row.number,
+    locale: row.locale,
+    email: row.email,
+    shippingName: row.shipping_name,
+    accessToken: row.access_token,
+  };
+}
+
+/** F-041 CA-1: «Tu pedido está en camino» for the parcel just registered. */
+async function queueShippedEmail(
+  payload: Payload,
+  tx: Tx,
+  orderId: number,
+  parcel: {
+    id: string;
+    carrier: string;
+    trackingNumber: string | null;
+    trackingUrl: string | null;
+  },
+  lineIds: readonly string[],
+): Promise<void> {
+  const order = await lifecycleOrder(tx, orderId);
+  if (!order) return;
+  const { rows } = await tx.execute<{
+    id: string;
+    name: string;
+    quantity: number;
+    status: LineStatus;
+    image: string | null;
+  }>(sql`
+    SELECT line.id, line.name, line.quantity, line.status, media.sizes_email_url AS image
+    FROM orders_lines AS line
+    LEFT JOIN media ON media.id = line.image_id
+    WHERE line._parent_id = ${orderId}
+    ORDER BY line._order`);
+  const origin = siteOrigin();
+  const sent = new Set(lineIds);
+  const lines: EmailLine[] = rows
+    .filter((line) => sent.has(line.id))
+    .map((line) => ({
+      name: line.name,
+      quantity: Number(line.quantity),
+      image: emailImage({ sizes: { email: { url: line.image } } }, origin),
+    }));
+  // D-2: lines still waiting for their parcel (read after this parcel's lines became «Enviada»).
+  const moreToCome = rows.some((line) => line.status === "allocated");
+  await enqueueEmail(payload, shippedEmail(order, parcel, lines, moreToCome, origin), tx);
+}
+
+/** F-041 CA-2, CA-5: the thank-you, once, when the order becomes «Entregado». */
+async function queueDeliveredEmail(payload: Payload, tx: Tx, orderId: number): Promise<void> {
+  const order = await lifecycleOrder(tx, orderId);
+  if (!order) return;
+  await enqueueEmail(payload, deliveredEmail(order, siteOrigin()), tx);
+}
+
 async function touch(tx: Tx, orderId: number, now: Date): Promise<void> {
   await tx.execute(sql`UPDATE orders SET updated_at = ${now.toISOString()} WHERE id = ${orderId}`);
 }
@@ -135,6 +222,7 @@ export async function changeStatus(
         WHERE _parent_id = ${orderId} AND delivered_at IS NULL`);
     }
     await setStatus(tx, order, target, actor, now);
+    if (target === "delivered") await queueDeliveredEmail(payload, tx, orderId);
     return { status: target };
   });
 }
@@ -170,6 +258,18 @@ export async function addShipment(
     }
     await setStatus(tx, order, plan.status, actor, now);
     await touch(tx, orderId, now);
+    await queueShippedEmail(
+      payload,
+      tx,
+      orderId,
+      {
+        id: shipmentId,
+        carrier: shipment.carrier,
+        trackingNumber: shipment.trackingNumber,
+        trackingUrl: shipment.trackingUrl,
+      },
+      plan.lineIds,
+    );
     return { status: plan.status, shipmentId };
   });
 }
@@ -195,6 +295,9 @@ export async function markShipmentDelivered(
     const status = statusAfterDelivery(order, shipmentId);
     await setStatus(tx, order, status, actor, now);
     await touch(tx, orderId, now);
+    if (status === "delivered" && order.status !== "delivered") {
+      await queueDeliveredEmail(payload, tx, orderId);
+    }
     return { status };
   });
 }

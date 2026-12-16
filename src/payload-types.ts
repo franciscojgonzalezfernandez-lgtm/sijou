@@ -397,6 +397,14 @@ export interface Media {
       filesize?: number | null;
       filename?: string | null;
     };
+    email?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
   };
 }
 /**
@@ -701,7 +709,8 @@ export interface Email {
   to: string;
   status: 'pending' | 'sending' | 'sent' | 'captured' | 'failed' | 'bounced';
   subject?: string | null;
-  template: 'test' | 'admin-password-reset' | 'order-confirmation' | 'order-new-admin';
+  template:
+    'test' | 'admin-password-reset' | 'order-confirmation' | 'order-new-admin' | 'order-shipped' | 'order-delivered';
   locale: 'es' | 'en' | 'de';
   attempts: number;
   nextAttemptAt?: string | null;
@@ -714,6 +723,7 @@ export interface Email {
    */
   requestedBy?: string | null;
   providerId?: string | null;
+  order?: (number | null) | Order;
   data?:
     | {
         [k: string]: unknown;
@@ -762,6 +772,7 @@ export interface Order {
         variantId: number;
         promotionId?: number | null;
         promotionName?: string | null;
+        image?: (number | null) | Media;
         id?: string | null;
       }[]
     | null;
@@ -811,6 +822,7 @@ export interface Order {
    * Como lo llama Stripe: card, twint…
    */
   paymentMethod?: string | null;
+  accessToken: string;
   shipments?:
     | {
         carrier: string;
@@ -1238,6 +1250,16 @@ export interface MediaSelect<T extends boolean = true> {
               filesize?: T;
               filename?: T;
             };
+        email?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
       };
 }
 /**
@@ -1308,6 +1330,7 @@ export interface EmailsSelect<T extends boolean = true> {
   resendOf?: T;
   requestedBy?: T;
   providerId?: T;
+  order?: T;
   data?: T;
   lockedUntil?: T;
   sensitive?: T;
@@ -1337,6 +1360,7 @@ export interface OrdersSelect<T extends boolean = true> {
         variantId?: T;
         promotionId?: T;
         promotionName?: T;
+        image?: T;
         id?: T;
       };
   subtotal?: T;
@@ -1361,6 +1385,7 @@ export interface OrdersSelect<T extends boolean = true> {
   stripeSessionId?: T;
   stripePaymentIntentId?: T;
   paymentMethod?: T;
+  accessToken?: T;
   shipments?:
     | T
     | {

@@ -66,8 +66,8 @@ const PERSONAL_KEYS = new Set([
 const SAFE_HEADERS = new Set(["accept-language", "content-type", "user-agent", "referer"]);
 
 // Emails: local@domain.tld. Phones: international (+41 79 123 45 67) or Swiss national
-// (079 123 45 67). Tokens: Bearer values, Stripe keys and webhook secrets, JWTs (Payload sessions)
-// and the Payload session cookie.
+// (079 123 45 67). Tokens: Bearer values, Stripe keys and webhook secrets, JWTs (Payload sessions),
+// the Payload session cookie and the secret of a «Mis pedidos» link (F-041).
 const EMAIL_PATTERN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const PHONE_PATTERN =
   /(?:\+\d{1,3}[\s.-]?\(?\d{1,4}\)?(?:[\s.-]?\d{2,4}){2,4})|\b0\d{2}[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}\b/g;
@@ -77,6 +77,8 @@ const TOKEN_PATTERNS = [
   /\bwhsec_\w+/g,
   /\beyJ[\w-]+\.[\w-]+\.[\w-]+/g,
   /\bpayload-token=[^;\s]+/g,
+  // F-041: the secret of a «Mis pedidos» link, wherever its URL shows up.
+  /(?<=\/(?:mis-pedidos|my-orders|meine-bestellungen)\/)[\w-]{32,}/g,
 ];
 
 /** Replaces emails, tokens and phone numbers inside a string. */

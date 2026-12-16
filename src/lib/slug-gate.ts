@@ -86,3 +86,16 @@ export function collectionExists(locale: Locale, slug: string): Promise<boolean>
     return (rowCount ?? 0) > 0;
   });
 }
+
+/**
+ * F-041 D-4: true when some order has this «Mis pedidos» secret, so a link nobody was given is a
+ * real 404 before the page starts streaming. With the database down the page decides.
+ */
+export function orderLinkExists(token: string): Promise<boolean> {
+  return remembered(`order-link?${token}`, true, async () => {
+    const { rowCount } = await db().query("SELECT 1 FROM orders WHERE access_token = $1 LIMIT 1", [
+      token,
+    ]);
+    return (rowCount ?? 0) > 0;
+  });
+}
