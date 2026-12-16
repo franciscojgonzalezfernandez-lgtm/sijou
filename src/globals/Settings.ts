@@ -1,6 +1,6 @@
-import { revalidateTag } from "next/cache";
 import type { GlobalConfig } from "payload";
 
+import { expireTag } from "@/lib/expire-tag";
 import { auditGlobalHooks } from "@/collections/audit";
 import { SEASON_SETTINGS, type SeasonSetting } from "@/domain/season/season";
 import {
@@ -162,13 +162,7 @@ export const Settings: GlobalConfig = {
   hooks: {
     afterChange: [
       auditGlobalHooks({ entity: "settings", label: "Configuración" }),
-      () => {
-        try {
-          revalidateTag(SETTINGS_TAG, { expire: 0 });
-        } catch {
-          // Not running inside Next.js (seed script): nothing cached to expire.
-        }
-      },
+      () => expireTag(SETTINGS_TAG),
     ],
   },
 };
