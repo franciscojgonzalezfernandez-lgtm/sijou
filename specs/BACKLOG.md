@@ -59,6 +59,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | [F-016](./F-016-packaging/spec.md) | **Opciones de packaging** para el pedido | RF-CAT-08 | F-010 | P0 | ✅ |
 | [F-017](./F-017-promociones/spec.md) | **Promociones automáticas** (%, importe fijo; producto, categoría o colección; fechas) y **esquema de códigos de descuento** (sin interfaz) | RF-CHK-06/07 | F-012 | P0 | ✅ |
 | [F-018](./F-018-configuracion-auditoria/spec.md) | **Configuración y auditoría**: ajustes generales del panel, registro de auditoría | RF-ADM-03/04 | F-002 | P0 | ✅ |
+| [F-019](./F-019-panel-agil/spec.md) | **Panel ágil**: un solo formulario «Mover stock» (añadir o quitar, lote nuevo o existente), resumen del stock con colores, botones por lote, iconos y colores por grupo en el menú y el inicio, etiqueta de stock en el listado de variantes | RF-STK-05/06, RF-ADM-01, RNF-03 | F-013, F-018 | P0 | ✅ |
 
 ## Fase 2 — Tienda pública
 
