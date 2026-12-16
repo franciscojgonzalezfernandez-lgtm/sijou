@@ -1,6 +1,11 @@
 import type { Page } from "@playwright/test";
 
-import { SEED_CUSTOMER_EMAIL, seedProduct, seedProductPaths } from "../scripts/seed-data";
+import {
+  SEED_CUSTOMER_EMAIL,
+  SEED_ORDER_NUMBER,
+  seedProduct,
+  seedProductPaths,
+} from "../scripts/seed-data";
 import { expect, expectAccessible, test, visit } from "./fixtures";
 import { withLock } from "./lock";
 
@@ -123,6 +128,67 @@ test.describe("F-007 customer accounts", () => {
       await visit(page, "/en/account");
       await page.getByRole("button", { name: "Sign out" }).click();
       await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    });
+  });
+
+  test("F-034 CA-1, CA-4, CA-5, CA-7, CA-8, CA-11: the account shows the orders and the customer data", async ({
+    page,
+  }) => {
+    test.skip(!hasTestCustomer, "Needs the seeded test customer (previews and CI only)");
+    await withLock("seed-customer", async () => {
+      await visit(page, "/en/account");
+      await signIn(page, SEED_CUSTOMER_EMAIL, password);
+      await expect(page.getByRole("heading", { level: 2, name: "My orders" })).toBeVisible();
+
+      // CA-1: the sample order with its total and its parcel's tracking.
+      const order = page.locator(`[data-order="${SEED_ORDER_NUMBER}"]`);
+      await expect(order).toBeVisible();
+      await expect(order.getByText(/^Total: CHF\s[\d.]+$/)).toBeVisible();
+      await expect(order.getByText("99.00.000000.00000001")).toBeVisible();
+      // CA-11: help, by email when the shop has one in Settings, or by the contact form.
+      await expect(order.getByRole("link", { name: "Use the contact form" })).toBeVisible();
+      const email = order.getByRole("link", { name: `Email us about order ${SEED_ORDER_NUMBER}` });
+      if ((await email.count()) > 0) {
+        await expect(email).toHaveAttribute(
+          "href",
+          new RegExp(`subject=Order%20${SEED_ORDER_NUMBER}`),
+        );
+      }
+      await expectAccessible(page);
+
+      // CA-4: the order back in the cart.
+      await order.getByRole("button", { name: "Order again" }).click();
+      await expect(order.getByRole("status")).toContainText(/added the products|fewer units/);
+      await expect(order.getByRole("link", { name: "View your cart" })).toBeVisible();
+
+      // CA-5: the language of the emails.
+      await page.getByRole("main").getByLabel("Language", { exact: true }).selectOption("de");
+      await page.getByRole("main").getByRole("button", { name: "Save" }).click();
+      await expect(page.getByText("Saved.")).toBeVisible();
+      await page.getByRole("main").getByLabel("Language", { exact: true }).selectOption("en");
+      await page.getByRole("main").getByRole("button", { name: "Save" }).click();
+
+      // CA-7: the export, only with the session.
+      const exported = await page.request.get("/api/account/export");
+      expect(exported.headers()["content-disposition"]).toMatch(/^attachment/);
+      const data = (await exported.json()) as {
+        profile: { email: string };
+        orders: { number: string }[];
+      };
+      expect(data.profile.email).toBe(SEED_CUSTOMER_EMAIL);
+      expect(data.orders.map((own) => own.number)).toContain(SEED_ORDER_NUMBER);
+
+      // CA-8: deleting asks for the account's own email (the deletion itself: integration test).
+      await page.getByLabel("Type your email to confirm").fill(`not-${SEED_CUSTOMER_EMAIL}`);
+      await page.getByRole("button", { name: "Delete my account for good" }).click();
+      await expect(page.getByLabel("Type your email to confirm")).toHaveAccessibleDescription(
+        "The email does not match your account's.",
+      );
+      await expectAccessible(page);
+
+      await page.getByRole("button", { name: "Sign out" }).click();
+      await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+      expect((await page.request.get("/api/account/export")).status()).toBe(401);
     });
   });
 });

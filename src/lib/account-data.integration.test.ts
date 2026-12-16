@@ -1,0 +1,213 @@
+import { randomUUID } from "node:crypto";
+
+import { sql } from "@payloadcms/db-postgres";
+import { getPayload, type Payload } from "payload";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { EMPTY_CART } from "@/domain/cart/cart";
+import config from "@/payload.config";
+
+import {
+  accountOrders,
+  deleteAccount,
+  exportAccount,
+  repeatOrder,
+  saveAccountLocale,
+} from "./account-data";
+import type { Customer } from "./auth/customer";
+import { myOrders } from "./my-orders";
+import { receiveLot } from "./stock";
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), cacheTag: vi.fn(), cacheLife: vi.fn() }));
+
+/** F-034 against a real, migrated and seeded Postgres. */
+const tag = `acc${Date.now()}${Math.floor(Math.random() * 1e6)}`;
+let payload: Payload;
+let n = 0;
+let seedVariant = 0;
+
+async function customer(name: string): Promise<Customer> {
+  const id = randomUUID();
+  const email = `${tag}-${name}@example.com`;
+  await payload.db.drizzle.execute(sql`
+    INSERT INTO auth_user (id, name, email, email_verified, locale, created_at, updated_at)
+    VALUES (${id}, 'Ana', ${email}, true, 'de', now(), now())`);
+  await payload.db.drizzle.execute(sql`
+    INSERT INTO auth_session (id, expires_at, token, created_at, updated_at, user_id)
+    VALUES (${randomUUID()}, now() + interval '1 day', ${randomUUID()}, now(), now(), ${id})`);
+  return { id, name: "Ana", email, locale: "de" };
+}
+
+/** A paid order as the webhook writes it, with one product line per variant given. */
+async function order(email: string, variants: number[], created = new Date()) {
+  const number = `T-${tag}-${n++}`;
+  const token = `${randomUUID()}${randomUUID()}`.replaceAll("-", "");
+  const { rows } = await payload.db.drizzle.execute<{ id: number }>(sql`
+    INSERT INTO orders
+      (number, status, email, locale, subtotal, discount, packaging_amount, shipping, total,
+       refunded, refund_status, currency, shipping_name, address_line1, postal_code, city,
+       country, phone, stripe_session_id, access_token, updated_at, created_at)
+    VALUES
+      (${number}, 'shipped', ${email}, 'es', 2000, 0, 0, 790, 2790, 0, 'none', 'CHF',
+       'Ana Muster', 'Bahnhofweg 9', '3000', 'Bern', 'CH', '+41 79 000 00 00',
+       ${`cs_test_${number}`}, ${token}, ${created.toISOString()}, ${created.toISOString()})
+    RETURNING id`);
+  const id = Number(rows[0]!.id);
+  for (const [index, variant] of variants.entries()) {
+    await payload.db.drizzle.execute(sql`
+      INSERT INTO orders_lines
+        (_order, _parent_id, id, name, sku, kind, quantity, unit_price, original_price, status,
+         refunded_amount, variant_id)
+      VALUES
+        (${index + 1}, ${id}, ${randomUUID()}, ${`Seife ${variant}`}, 'SKU', 'product', 1, 1000,
+         1000, 'shipped', 0, ${variant})`);
+  }
+  await payload.db.drizzle.execute(sql`
+    INSERT INTO orders_shipments (_order, _parent_id, id, carrier, tracking_number, shipped_at)
+    VALUES (1, ${id}, ${randomUUID()}, 'Post CH', '99.00.123', now())`);
+  return { id, number, token };
+}
+
+beforeAll(async () => {
+  payload = await getPayload({ config });
+  // A published product with one variant in stock: CI's database is migrated, not seeded.
+  const product = await payload.create({
+    collection: "products",
+    locale: "es",
+    data: { name: `${tag} soap`, slug: `${tag}-soap`, status: "draft" } as never,
+    overrideAccess: true,
+  });
+  const variant = await payload.create({
+    collection: "variants",
+    data: { product: product.id, sku: `${tag}-sku`, price: 10, active: true },
+    overrideAccess: true,
+  });
+  await receiveLot(
+    payload,
+    { id: 1, email: "admin@example.test" },
+    {
+      variantId: variant.id,
+      code: "L1",
+      quantity: 5,
+    },
+  );
+  await payload.update({
+    collection: "products",
+    id: product.id,
+    data: { status: "published" } as never,
+    overrideAccess: true,
+    context: { skipPublishCheck: true },
+  });
+  seedVariant = variant.id;
+});
+
+afterAll(async () => {
+  await payload.db.drizzle.execute(sql`DELETE FROM orders WHERE number LIKE ${`T-${tag}-%`}`);
+  await payload.db.drizzle.execute(sql`DELETE FROM auth_user WHERE email LIKE ${`${tag}-%`}`);
+  await payload.db.drizzle.execute(sql`DELETE FROM emails WHERE "to" LIKE ${`${tag}-%`}`);
+  await payload.destroy();
+});
+
+describe("customer account (F-034)", () => {
+  it("CA-1, CA-9: the history holds every order of the email, guest ones too, newest first", async () => {
+    const ana = await customer("history");
+    const old = await order(ana.email.toUpperCase(), [seedVariant], new Date("2026-01-01"));
+    const recent = await order(ana.email, [seedVariant]);
+    const other = await customer("other");
+    await order(other.email, [seedVariant]);
+
+    const orders = await accountOrders(payload, ana);
+    expect(orders.map((own) => own.number)).toEqual([recent.number, old.number]);
+    expect(orders[0]).toMatchObject({
+      total: 2790,
+      currency: "CHF",
+      status: "shipped",
+      parcels: [{ carrier: "Post CH", trackingNumber: "99.00.123" }],
+    });
+    expect(await accountOrders(payload, { ...other, email: `${tag}-nobody@example.com` })).toEqual(
+      [],
+    );
+  });
+
+  it("CA-4, plan D-2: repeats an own order with what is still sold, and never someone else's", async () => {
+    const ana = await customer("repeat");
+    const own = await order(ana.email, [seedVariant, 99_999_999]);
+    const theirs = await order(`${tag}-stranger@example.com`, [seedVariant]);
+
+    const result = await repeatOrder(payload, ana, own.number, EMPTY_CART, "es");
+    expect(result?.added).toEqual([`Seife ${seedVariant}`]);
+    expect(result?.missing).toEqual(["Seife 99999999"]);
+    expect(result?.cart.lines).toMatchObject([{ variantId: seedVariant, quantity: 1 }]);
+    expect(await repeatOrder(payload, ana, theirs.number, EMPTY_CART, "es")).toBeNull();
+  });
+
+  it("CA-5: saves the language of the account's emails", async () => {
+    const ana = await customer("locale");
+    await saveAccountLocale(payload, ana, "en");
+    const { rows } = await payload.db.drizzle.execute<{ locale: string }>(
+      sql`SELECT locale FROM auth_user WHERE id = ${ana.id}`,
+    );
+    expect(rows[0]?.locale).toBe("en");
+  });
+
+  it("CA-7: the export holds the profile and the orders, and no secret", async () => {
+    const ana = await customer("export");
+    const own = await order(ana.email, [seedVariant]);
+    const document = await exportAccount(payload, ana, new Date("2026-12-16T10:00:00Z"));
+    expect(document).toMatchObject({
+      version: 1,
+      exportedAt: "2026-12-16T10:00:00.000Z",
+      profile: { name: "Ana", email: ana.email, locale: "de" },
+      orders: [
+        {
+          number: own.number,
+          total: 2790,
+          shipping: { name: "Ana Muster", city: "Bern", phone: "+41 79 000 00 00" },
+          lines: [{ name: `Seife ${seedVariant}`, quantity: 1, unitPrice: 1000 }],
+          parcels: [{ carrier: "Post CH" }],
+        },
+      ],
+    });
+    expect(JSON.stringify(document)).not.toContain(own.token);
+  });
+
+  it("CA-8: deleting keeps the orders without personal data and removes the account", async () => {
+    const ana = await customer("delete");
+    const own = await order(ana.email, [seedVariant]);
+    await payload.db.drizzle.execute(sql`
+      INSERT INTO emails (template, status, "to", locale, idempotency_key, data, updated_at,
+                          created_at)
+      VALUES ('order-confirmation', 'sent', ${ana.email}, 'de', ${`${tag}-mail`},
+              '{"name":"Ana"}'::jsonb, now(), now())`);
+
+    await deleteAccount(payload, ana);
+
+    const { rows } = await payload.db.drizzle.execute<Record<string, unknown>>(sql`
+      SELECT email, shipping_name, address_line1, city, phone, postal_code, country, total,
+             access_token
+      FROM orders WHERE id = ${own.id}`);
+    expect(rows[0]).toMatchObject({
+      email: `borrado-${own.id}@invalid`,
+      shipping_name: "—",
+      address_line1: "—",
+      city: "—",
+      phone: null,
+      postal_code: "3000",
+      country: "CH",
+    });
+    expect(rows[0]?.access_token).not.toBe(own.token);
+    expect(await myOrders(payload, own.token)).toBeNull();
+    const { rows: users } = await payload.db.drizzle.execute<{ count: number }>(sql`
+      SELECT (SELECT count(*) FROM auth_user WHERE id = ${ana.id})::int
+           + (SELECT count(*) FROM auth_session WHERE user_id = ${ana.id})::int AS count`);
+    expect(users[0]?.count).toBe(0);
+    const { rows: mails } = await payload.db.drizzle.execute<{ to: string; data: unknown }>(
+      sql`SELECT "to", data FROM emails WHERE idempotency_key = ${`${tag}-mail`}`,
+    );
+    expect(mails).toEqual([{ to: "borrado@invalid", data: null }]);
+    await payload.db.drizzle.execute(
+      sql`DELETE FROM emails WHERE idempotency_key = ${`${tag}-mail`}`,
+    );
+  });
+});

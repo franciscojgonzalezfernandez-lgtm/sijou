@@ -343,7 +343,7 @@ async function seedOrder(payload: Payload) {
        refunded, refund_status, currency, shipping_name, address_line1, postal_code, city,
        country, stripe_session_id, access_token, updated_at, created_at)
     VALUES
-      (${SEED_ORDER_NUMBER}, 'shipped', 'sample-customer@example.com', 'en', ${price * 2}, 0, 0,
+      (${SEED_ORDER_NUMBER}, 'shipped', ${SEED_CUSTOMER_EMAIL}, 'en', ${price * 2}, 0, 0,
        790, ${price * 2 + 790}, 0, 'none', 'CHF', 'Sample Customer', 'Musterstrasse 1', '8000',
        'Zürich', 'CH', 'cs_test_seed_sample_order', ${SEED_ORDER_TOKEN}, now(), now())
     RETURNING id`);

@@ -22,6 +22,9 @@ import { serverEnv } from "@/env";
 
 export interface MyOrderLine {
   name: string;
+  /** F-034 CA-4: what «Repetir pedido» adds back; only read in the account. */
+  variantId: number;
+  kind: string;
   quantity: number;
   status: CustomerLineStatus;
   /** CA-7: the product's first photo when it was bought, or null. */
@@ -40,11 +43,17 @@ export interface MyOrderParcel {
 
 export interface MyOrder {
   number: string;
+  /** F-034 CA-1, in Rappen: shown in the account only; the secret link never shows prices. */
+  total: number;
+  currency: string;
   createdAt: string;
   status: CustomerStatus;
   lines: MyOrderLine[];
   parcels: MyOrderParcel[];
 }
+
+/** F-041 D-5: what the secret link may show: no prices. */
+export type LinkOrder = Omit<MyOrder, "total" | "currency">;
 
 /** More than anyone's history needs; keeps one link from reading the whole table. */
 const MAX_ORDERS = 50;
@@ -53,6 +62,8 @@ interface OrderRow extends Record<string, unknown> {
   id: number;
   number: string;
   status: string;
+  total: string | number;
+  currency: string;
   created_at: string | Date;
 }
 
@@ -62,20 +73,34 @@ const iso = (value: string | Date) => new Date(value).toISOString();
  * The orders behind a «Mis pedidos» link, or null when the secret is not an order's. The first
  * one is the order the link belongs to.
  */
-export async function myOrders(payload: Payload, token: unknown): Promise<MyOrder[] | null> {
+export async function myOrders(payload: Payload, token: unknown): Promise<LinkOrder[] | null> {
   if (!isAccessToken(token)) return null;
-  const db = payload.db.drizzle;
-  const own = await db.execute<{ id: number; email: string }>(
+  const own = await payload.db.drizzle.execute<{ id: number; email: string }>(
     sql`SELECT id, email FROM orders WHERE access_token = ${token}`,
   );
   const owner = own.rows[0];
   if (!owner) return null;
+  const orders = await ordersByEmail(payload, owner.email, owner.id);
+  // D-5: the link never carries prices.
+  return orders.map(({ total, currency, ...order }) => order);
+}
 
+/**
+ * F-034 CA-1, CA-9 (plan D-1): every order paid with an email, newest first (`first` on top),
+ * guest orders included. The account calls it with the email of its verified session only.
+ */
+export async function ordersByEmail(
+  payload: Payload,
+  email: string,
+  first: number | null = null,
+): Promise<MyOrder[]> {
+  const db = payload.db.drizzle;
   const { rows: orders } = await db.execute<OrderRow>(sql`
-    SELECT id, number, status, created_at FROM orders
-    WHERE lower(email) = lower(${owner.email})
-    ORDER BY (id = ${owner.id}) DESC, created_at DESC
+    SELECT id, number, status, total, currency, created_at FROM orders
+    WHERE lower(email) = lower(${email})
+    ORDER BY (id = ${first ?? 0}) DESC, created_at DESC
     LIMIT ${MAX_ORDERS}`);
+  if (orders.length === 0) return [];
   const ids = orders.map((order) => Number(order.id));
 
   const { rows: lines } = await db.execute<{
@@ -84,10 +109,13 @@ export async function myOrders(payload: Payload, token: unknown): Promise<MyOrde
     name: string;
     quantity: number;
     status: string;
+    variant_id: string | number;
+    kind: string;
     image: string | null;
     original: string | null;
   }>(sql`
     SELECT line._parent_id AS order_id, line.id, line.name, line.quantity, line.status,
+           line.variant_id, line.kind,
            media.sizes_w240_url AS image, media.url AS original
     FROM orders_lines AS line
     LEFT JOIN media ON media.id = line.image_id
@@ -114,12 +142,16 @@ export async function myOrders(payload: Payload, token: unknown): Promise<MyOrde
     const names = new Map(own.map((line) => [line.id, line.name]));
     return {
       number: order.number,
+      total: Number(order.total),
+      currency: order.currency,
       createdAt: iso(order.created_at),
       status: customerStatus(order.status),
       lines: own.map((line) => {
         const photo = line.image ?? line.original;
         return {
           name: line.name,
+          variantId: Number(line.variant_id),
+          kind: line.kind,
           quantity: Number(line.quantity),
           status: customerLineStatus(line.status),
           image: photo ? sameOriginPath(photo, origin) : null,
