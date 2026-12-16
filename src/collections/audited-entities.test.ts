@@ -9,6 +9,8 @@ import { Shipping } from "@/globals/Shipping";
 import { auditedEntities } from "./audit";
 import { AuditLog } from "./AuditLog";
 import { Ingredients } from "./Ingredients";
+import { Posts } from "./Posts";
+import { PostTopics } from "./PostTopics";
 import { Lots } from "./Lots";
 import { Pages } from "./Pages";
 import { Products } from "./Products";
@@ -28,6 +30,8 @@ describe("audited entities (F-018 CA-3)", () => {
       Shipping.slug,
       Pages.slug,
       Ingredients.slug,
+      Posts.slug,
+      PostTopics.slug,
     ]).toEqual([
       "products",
       "variants",
@@ -39,6 +43,8 @@ describe("audited entities (F-018 CA-3)", () => {
       "shipping",
       "pages",
       "ingredients",
+      "posts",
+      "post-topics",
     ]);
     expect([...auditedEntities].sort()).toEqual(Object.keys(AUDITED_ENTITIES).sort());
     const entity = AuditLog.fields

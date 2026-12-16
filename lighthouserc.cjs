@@ -30,6 +30,12 @@ const CONTENT_PATHS = [
   "/en/pages/sample-glossary",
   "/de/seiten/muster-glossar",
   "/es/paginas/muestra-glosario",
+  // F-051 CA-8: the blog, a topic and the sample article.
+  "/en/blog",
+  "/de/blog/thema/anwendung",
+  "/es/blog/muestra-aplicar-crema",
+  "/en/blog/sample-apply-cream",
+  "/de/blog/muster-creme-auftragen",
 ];
 const withProducts = process.env.DEPLOY_ENV !== "Production";
 // F-008 D-7: while the demo catalogue exists (the workflow probes its product page and sets

@@ -16,12 +16,14 @@ import {
  * the result.
  */
 export const FIXED_LINKS = ["products", "featured", "offers"] as const;
-export type FixedLink = (typeof FIXED_LINKS)[number];
+/** F-051 D-5: «Blog» follows them once an article is visible. */
+export type FixedLink = (typeof FIXED_LINKS)[number] | "blog";
 
 export const FIXED_PATHNAMES = {
   products: "/products",
   featured: "/featured",
   offers: "/offers",
+  blog: "/blog",
 } as const satisfies Record<FixedLink, string>;
 
 export interface MenuCategory {

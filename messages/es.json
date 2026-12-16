@@ -176,13 +176,15 @@
   "Menu": {
     "products": "Todos los productos",
     "featured": "Destacados",
-    "offers": "Ofertas"
+    "offers": "Ofertas",
+    "blog": "Blog"
   },
   "Footer": {
     "contact": "Contacto",
     "copyright": "© {year} {name}",
     "pages": "Información",
-    "contactForm": "Escríbenos"
+    "contactForm": "Escríbenos",
+    "blog": "Blog"
   },
   "SearchForm": {
     "label": "Buscar en la tienda",
@@ -470,5 +472,16 @@
       "shipping": "Envíos y devoluciones",
       "other": "Otra consulta"
     }
+  },
+  "Blog": {
+    "title": "Blog",
+    "description": "Ingredientes, uso de los productos y rituales de bienestar.",
+    "pageTitle": "{title} · página {page}",
+    "topics": "Temas",
+    "all": "Todos",
+    "empty": "Todavía no hay artículos aquí.",
+    "minutes": "{count, plural, one {# minuto} other {# minutos}} de lectura",
+    "by": "Por {author}",
+    "related": "Productos de este artículo"
   }
 }

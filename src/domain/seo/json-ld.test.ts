@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   availability,
+  articleJsonLd,
   breadcrumbJsonLd,
   faqJsonLd,
   productJsonLd,
@@ -14,6 +15,31 @@ describe("availability", () => {
     expect(availability({ available: 3 })).toBe("https://schema.org/InStock");
     expect(availability({ available: 0 })).toBe("https://schema.org/OutOfStock");
     expect(availability({ available: 0, reservable: true })).toBe("https://schema.org/BackOrder");
+  });
+});
+
+describe("articleJsonLd", () => {
+  const base = {
+    headline: "Aceite de lavanda",
+    url: "https://sijou.ch/es/blog/lavanda",
+    datePublished: "2026-12-01T08:00:00.000Z",
+    dateModified: "2026-12-02T08:00:00.000Z",
+    author: "Sijôu",
+    publisher: "Sijôu",
+    inLanguage: "es",
+  };
+  it("F-051 CA-6: the article with its dates, author and image", () => {
+    expect(
+      articleJsonLd({ ...base, description: "Calma.", image: "https://sijou.ch/a.webp" }),
+    ).toMatchObject({
+      "@type": "Article",
+      description: "Calma.",
+      image: ["https://sijou.ch/a.webp"],
+      author: { "@type": "Person", name: "Sijôu" },
+    });
+    const bare = articleJsonLd({ ...base, description: null, image: null });
+    expect(bare).not.toHaveProperty("image");
+    expect(bare).not.toHaveProperty("description");
   });
 });
 
