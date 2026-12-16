@@ -131,7 +131,7 @@ export const Pages: CollectionConfig = {
   labels: { singular: "Página", plural: "Páginas" },
   defaultSort: "position",
   admin: {
-    group: "Contenido",
+    group: "Tienda",
     useAsTitle: "name",
     defaultColumns: ["name", "kind", "status", "showInMenu", "showInFooter"],
     description:
