@@ -21,6 +21,8 @@ const hasTestAdmin =
   Boolean(process.env.SEED_ADMIN_EMAIL && process.env.SEED_ADMIN_PASSWORD);
 
 test.describe("F-051 blog: the sample article", () => {
+  // The sample article exists only where the seed runs (previews and CI), never in production.
+  test.skip(process.env.DEPLOY_ENV === "Production", "needs the seeded sample article");
   test("CA-4, CA-5, CA-6: index, topic and article with its product and structured data", async ({
     page,
   }) => {
