@@ -449,7 +449,7 @@ export interface Variant {
   createdAt: string;
 }
 /**
- * Busca aquí un código de lote. Los lotes se registran y se ajustan desde la ficha de la variante.
+ * Busca aquí un código de lote. El stock se añade y se quita desde la ficha de la variante, en «Mover stock».
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "lots".

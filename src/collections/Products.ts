@@ -364,6 +364,8 @@ export const Products: CollectionConfig = {
   slug: "products",
   labels: { singular: "Producto", plural: "Productos" },
   admin: {
+    // F-019 CA-8: menu group, with its colour and icons.
+    group: "Catálogo",
     useAsTitle: "name",
     defaultColumns: ["name", "kind", "status", "restockType", "updatedAt"],
     description: "Escribe primero en español. Para publicar, completa los 3 idiomas.",
