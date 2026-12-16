@@ -77,6 +77,8 @@ export const Categories: CollectionConfig = {
   slug: "categories",
   labels: { singular: "Categoría", plural: "Categorías" },
   admin: {
+    // F-019 CA-8: menu group, with its colour and icons.
+    group: "Catálogo",
     useAsTitle: "name",
     defaultColumns: ["breadcrumb", "status", "position"],
     description:

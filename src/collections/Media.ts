@@ -45,7 +45,7 @@ export const Media: CollectionConfig = {
   labels: { singular: "Foto", plural: "Fotos" },
   // Product photos are public: the storefront serves them.
   access: { read: () => true },
-  admin: { useAsTitle: "filename" },
+  admin: { group: "Catálogo", useAsTitle: "filename" },
   upload: {
     staticDir: path.resolve(dirname, "../../media"),
     mimeTypes: ["image/jpeg", "image/png", "image/webp"],
