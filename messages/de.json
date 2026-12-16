@@ -176,13 +176,15 @@
   "Menu": {
     "products": "Alle Produkte",
     "featured": "Highlights",
-    "offers": "Angebote"
+    "offers": "Angebote",
+    "blog": "Blog"
   },
   "Footer": {
     "contact": "Kontakt",
     "copyright": "© {year} {name}",
     "pages": "Informationen",
     "contactForm": "Schreib uns",
+    "blog": "Blog",
     "legal": "Rechtliches"
   },
   "SearchForm": {
@@ -476,5 +478,16 @@
       "shipping": "Versand und Rückgabe",
       "other": "Etwas anderes"
     }
+  },
+  "Blog": {
+    "title": "Blog",
+    "description": "Inhaltsstoffe, Anwendung unserer Produkte und Wohlfühlrituale.",
+    "pageTitle": "{title} · Seite {page}",
+    "topics": "Themen",
+    "all": "Alle",
+    "empty": "Hier gibt es noch keine Artikel.",
+    "minutes": "{count, plural, one {# Minute} other {# Minuten}} Lesezeit",
+    "by": "Von {author}",
+    "related": "Produkte aus diesem Artikel"
   }
 }

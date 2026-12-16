@@ -176,13 +176,15 @@
   "Menu": {
     "products": "All products",
     "featured": "Featured",
-    "offers": "Offers"
+    "offers": "Offers",
+    "blog": "Blog"
   },
   "Footer": {
     "contact": "Contact",
     "copyright": "© {year} {name}",
     "pages": "Information",
     "contactForm": "Write to us",
+    "blog": "Blog",
     "legal": "Legal"
   },
   "SearchForm": {
@@ -476,5 +478,16 @@
       "shipping": "Shipping and returns",
       "other": "Something else"
     }
+  },
+  "Blog": {
+    "title": "Blog",
+    "description": "Ingredients, how to use our products and wellbeing rituals.",
+    "pageTitle": "{title} · page {page}",
+    "topics": "Topics",
+    "all": "All",
+    "empty": "There are no articles here yet.",
+    "minutes": "{count, plural, one {# minute} other {# minutes}} read",
+    "by": "By {author}",
+    "related": "Products in this article"
   }
 }

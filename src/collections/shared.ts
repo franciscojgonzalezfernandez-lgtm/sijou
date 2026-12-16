@@ -41,10 +41,16 @@ export function expireProductStock(productId: number | null): void {
  * Localized slug (F-010 CA-6): generated from `name` in the language being edited when empty,
  * editable, URL-safe and unique per language within the collection.
  */
-export function slugField(collection: CollectionSlug): TextField {
+export function slugField(
+  collection: CollectionSlug,
+  /** A further rule: the reason a slug is refused, or null. */
+  refuse: (slug: string) => string | null = () => null,
+): TextField {
   const validate: Validate<string> = async (value, { req, id }) => {
     if (!value) return true;
     if (value !== slugify(value)) return "Solo minúsculas sin acentos, números y guiones.";
+    const refused = refuse(value);
+    if (refused) return refused;
     const locale = typeof req.locale === "string" && req.locale !== "all" ? req.locale : undefined;
     const clash = await req.payload.find({
       collection,

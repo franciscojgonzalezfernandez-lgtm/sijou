@@ -34,6 +34,12 @@ const CONTENT_PATHS = [
   "/es/paginas/muestra-condiciones",
   "/en/pages/sample-legal-notice",
   "/de/seiten/muster-datenschutz",
+  // F-051 CA-8: the blog, a topic and the sample article.
+  "/en/blog",
+  "/de/blog/thema/anwendung",
+  "/es/blog/muestra-aplicar-crema",
+  "/en/blog/sample-apply-cream",
+  "/de/blog/muster-creme-auftragen",
 ];
 const withProducts = process.env.DEPLOY_ENV !== "Production";
 // F-008 D-7: while the demo catalogue exists (the workflow probes its product page and sets

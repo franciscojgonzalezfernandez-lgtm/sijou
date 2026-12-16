@@ -17,6 +17,7 @@ import type { PageKind } from "@/domain/pages/readiness";
 import type { Locale } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
 
+import { visiblePostSlugs } from "./blog-links";
 import { type HomeImage, linkTargets, photosById } from "./home";
 
 type RichText = SerializedEditorState;
@@ -72,14 +73,15 @@ const pagePath = (locale: Locale, slug: string) =>
   getPathname({ locale, href: { pathname: "/pages/[slug]", params: { slug } } });
 
 /** Where every internal link of these texts goes, and for how long that holds. */
-async function resolveHrefs(
+export async function resolveHrefs(
   payload: Payload,
   locale: Locale,
   texts: unknown[],
 ): Promise<{ hrefs: Record<string, string>; seconds: number | null }> {
   const links = internalLinks(...texts);
   const pageIds = links.flatMap((link) => (link.collection === "pages" ? [link.id] : []));
-  const [{ targets, collectionSeconds }, pages] = await Promise.all([
+  const postIds = links.flatMap((link) => (link.collection === "posts" ? [link.id] : []));
+  const [{ targets, collectionSeconds }, pages, posts] = await Promise.all([
     linkTargets(
       payload,
       locale,
@@ -92,6 +94,7 @@ async function resolveHrefs(
           case "product-collections":
             return [{ type: "collection", collection: id }];
           case "pages":
+          case "posts":
             return [];
         }
       }),
@@ -106,6 +109,7 @@ async function resolveHrefs(
           pagination: false,
         })
       : null,
+    postIds.length ? visiblePostSlugs(payload, locale, postIds) : new Map<number, string>(),
   ]);
   const pageSlugs = new Map((pages?.docs ?? []).map((doc) => [doc.id, doc.slug]));
   const hrefs = links.flatMap((link): [string, string][] => {
@@ -115,6 +119,12 @@ async function resolveHrefs(
         case "pages": {
           const slug = pageSlugs.get(id);
           return slug ? pagePath(locale, slug) : null;
+        }
+        case "posts": {
+          const slug = posts.get(id);
+          return slug
+            ? getPathname({ locale, href: { pathname: "/blog/[slug]", params: { slug } } })
+            : null;
         }
         case "products": {
           const slug = targets.products.get(id);

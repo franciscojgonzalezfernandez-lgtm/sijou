@@ -40,7 +40,7 @@ type Data = Record<string, unknown>;
 type Texts = Partial<Record<string, unknown>> | null | undefined;
 
 /** CA-2: semantic content only. The title is the H1, so headings start at H2; no loose styles. */
-const pageEditor = lexicalEditor({
+export const pageEditor = lexicalEditor({
   features: () => [
     ParagraphFeature(),
     HeadingFeature({ enabledHeadingSizes: ["h2", "h3", "h4"] }),
@@ -74,7 +74,7 @@ const rows = (value: unknown): Data[] => (Array.isArray(value) ? (value as Data[
 const everyLanguage = (value: unknown): unknown[] => Object.values((value as Texts) ?? {});
 
 /** Edge case: internal links to something the shop does not show. */
-async function brokenLinks(texts: unknown[], req: PayloadRequest): Promise<string[]> {
+export async function brokenLinks(texts: unknown[], req: PayloadRequest): Promise<string[]> {
   const links = internalLinks(...texts);
   const notices = await Promise.all(
     LINKABLE.map(async (collection) => {

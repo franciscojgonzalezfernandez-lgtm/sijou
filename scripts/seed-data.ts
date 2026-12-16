@@ -139,6 +139,42 @@ export const seedLegal = {
   },
 } as const;
 
+/** F-051: the three topics of the blog (plan D-4) and one sample article. */
+export const seedBlog = {
+  topics: [
+    {
+      name: { es: "Ingredientes", en: "Ingredients", de: "Inhaltsstoffe" },
+      slug: { es: "ingredientes", en: "ingredients", de: "inhaltsstoffe" },
+    },
+    {
+      name: { es: "Uso", en: "How to use", de: "Anwendung" },
+      slug: { es: "uso", en: "how-to-use", de: "anwendung" },
+    },
+    {
+      name: { es: "Rituales", en: "Rituals", de: "Rituale" },
+      slug: { es: "rituales", en: "rituals", de: "rituale" },
+    },
+  ],
+  post: {
+    name: {
+      es: "Cómo aplicar una crema (muestra)",
+      en: "How to apply a cream (sample)",
+      de: "Wie man eine Creme aufträgt (Muster)",
+    },
+    slug: { es: "muestra-aplicar-crema", en: "sample-apply-cream", de: "muster-creme-auftragen" },
+    excerpt: {
+      es: "Unos gestos sencillos para aprovecharla mejor.",
+      en: "A few simple steps to make the most of it.",
+      de: "Ein paar einfache Handgriffe, um sie besser zu nutzen.",
+    },
+    text: {
+      es: "Aplica una pequeña cantidad sobre la piel limpia con movimientos suaves.",
+      en: "Apply a small amount to clean skin with gentle movements.",
+      de: "Trage eine kleine Menge mit sanften Bewegungen auf die gereinigte Haut auf.",
+    },
+  },
+} as const;
+
 /** Storefront paths of the sample category and collection in each language (F-012). */
 export const seedCategoryPaths = {
   en: `/en/${seedTaxonomy.category.slug.en}`,

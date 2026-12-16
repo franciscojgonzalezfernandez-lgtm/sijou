@@ -84,6 +84,8 @@ export interface Config {
     orders: Order;
     pages: Page;
     ingredients: Ingredient;
+    posts: Post;
+    'post-topics': PostTopic;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -112,6 +114,8 @@ export interface Config {
     orders: OrdersSelect<false> | OrdersSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
     ingredients: IngredientsSelect<false> | IngredientsSelect<true>;
+    posts: PostsSelect<false> | PostsSelect<true>;
+    'post-topics': PostTopicsSelect<false> | PostTopicsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -684,7 +688,9 @@ export interface AuditLog {
     | 'announcement'
     | 'shipping'
     | 'pages'
-    | 'ingredients';
+    | 'ingredients'
+    | 'posts'
+    | 'post-topics';
   entityId?: string | null;
   entityLabel?: string | null;
   action: 'create' | 'update' | 'delete' | 'status';
@@ -705,7 +711,7 @@ export interface AuditLog {
  */
 export interface SlugHistory {
   id: number;
-  kind: 'product' | 'category' | 'collection' | 'page';
+  kind: 'product' | 'category' | 'collection' | 'page' | 'post' | 'topic';
   locale: string;
   slug: string;
   doc: number;
@@ -1006,6 +1012,104 @@ export interface Ingredient {
    * En la tienda solo se enlazan los publicados.
    */
   products?: (number | Product)[] | null;
+  /**
+   * En la tienda solo se enlazan los publicados.
+   */
+  posts?: (number | Post)[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Escribe primero en español. Para programar un artículo, publícalo con una fecha futura: saldrá solo a esa hora.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts".
+ */
+export interface Post {
+  id: number;
+  /**
+   * Solo se ve en la tienda si está publicado. Para publicar, completa los 3 idiomas.
+   */
+  status: 'draft' | 'published';
+  /**
+   * Hora de Zúrich. Vacía: se rellena al publicar. Futura: se publica a esa hora.
+   */
+  publishedAt?: string | null;
+  author?: string | null;
+  topics?: (number | PostTopic)[] | null;
+  name: string;
+  /**
+   * Se genera a partir del nombre si lo dejas vacío. Una por idioma.
+   */
+  slug?: string | null;
+  /**
+   * Una o dos frases. Salen en la lista del blog.
+   */
+  excerpt?: string | null;
+  /**
+   * Su texto alternativo es el de la foto, en cada idioma.
+   */
+  image?: (number | null) | Media;
+  /**
+   * Escribe «/» para añadir títulos, listas, citas o fotos.
+   */
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * Salen al final del artículo con su precio. Solo los que están en la tienda.
+   */
+  products?: (number | Product)[] | null;
+  seo?: {
+    /**
+     * Si lo dejas vacío, se usa el título.
+     */
+    title?: string | null;
+    /**
+     * Si la dejas vacía, se usa el extracto.
+     */
+    description?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Cada tema tiene su página con sus artículos.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "post-topics".
+ */
+export interface PostTopic {
+  id: number;
+  /**
+   * Solo se ve en la tienda si está publicado. Para publicar, completa los 3 idiomas.
+   */
+  status: 'draft' | 'published';
+  /**
+   * Menor primero.
+   */
+  position: number;
+  name: string;
+  /**
+   * Se genera a partir del nombre si lo dejas vacío. Una por idioma.
+   */
+  slug?: string | null;
+  /**
+   * Opcional. Se muestra arriba de la página del tema.
+   */
+  description?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1080,6 +1184,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'ingredients';
         value: number | Ingredient;
+      } | null)
+    | ({
+        relationTo: 'posts';
+        value: number | Post;
+      } | null)
+    | ({
+        relationTo: 'post-topics';
+        value: number | PostTopic;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -1616,6 +1728,44 @@ export interface IngredientsSelect<T extends boolean = true> {
   inci?: T;
   properties?: T;
   products?: T;
+  posts?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts_select".
+ */
+export interface PostsSelect<T extends boolean = true> {
+  status?: T;
+  publishedAt?: T;
+  author?: T;
+  topics?: T;
+  name?: T;
+  slug?: T;
+  excerpt?: T;
+  image?: T;
+  content?: T;
+  products?: T;
+  seo?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "post-topics_select".
+ */
+export interface PostTopicsSelect<T extends boolean = true> {
+  status?: T;
+  position?: T;
+  name?: T;
+  slug?: T;
+  description?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -81,6 +81,24 @@ export const routing = defineRouting({
     },
     // F-050 D-1: content pages, translated slug from the database.
     "/pages/[slug]": { en: "/pages/[slug]", de: "/seiten/[slug]", es: "/paginas/[slug]" },
+    // F-051: the blog, its topics and its articles.
+    "/blog": "/blog",
+    "/blog/page/[page]": {
+      en: "/blog/page/[page]",
+      de: "/blog/seite/[page]",
+      es: "/blog/pagina/[page]",
+    },
+    "/blog/topic/[slug]": {
+      en: "/blog/topic/[slug]",
+      de: "/blog/thema/[slug]",
+      es: "/blog/tema/[slug]",
+    },
+    "/blog/topic/[slug]/page/[page]": {
+      en: "/blog/topic/[slug]/page/[page]",
+      de: "/blog/thema/[slug]/seite/[page]",
+      es: "/blog/tema/[slug]/pagina/[page]",
+    },
+    "/blog/[slug]": "/blog/[slug]",
     // F-012/F-021 CA-1: category paths are the slugs of each level ("/es/rostro/cremas").
     "/[...path]": "/[...path]",
   },
