@@ -28,6 +28,8 @@ export const ProductCollections: CollectionConfig = {
   slug: "product-collections",
   labels: { singular: "Colección", plural: "Colecciones" },
   admin: {
+    // F-019 CA-8: menu group, with its colour and icons.
+    group: "Catálogo",
     useAsTitle: "name",
     defaultColumns: ["name", "status", "showInMenu", "visibleFrom", "visibleUntil"],
   },
