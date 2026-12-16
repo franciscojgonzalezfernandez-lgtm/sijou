@@ -14,6 +14,7 @@ import {
   SEED_ORDER_NUMBER,
   SEED_ORDER_TOKEN,
   SEED_SKU,
+  seedPages,
   seedProduct,
   seedTaxonomy,
 } from "./seed-data";
@@ -48,6 +49,7 @@ await seedCatalog(payload);
 await seedCategoriesAndCollections(payload);
 await seedLots(payload);
 await seedOrder(payload);
+await seedContentPages(payload);
 
 process.exit(0);
 
@@ -339,4 +341,78 @@ async function seedOrder(payload: Payload) {
     VALUES (1, ${orderId}, 'seed-order-history-1', NULL, 'paid', NULL, now()),
            (2, ${orderId}, 'seed-order-history-2', 'paid', 'shipped', 'seed', now())`);
   payload.logger.info(`Seed: sample order ${SEED_ORDER_NUMBER} with a parcel on its way`);
+}
+
+/** F-050: a page of each kind, published and without links in the menu or the footer. */
+async function seedContentPages(payload: Payload) {
+  const p = seedPages;
+  const existing = await payload.find({
+    collection: "pages",
+    locale: "es",
+    where: { slug: { equals: p.glossary.slug.es } },
+    limit: 1,
+    depth: 0,
+  });
+  if (existing.totalDocs > 0) return;
+
+  const ingredient = await payload.create({
+    collection: "ingredients",
+    locale: "es",
+    data: { name: p.ingredient.name.es, inci: p.ingredient.inci, status: "draft" },
+  });
+  const base = { status: "draft" as const, position: 0, showInFooter: false };
+  const create = async (kind: "text" | "faq" | "glossary", name: string, slug: string) =>
+    payload.create({ collection: "pages", locale: "es", data: { ...base, kind, name, slug } });
+  const about = await create("text", p.about.name.es, p.about.slug.es);
+  const faq = await create("faq", p.faq.name.es, p.faq.slug.es);
+  const glossary = await create("glossary", p.glossary.name.es, p.glossary.slug.es);
+
+  let row: string | null | undefined;
+  for (const locale of contentLocales) {
+    await payload.update({
+      collection: "ingredients",
+      id: ingredient.id,
+      locale,
+      data: { name: p.ingredient.name[locale], properties: p.ingredient.properties[locale] },
+    });
+    await payload.update({
+      collection: "pages",
+      id: about.id,
+      locale,
+      data: {
+        name: p.about.name[locale],
+        slug: p.about.slug[locale],
+        content: richText(p.about.text[locale]),
+      },
+    });
+    const saved = await payload.update({
+      collection: "pages",
+      id: faq.id,
+      locale,
+      data: {
+        name: p.faq.name[locale],
+        slug: p.faq.slug[locale],
+        questions: [
+          { id: row, question: p.faq.question[locale], answer: richText(p.faq.answer[locale]) },
+        ],
+      },
+    });
+    // The same question in every language, not one more per language.
+    row = saved.questions?.[0]?.id;
+    await payload.update({
+      collection: "pages",
+      id: glossary.id,
+      locale,
+      data: { name: p.glossary.name[locale], slug: p.glossary.slug[locale] },
+    });
+  }
+  await payload.update({
+    collection: "ingredients",
+    id: ingredient.id,
+    data: { status: "published" },
+  });
+  for (const { id } of [about, faq, glossary]) {
+    await payload.update({ collection: "pages", id, data: { status: "published" } });
+  }
+  payload.logger.info("Seed: sample content pages ready");
 }

@@ -101,7 +101,7 @@ function linkInput(value: unknown): LinkInput | null {
 }
 
 /** Everything the links point to, visible in this language (D-4). */
-async function linkTargets(
+export async function linkTargets(
   payload: Payload,
   locale: Locale,
   links: readonly (LinkInput | null)[],
@@ -191,8 +191,8 @@ async function visibleCollections(
   return { docs: found, seconds };
 }
 
-/** The photos the blocks use, in this language, keyed by id. */
-async function images(
+/** Photos in this language, keyed by id. */
+export async function photosById(
   payload: Payload,
   locale: Locale,
   ids: readonly number[],
@@ -265,7 +265,7 @@ export async function getHome(locale: Locale): Promise<HomePage> {
 
   const [{ targets, collectionSeconds }, photos, collections] = await Promise.all([
     linkTargets(payload, locale, links),
-    images(payload, locale, imageIds),
+    photosById(payload, locale, imageIds),
     collectionIds.length ? visibleCollections(payload, locale, collectionIds) : null,
   ]);
   const seconds = [collectionSeconds, collections?.seconds ?? null].filter(

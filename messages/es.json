@@ -181,6 +181,7 @@
   "Footer": {
     "contact": "Contacto",
     "copyright": "© {year} {name}",
+    "pages": "Información",
     "contactForm": "Escríbenos"
   },
   "SearchForm": {
@@ -428,6 +429,14 @@
     "otherOrders": "Tus otros pedidos",
     "contact": "¿Alguna duda con un pedido? Escríbenos a <email></email>.",
     "keepShopping": "Seguir comprando"
+  },
+  "Pages": {
+    "letters": "Índice por letra",
+    "otherLetters": "Otros",
+    "inci": "INCI: {name}",
+    "foundIn": "Lo encontrarás en:",
+    "glossaryEmpty": "Todavía no hay ingredientes en el glosario.",
+    "glossaryDescription": "Los ingredientes de nuestra cosmética natural: qué son, para qué sirven y en qué productos los encontrarás."
   },
   "Contact": {
     "metaTitle": "Contacto",

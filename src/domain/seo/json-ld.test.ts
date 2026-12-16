@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   availability,
   breadcrumbJsonLd,
+  faqJsonLd,
   productJsonLd,
   serializeJsonLd,
   siteJsonLd,
@@ -13,6 +14,22 @@ describe("availability", () => {
     expect(availability({ available: 3 })).toBe("https://schema.org/InStock");
     expect(availability({ available: 0 })).toBe("https://schema.org/OutOfStock");
     expect(availability({ available: 0, reservable: true })).toBe("https://schema.org/BackOrder");
+  });
+});
+
+describe("faqJsonLd", () => {
+  it("F-050 CA-4: every question with its accepted answer", () => {
+    expect(faqJsonLd([{ question: "¿Enviáis?", answer: "Sí." }])).toEqual({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "¿Enviáis?",
+          acceptedAnswer: { "@type": "Answer", text: "Sí." },
+        },
+      ],
+    });
   });
 });
 

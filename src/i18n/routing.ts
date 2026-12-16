@@ -79,6 +79,8 @@ export const routing = defineRouting({
       de: "/kollektionen/[slug]/seite/[page]",
       es: "/colecciones/[slug]/pagina/[page]",
     },
+    // F-050 D-1: content pages, translated slug from the database.
+    "/pages/[slug]": { en: "/pages/[slug]", de: "/seiten/[slug]", es: "/paginas/[slug]" },
     // F-012/F-021 CA-1: category paths are the slugs of each level ("/es/rostro/cremas").
     "/[...path]": "/[...path]",
   },

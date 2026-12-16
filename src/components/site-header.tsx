@@ -17,7 +17,7 @@ import { Link } from "@/i18n/navigation";
 import { getMenu } from "@/lib/navigation";
 
 /** While the menu loads (only when a collection's date is close): the fixed links. */
-const FIXED_ONLY: Menu = { fixed: FIXED_LINKS, categories: [], collections: [] };
+const FIXED_ONLY: Menu = { fixed: FIXED_LINKS, categories: [], collections: [], pages: [] };
 
 interface NavProps {
   locale: Locale;
