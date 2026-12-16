@@ -9,6 +9,9 @@ export const TEMPLATE_IDS = [
   "admin-password-reset",
   "order-confirmation",
   "order-new-admin",
+  // F-041: a parcel left, and the whole order arrived.
+  "order-shipped",
+  "order-delivered",
 ] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -41,6 +44,8 @@ export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   "admin-password-reset": "Restablecer contraseña del panel",
   "order-confirmation": "Confirmación de pedido",
   "order-new-admin": "Pedido nuevo (aviso a la tienda)",
+  "order-shipped": "Pedido en camino",
+  "order-delivered": "Pedido entregado (petición de opinión)",
 };
 
 const MINUTE = 60_000;

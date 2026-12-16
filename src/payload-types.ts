@@ -76,14 +76,14 @@ export interface Config {
     promotions: Promotion;
     'discount-codes': DiscountCode;
     'discount-code-uses': DiscountCodeus;
-    pages: Page;
-    ingredients: Ingredient;
     media: Media;
     users: User;
     'audit-log': AuditLog;
     'slug-history': SlugHistory;
     emails: Email;
     orders: Order;
+    pages: Page;
+    ingredients: Ingredient;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -104,14 +104,14 @@ export interface Config {
     promotions: PromotionsSelect<false> | PromotionsSelect<true>;
     'discount-codes': DiscountCodesSelect<false> | DiscountCodesSelect<true>;
     'discount-code-uses': DiscountCodeUsesSelect<false> | DiscountCodeUsesSelect<true>;
-    pages: PagesSelect<false> | PagesSelect<true>;
-    ingredients: IngredientsSelect<false> | IngredientsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
     'slug-history': SlugHistorySelect<false> | SlugHistorySelect<true>;
     emails: EmailsSelect<false> | EmailsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
+    pages: PagesSelect<false> | PagesSelect<true>;
+    ingredients: IngredientsSelect<false> | IngredientsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -401,6 +401,14 @@ export interface Media {
       filesize?: number | null;
       filename?: string | null;
     };
+    email?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
   };
 }
 /**
@@ -627,6 +635,250 @@ export interface DiscountCodeus {
   usedAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "users".
+ */
+export interface User {
+  id: number;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'users';
+}
+/**
+ * Quién cambió qué y cuándo. Solo lectura; se conserva 10 años.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "audit-log".
+ */
+export interface AuditLog {
+  id: number;
+  at: string;
+  /**
+   * Vacío = Sistema (seed, webhooks, tareas).
+   */
+  actorEmail?: string | null;
+  actorId?: number | null;
+  entity:
+    | 'products'
+    | 'variants'
+    | 'lots'
+    | 'promotions'
+    | 'settings'
+    | 'home'
+    | 'announcement'
+    | 'shipping'
+    | 'pages'
+    | 'ingredients';
+  entityId?: string | null;
+  entityLabel?: string | null;
+  action: 'create' | 'update' | 'delete' | 'status';
+  locale?: string | null;
+  changes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-history".
+ */
+export interface SlugHistory {
+  id: number;
+  kind: 'product' | 'category' | 'collection' | 'page';
+  locale: string;
+  slug: string;
+  doc: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Todos los emails que envía la tienda. Fuera de producción, y hasta verificar el dominio, se capturan: no salen, pero se ven aquí tal como llegarían.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "emails".
+ */
+export interface Email {
+  id: number;
+  to: string;
+  status: 'pending' | 'sending' | 'sent' | 'captured' | 'failed' | 'bounced';
+  subject?: string | null;
+  template:
+    'test' | 'admin-password-reset' | 'order-confirmation' | 'order-new-admin' | 'order-shipped' | 'order-delivered';
+  locale: 'es' | 'en' | 'de';
+  attempts: number;
+  nextAttemptAt?: string | null;
+  sentAt?: string | null;
+  lastError?: string | null;
+  idempotencyKey: string;
+  resendOf?: (number | null) | Email;
+  /**
+   * Quién lo reenvió o pidió la prueba desde el panel.
+   */
+  requestedBy?: string | null;
+  providerId?: string | null;
+  order?: (number | null) | Order;
+  data?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  lockedUntil?: string | null;
+  sensitive?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Los pedidos pagados. Los crea el pago; aquí se preparan, se envían y se marcan como entregados.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders".
+ */
+export interface Order {
+  id: number;
+  number: string;
+  status?: ('paid' | 'reserved' | 'preparing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded' | 'exchange') | null;
+  email: string;
+  locale: 'en' | 'de' | 'es';
+  lines?:
+    | {
+        name: string;
+        sku?: string | null;
+        kind: 'product' | 'packaging';
+        quantity: number;
+        /**
+         * En céntimos (Rappen).
+         */
+        unitPrice: number;
+        /**
+         * En céntimos (Rappen).
+         */
+        originalPrice: number;
+        status: 'allocated' | 'shipped' | 'refunded';
+        /**
+         * En céntimos (Rappen).
+         */
+        refundedAmount: number;
+        variantId: number;
+        promotionId?: number | null;
+        promotionName?: string | null;
+        image?: (number | null) | Media;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * En céntimos (Rappen).
+   */
+  subtotal: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  discount: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  packagingAmount: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  shipping: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  total: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  refunded: number;
+  /**
+   * «Pendiente»: Stripe no pudo devolver el dinero; hay que repetirlo.
+   */
+  refundStatus: 'none' | 'pending' | 'done';
+  currency: string;
+  shippingName: string;
+  addressLine1: string;
+  addressLine2?: string | null;
+  postalCode: string;
+  city: string;
+  state?: string | null;
+  country: string;
+  phone?: string | null;
+  company?: string | null;
+  vatId?: string | null;
+  shippingZone?: string | null;
+  stripeSessionId: string;
+  stripePaymentIntentId?: string | null;
+  /**
+   * Como lo llama Stripe: card, twint…
+   */
+  paymentMethod?: string | null;
+  accessToken: string;
+  shipments?:
+    | {
+        carrier: string;
+        trackingNumber?: string | null;
+        trackingUrl?: string | null;
+        paidByShop?: boolean | null;
+        lineIds?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        shippedAt: string;
+        deliveredAt?: string | null;
+        createdBy?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  notes?:
+    | {
+        text: string;
+        author?: string | null;
+        at: string;
+        id?: string | null;
+      }[]
+    | null;
+  history?:
+    | {
+        from?: string | null;
+        to: string;
+        by?: string | null;
+        at: string;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Escribe primero en español. Guarda el borrador, míralo con «Vista previa» y publícalo cuando esté en los 3 idiomas.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -739,246 +991,6 @@ export interface Ingredient {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users".
- */
-export interface User {
-  id: number;
-  updatedAt: string;
-  createdAt: string;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
-    | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
-    | null;
-  password?: string | null;
-  collection: 'users';
-}
-/**
- * Quién cambió qué y cuándo. Solo lectura; se conserva 10 años.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "audit-log".
- */
-export interface AuditLog {
-  id: number;
-  at: string;
-  /**
-   * Vacío = Sistema (seed, webhooks, tareas).
-   */
-  actorEmail?: string | null;
-  actorId?: number | null;
-  entity:
-    | 'products'
-    | 'variants'
-    | 'lots'
-    | 'promotions'
-    | 'settings'
-    | 'home'
-    | 'announcement'
-    | 'shipping'
-    | 'pages'
-    | 'ingredients';
-  entityId?: string | null;
-  entityLabel?: string | null;
-  action: 'create' | 'update' | 'delete' | 'status';
-  locale?: string | null;
-  changes?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "slug-history".
- */
-export interface SlugHistory {
-  id: number;
-  kind: 'product' | 'category' | 'collection' | 'page';
-  locale: string;
-  slug: string;
-  doc: number;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Todos los emails que envía la tienda. Fuera de producción, y hasta verificar el dominio, se capturan: no salen, pero se ven aquí tal como llegarían.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "emails".
- */
-export interface Email {
-  id: number;
-  to: string;
-  status: 'pending' | 'sending' | 'sent' | 'captured' | 'failed' | 'bounced';
-  subject?: string | null;
-  template: 'test' | 'admin-password-reset' | 'order-confirmation' | 'order-new-admin';
-  locale: 'es' | 'en' | 'de';
-  attempts: number;
-  nextAttemptAt?: string | null;
-  sentAt?: string | null;
-  lastError?: string | null;
-  idempotencyKey: string;
-  resendOf?: (number | null) | Email;
-  /**
-   * Quién lo reenvió o pidió la prueba desde el panel.
-   */
-  requestedBy?: string | null;
-  providerId?: string | null;
-  data?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  lockedUntil?: string | null;
-  sensitive?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Los pedidos pagados. Los crea el pago; aquí se preparan, se envían y se marcan como entregados.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "orders".
- */
-export interface Order {
-  id: number;
-  number: string;
-  status?: ('paid' | 'reserved' | 'preparing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded' | 'exchange') | null;
-  email: string;
-  locale: 'en' | 'de' | 'es';
-  lines?:
-    | {
-        name: string;
-        sku?: string | null;
-        kind: 'product' | 'packaging';
-        quantity: number;
-        /**
-         * En céntimos (Rappen).
-         */
-        unitPrice: number;
-        /**
-         * En céntimos (Rappen).
-         */
-        originalPrice: number;
-        status: 'allocated' | 'shipped' | 'refunded';
-        /**
-         * En céntimos (Rappen).
-         */
-        refundedAmount: number;
-        variantId: number;
-        promotionId?: number | null;
-        promotionName?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * En céntimos (Rappen).
-   */
-  subtotal: number;
-  /**
-   * En céntimos (Rappen).
-   */
-  discount: number;
-  /**
-   * En céntimos (Rappen).
-   */
-  packagingAmount: number;
-  /**
-   * En céntimos (Rappen).
-   */
-  shipping: number;
-  /**
-   * En céntimos (Rappen).
-   */
-  total: number;
-  /**
-   * En céntimos (Rappen).
-   */
-  refunded: number;
-  /**
-   * «Pendiente»: Stripe no pudo devolver el dinero; hay que repetirlo.
-   */
-  refundStatus: 'none' | 'pending' | 'done';
-  currency: string;
-  shippingName: string;
-  addressLine1: string;
-  addressLine2?: string | null;
-  postalCode: string;
-  city: string;
-  state?: string | null;
-  country: string;
-  phone?: string | null;
-  company?: string | null;
-  vatId?: string | null;
-  shippingZone?: string | null;
-  stripeSessionId: string;
-  stripePaymentIntentId?: string | null;
-  /**
-   * Como lo llama Stripe: card, twint…
-   */
-  paymentMethod?: string | null;
-  shipments?:
-    | {
-        carrier: string;
-        trackingNumber?: string | null;
-        trackingUrl?: string | null;
-        paidByShop?: boolean | null;
-        lineIds?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
-        shippedAt: string;
-        deliveredAt?: string | null;
-        createdBy?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  notes?:
-    | {
-        text: string;
-        author?: string | null;
-        at: string;
-        id?: string | null;
-      }[]
-    | null;
-  history?:
-    | {
-        from?: string | null;
-        to: string;
-        by?: string | null;
-        at: string;
-        id?: string | null;
-      }[]
-    | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1034,20 +1046,20 @@ export interface PayloadLockedDocument {
         value: number | DiscountCodeus;
       } | null)
     | ({
-        relationTo: 'pages';
-        value: number | Page;
-      } | null)
-    | ({
-        relationTo: 'ingredients';
-        value: number | Ingredient;
-      } | null)
-    | ({
         relationTo: 'media';
         value: number | Media;
       } | null)
     | ({
         relationTo: 'users';
         value: number | User;
+      } | null)
+    | ({
+        relationTo: 'pages';
+        value: number | Page;
+      } | null)
+    | ({
+        relationTo: 'ingredients';
+        value: number | Ingredient;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -1300,49 +1312,6 @@ export interface DiscountCodeUsesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "pages_select".
- */
-export interface PagesSelect<T extends boolean = true> {
-  status?: T;
-  kind?: T;
-  showInMenu?: T;
-  showInFooter?: T;
-  position?: T;
-  name?: T;
-  slug?: T;
-  headerImage?: T;
-  content?: T;
-  questions?:
-    | T
-    | {
-        question?: T;
-        answer?: T;
-        id?: T;
-      };
-  seo?:
-    | T
-    | {
-        title?: T;
-        description?: T;
-      };
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "ingredients_select".
- */
-export interface IngredientsSelect<T extends boolean = true> {
-  status?: T;
-  name?: T;
-  inci?: T;
-  properties?: T;
-  products?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
@@ -1405,6 +1374,16 @@ export interface MediaSelect<T extends boolean = true> {
               filename?: T;
             };
         og?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+        email?:
           | T
           | {
               url?: T;
@@ -1484,6 +1463,7 @@ export interface EmailsSelect<T extends boolean = true> {
   resendOf?: T;
   requestedBy?: T;
   providerId?: T;
+  order?: T;
   data?: T;
   lockedUntil?: T;
   sensitive?: T;
@@ -1513,6 +1493,7 @@ export interface OrdersSelect<T extends boolean = true> {
         variantId?: T;
         promotionId?: T;
         promotionName?: T;
+        image?: T;
         id?: T;
       };
   subtotal?: T;
@@ -1537,6 +1518,7 @@ export interface OrdersSelect<T extends boolean = true> {
   stripeSessionId?: T;
   stripePaymentIntentId?: T;
   paymentMethod?: T;
+  accessToken?: T;
   shipments?:
     | T
     | {
@@ -1567,6 +1549,49 @@ export interface OrdersSelect<T extends boolean = true> {
         at?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages_select".
+ */
+export interface PagesSelect<T extends boolean = true> {
+  status?: T;
+  kind?: T;
+  showInMenu?: T;
+  showInFooter?: T;
+  position?: T;
+  name?: T;
+  slug?: T;
+  headerImage?: T;
+  content?: T;
+  questions?:
+    | T
+    | {
+        question?: T;
+        answer?: T;
+        id?: T;
+      };
+  seo?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ingredients_select".
+ */
+export interface IngredientsSelect<T extends boolean = true> {
+  status?: T;
+  name?: T;
+  inci?: T;
+  properties?: T;
+  products?: T;
   updatedAt?: T;
   createdAt?: T;
 }

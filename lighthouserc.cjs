@@ -78,6 +78,12 @@ const NOINDEX_PATHS = [
 ];
 // F-023: a results page per language, finding the seeded sample product (noindex, like search).
 const SEARCH_PATHS = ["/en/search?q=lavender", "/de/suche?q=lavendel", "/es/buscar?q=lavanda"];
+// F-041 D-8: «Mis pedidos» of the seeded sample order (scripts/seed-data.ts). Noindex on purpose.
+const MY_ORDERS_PATHS = [
+  "/en/my-orders/sample-order-token-only-for-test-data-0001",
+  "/de/meine-bestellungen/sample-order-token-only-for-test-data-0001",
+  "/es/mis-pedidos/sample-order-token-only-for-test-data-0001",
+];
 // F-004 CA-9: the component catalogue is noindex, so it is only audited where is-crawlable is
 // skipped (deployed URLs, below).
 const CATALOG_PATHS = ["/en/catalog", "/de/katalog", "/es/catalogo"];
@@ -91,7 +97,7 @@ const urlsFor = (base) =>
     ...(withProducts ? [...PRODUCT_PATHS, ...TAXONOMY_PATHS, ...CONTENT_PATHS] : []),
     ...(withDemo ? DEMO_PATHS : []),
     ...(likeDeployed ? [...CATALOG_PATHS, ...NOINDEX_PATHS] : []),
-    ...(likeDeployed && withProducts ? SEARCH_PATHS : []),
+    ...(likeDeployed && withProducts ? [...SEARCH_PATHS, ...MY_ORDERS_PATHS] : []),
     ...(likeDeployed && withDemo ? CART_WITH_LINES : []),
   ]
     .filter(inLocale)

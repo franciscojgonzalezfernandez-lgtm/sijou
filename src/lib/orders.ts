@@ -1,6 +1,6 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
@@ -19,6 +19,8 @@ import {
   type OrderDraft,
   type PaidSession,
 } from "@/domain/orders/orders";
+import { myOrdersUrl } from "@/domain/orders/lifecycle-emails";
+import { emailImage } from "@/domain/products/images";
 import { resolveSettings } from "@/domain/settings/settings";
 import type { OrderEmailData } from "@/emails/templates";
 
@@ -126,20 +128,28 @@ async function nextNumber(tx: Tx, now: Date): Promise<string> {
   return orderNumber(year, Number(rows[0]!.last));
 }
 
-async function insertOrder(tx: Tx, draft: OrderDraft, number: string): Promise<number> {
+/** F-041 CA-3 (plan D-4): the secret of the «Mis pedidos» link, 256 random bits. */
+export const newAccessToken = (): string => randomBytes(32).toString("base64url");
+
+async function insertOrder(
+  tx: Tx,
+  draft: OrderDraft,
+  number: string,
+  accessToken: string,
+): Promise<number> {
   const a = draft.address;
   const { rows } = await tx.execute<{ id: number }>(sql`
     INSERT INTO orders
       (number, status, email, locale, subtotal, discount, packaging_amount, shipping, total,
        refunded, refund_status, currency, shipping_name, address_line1, address_line2,
        postal_code, city, state, country, phone, company, vat_id, shipping_zone,
-       stripe_session_id, stripe_payment_intent_id, updated_at, created_at)
+       stripe_session_id, stripe_payment_intent_id, access_token, updated_at, created_at)
     VALUES
       (${number}, 'paid', ${draft.email}, ${draft.locale}, ${draft.subtotal}, ${draft.discount},
        ${draft.packagingAmount}, ${draft.shipping}, ${draft.total}, 0, 'none', 'CHF',
        ${draft.shippingName}, ${a.line1}, ${a.line2}, ${a.postalCode}, ${a.city}, ${a.state},
        ${a.country}, ${draft.phone}, ${draft.company}, ${draft.vatId}, ${draft.shippingZone},
-       ${draft.sessionId}, ${draft.paymentIntentId}, now(), now())
+       ${draft.sessionId}, ${draft.paymentIntentId}, ${accessToken}, now(), now())
     RETURNING id`);
   return Number(rows[0]!.id);
 }
@@ -178,16 +188,38 @@ async function sellLines(
   return { sold, productIds: [...productIds] };
 }
 
-/** Copies of the moment of the purchase: the SKU and the promotion's name. */
+interface LinePhoto {
+  id: number;
+  /** The email size's URL as stored: relative on disk, absolute on Blob. */
+  url: string | null;
+}
+
+/**
+ * Copies of the moment of the purchase: the SKU, the promotion's name and (F-041 CA-7, plan
+ * D-10) the first photo of the product.
+ */
 async function lineCopies(tx: Tx, lines: readonly AllocatedLine[]) {
   const skus = new Map<number, string>();
   const promotions = new Map<number, string>();
+  const photos = new Map<number, LinePhoto>();
   for (const line of lines) {
     if (!skus.has(line.variantId)) {
       const { rows } = await tx.execute<{ sku: string | null }>(
         sql`SELECT sku FROM variants WHERE id = ${line.variantId}`,
       );
       skus.set(line.variantId, rows[0]?.sku ?? "");
+      if (line.kind === "product") {
+        const photo = await tx.execute<{ id: number; url: string | null }>(sql`
+          SELECT media.id, media.sizes_email_url AS url
+          FROM variants
+          JOIN products_gallery AS gallery ON gallery._parent_id = variants.product_id
+          JOIN media ON media.id = gallery.image_id
+          WHERE variants.id = ${line.variantId}
+          ORDER BY gallery._order
+          LIMIT 1`);
+        const first = photo.rows[0];
+        if (first) photos.set(line.variantId, { id: Number(first.id), url: first.url });
+      }
     }
     if (line.promotionId !== null && !promotions.has(line.promotionId)) {
       const { rows } = await tx.execute<{ name: string | null }>(
@@ -196,28 +228,42 @@ async function lineCopies(tx: Tx, lines: readonly AllocatedLine[]) {
       promotions.set(line.promotionId, rows[0]?.name ?? "");
     }
   }
-  return { skus, promotions };
+  return { skus, promotions, photos };
 }
 
-async function insertLines(tx: Tx, orderId: number, lines: readonly AllocatedLine[]) {
-  const { skus, promotions } = await lineCopies(tx, lines);
+/** Saves the lines; returns the photo of each variant, for the emails. */
+async function insertLines(
+  tx: Tx,
+  orderId: number,
+  lines: readonly AllocatedLine[],
+): Promise<Map<number, LinePhoto>> {
+  const { skus, promotions, photos } = await lineCopies(tx, lines);
   let position = 1;
   for (const line of lines) {
     const sku = skus.get(line.variantId) ?? "";
     await tx.execute(sql`
       INSERT INTO orders_lines
         (_order, _parent_id, id, name, sku, kind, quantity, unit_price, original_price, status,
-         refunded_amount, variant_id, promotion_id, promotion_name)
+         refunded_amount, variant_id, promotion_id, promotion_name, image_id)
       VALUES
         (${position++}, ${orderId}, ${randomUUID()}, ${line.name || sku || "Packaging"}, ${sku},
          ${line.kind}, ${line.quantity}, ${line.unitPrice}, ${line.originalPrice}, ${line.status},
          ${line.refundedAmount}, ${line.variantId}, ${line.promotionId},
-         ${line.promotionId === null ? null : (promotions.get(line.promotionId) ?? null)})`);
+         ${line.promotionId === null ? null : (promotions.get(line.promotionId) ?? null)},
+         ${photos.get(line.variantId)?.id ?? null})`);
   }
+  return photos;
 }
 
-function emailData(draft: OrderDraft, allocation: Allocation, number: string): OrderEmailData {
+function emailData(
+  draft: OrderDraft,
+  allocation: Allocation,
+  number: string,
+  photos: ReadonlyMap<number, LinePhoto>,
+  links: { myOrdersUrl: string; adminUrl: string },
+): OrderEmailData {
   const a = draft.address;
+  const origin = siteOrigin();
   return {
     number,
     cancelled: allocation.status === "cancelled",
@@ -228,6 +274,7 @@ function emailData(draft: OrderDraft, allocation: Allocation, number: string): O
         quantity: line.quantity,
         amount: line.unitPrice * line.quantity,
         refunded: line.status === "refunded",
+        image: emailImage({ sizes: { email: { url: photos.get(line.variantId)?.url } } }, origin),
       })),
     subtotal: draft.subtotal,
     discount: draft.discount,
@@ -240,6 +287,7 @@ function emailData(draft: OrderDraft, allocation: Allocation, number: string): O
       (line): line is string => Boolean(line),
     ),
     email: draft.email,
+    ...links,
   };
 }
 
@@ -259,6 +307,7 @@ async function queueEmails(
       locale: draft.locale,
       to: draft.email,
       data: { ...data },
+      orderId,
     },
     tx,
   );
@@ -277,6 +326,7 @@ async function queueEmails(
         locale: "es",
         to,
         data: { ...data },
+        orderId,
       },
       tx,
     );
@@ -408,17 +458,27 @@ export async function handleStripeEvent(
     if (existing.length > 0) return null;
 
     const number = await nextNumber(tx, now);
-    const orderId = await insertOrder(tx, draft, number);
+    const accessToken = newAccessToken();
+    const orderId = await insertOrder(tx, draft, number, accessToken);
     const { sold, productIds } = await sellLines(payload, tx, draft, orderId);
     const allocation = allocate(draft, sold);
     await tx.execute(sql`
       UPDATE orders SET status = ${allocation.status}, refunded = ${allocation.refund},
         refund_status = ${allocation.refund > 0 ? "pending" : "none"}
       WHERE id = ${orderId}`);
-    await insertLines(tx, orderId, allocation.lines);
+    const photos = await insertLines(tx, orderId, allocation.lines);
     // F-040 CA-3: the history starts with the payment, made by nobody in the panel.
     await recordHistory(tx, orderId, null, allocation.status, null, now);
-    await queueEmails(payload, tx, orderId, draft, emailData(draft, allocation, number));
+    await queueEmails(
+      payload,
+      tx,
+      orderId,
+      draft,
+      emailData(draft, allocation, number, photos, {
+        myOrdersUrl: myOrdersUrl(siteOrigin(), draft.locale, accessToken),
+        adminUrl: `${siteOrigin()}/admin/collections/orders/${orderId}`,
+      }),
+    );
     return { orderId, number, allocation, productIds };
   });
 

@@ -5,6 +5,12 @@ import type { UIFieldClientComponent } from "payload";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useState } from "react";
 
 import {
+  STATUS_LABELS as EMAIL_STATUS_LABELS,
+  TEMPLATE_LABELS,
+  type EmailStatus,
+  type TemplateId,
+} from "@/domain/email/outbox";
+import {
   CARRIER_MAX,
   LINE_STATUS_LABELS,
   NOTE_MAX,
@@ -71,6 +77,16 @@ interface Order {
     { id: string; from?: string | null; to: string; by?: string | null; at: string }[] | null;
 }
 
+/** F-041 CA-6: an email of this order, as `GET /orders/:id/emails` lists it. */
+interface OrderEmail {
+  id: number;
+  template: string;
+  to: string;
+  status: string;
+  createdAt: string;
+  sentAt?: string | null;
+}
+
 const CHF = new Intl.NumberFormat("es-CH", { style: "currency", currency: "CHF" });
 const money = (rappen: number) => CHF.format(rappen / 100);
 const DATE_TIME = new Intl.DateTimeFormat("es-CH", {
@@ -109,6 +125,19 @@ async function fetchOrder(api: string, signal?: AbortSignal): Promise<Order> {
   if (!response.ok) throw new Error(`Order not read: ${response.status}`);
   return (await response.json()) as Order;
 }
+
+/** F-041 CA-6: best effort; the order stays usable if its emails cannot be read. */
+async function fetchEmails(api: string, signal?: AbortSignal): Promise<OrderEmail[]> {
+  const response = await fetch(`${api}/emails`, { credentials: "include", signal });
+  if (!response.ok) return [];
+  const answer = (await response.json()) as { emails?: OrderEmail[] };
+  return answer.emails ?? [];
+}
+
+const templateLabel = (value: string) =>
+  value in TEMPLATE_LABELS ? TEMPLATE_LABELS[value as TemplateId] : value;
+const emailStatusLabel = (value: string) =>
+  value in EMAIL_STATUS_LABELS ? EMAIL_STATUS_LABELS[value as EmailStatus] : value;
 
 /** Our controls live inside Payload's document form: Enter must not submit that form. */
 function onEnter(action: () => void) {
@@ -181,6 +210,7 @@ export const OrderPanel: UIFieldClientComponent = () => {
   const api = `${config.routes.api}/orders/${String(id)}`;
   const base = useId();
   const [order, setOrder] = useState<Order | null>(null);
+  const [emails, setEmails] = useState<OrderEmail[]>([]);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -200,6 +230,9 @@ export const OrderPanel: UIFieldClientComponent = () => {
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
       });
+    fetchEmails(api, controller.signal)
+      .then(setEmails)
+      .catch(() => undefined);
     return () => controller.abort();
   }, [id, api]);
 
@@ -227,6 +260,8 @@ export const OrderPanel: UIFieldClientComponent = () => {
       }
       setMessage({ kind: "ok", text: done });
       setOrder(await fetchOrder(api));
+      // A shipment or a delivery has just queued its email.
+      setEmails(await fetchEmails(api).catch(() => []));
       return true;
     } catch {
       setMessage({ kind: "error", text: "No se ha podido guardar. Inténtalo de nuevo." });
@@ -600,6 +635,42 @@ export const OrderPanel: UIFieldClientComponent = () => {
           </button>
         </div>
       </div>
+
+      <h3>Emails enviados</h3>
+      <p className="order-panel__hint">
+        Lo que ha recibido el cliente (y la tienda) por este pedido. Abre un email para verlo o
+        reenviarlo.
+      </p>
+      {emails.length === 0 ? (
+        <p>Este pedido todavía no tiene emails.</p>
+      ) : (
+        <Scroll label="Emails del pedido">
+          <table data-order-emails>
+            <thead>
+              <tr>
+                <th scope="col">Email</th>
+                <th scope="col">Para</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Fecha</th>
+              </tr>
+            </thead>
+            <tbody>
+              {emails.map((email) => (
+                <tr key={email.id} data-template={email.template}>
+                  <td>
+                    <a href={`${config.routes.admin}/collections/emails/${email.id}`}>
+                      {templateLabel(email.template)}
+                    </a>
+                  </td>
+                  <td>{email.to}</td>
+                  <td>{emailStatusLabel(email.status)}</td>
+                  <td>{when(email.sentAt ?? email.createdAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroll>
+      )}
 
       <h3>Historial de estados</h3>
       <ol className="order-panel__list order-panel__history">

@@ -59,11 +59,25 @@ Las respuestas de los clientes van al **email de contacto** de Configuración (c
    - Un envío a `bounced@resend.dev` (por ejemplo, desde un pedido de prueba) queda como **Rebotado**.
 8. Anotar el resultado en la spec y marcar F-006 como «Hecha».
 
+## Emails de un pedido (F-033, F-041)
+
+| Email | Cuándo sale | A quién | Clave |
+|---|---|---|---|
+| Confirmación de pedido | Al crearse el pedido (pago recibido) | Cliente, en su idioma | `order-confirmation:<pedido>` |
+| Pedido nuevo | Al crearse el pedido | Tienda, en español, con enlace al pedido en el panel | `order-new-admin:<pedido>:<dirección>` |
+| Pedido en camino | Al registrar cada envío en el panel | Cliente: líneas del paquete, transportista y seguimiento | `order-shipped:<pedido>:<envío>` |
+| Pedido entregado | Cuando el pedido entero pasa a «Entregado» | Cliente: gracias y petición de opinión (responde al email) | `order-delivered:<pedido>` |
+
+- Cada uno se encola **en la misma transacción** que el cambio que cuenta; la clave impide que salga dos veces.
+- Los del cliente llevan el enlace **«Mis pedidos»** (`/es/mis-pedidos/<secreto>`, `/en/my-orders/…`, `/de/meine-bestellungen/…`): una página sin cuenta con el estado y el seguimiento de ese pedido y de los demás pedidos del mismo email, sin datos personales ni importes. El secreto se guarda en el pedido (`accessToken`) y la API de pedidos no lo devuelve.
+- La confirmación y «en camino» enseñan la **primera foto del producto** junto a cada línea, en el tamaño JPEG `email` de la foto (los demás tamaños son WebP, que Outlook no pinta). Fotos subidas antes de F-041: `pnpm media:sizes` les añade ese tamaño.
+- El detalle de cada pedido en el panel lista sus emails (sección «Emails enviados»), con enlace a cada uno para verlo o reenviarlo.
+
 ## Añadir una plantilla (features siguientes)
 1. Añadir el id a `TEMPLATE_IDS` y su etiqueta a `TEMPLATE_LABELS` (`src/domain/email/outbox.ts`).
 2. Escribir la plantilla en `src/emails/templates.tsx`, con sus textos en `messages/{es,en,de}.json` (namespace `Email`).
 3. `pnpm generate` y `pnpm migrate:create` (la columna `template` es un enum de Postgres).
-4. Encolarla con `enqueueEmail(payload, { key, template, locale, to, data }, tx)`, con una clave estable (por ejemplo `pedido-confirmado:<id del pedido>`).
+4. Encolarla con `enqueueEmail(payload, { key, template, locale, to, data, orderId }, tx)`, con una clave estable (por ejemplo `order-shipped:<pedido>:<envío>`). Con `orderId`, el email aparece en el detalle de ese pedido.
 
 ## Probar en local
 - `pnpm test:integration` comprueba la cola contra Postgres (transacción, idempotencia, reintentos, reservas, rebotes, limpieza).

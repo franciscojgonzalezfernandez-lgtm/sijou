@@ -1,6 +1,13 @@
 /** Sample catalog for previews and local runs (F-010). Shared by the seed, E2E and Lighthouse. */
 export const SEED_SKU = "SEED-LAV-50";
 
+/**
+ * F-041 D-8: the sample order of previews, CI and local runs, and the secret of its «Mis pedidos»
+ * link. Known on purpose (Lighthouse and E2E open that page) and never seeded in production.
+ */
+export const SEED_ORDER_NUMBER = "SJ-0000-000001";
+export const SEED_ORDER_TOKEN = "sample-order-token-only-for-test-data-0001";
+
 export const seedProduct = {
   slug: { es: "crema-facial-de-lavanda", en: "lavender-face-cream", de: "lavendel-gesichtscreme" },
   name: { es: "Crema facial de lavanda", en: "Lavender face cream", de: "Lavendel-Gesichtscreme" },
