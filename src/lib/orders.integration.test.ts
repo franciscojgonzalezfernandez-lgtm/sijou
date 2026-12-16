@@ -116,7 +116,7 @@ type Paid = ReturnType<typeof paid>;
 
 function stripeFor(...sessions: Paid[]) {
   const refunds: { amount: number; payment_intent: string; key: string }[] = [];
-  const state = { failRefunds: false };
+  const state = { failRefunds: false, failMethod: false };
   const api: StripeApi = {
     retrieveSession: (id) => {
       const found = sessions.find((entry) => entry.session.id === id);
@@ -124,6 +124,8 @@ function stripeFor(...sessions: Paid[]) {
     },
     lineItems: (id) =>
       Promise.resolve(sessions.find((entry) => entry.session.id === id)?.items ?? []),
+    paymentMethod: () =>
+      state.failMethod ? Promise.reject(new Error("Stripe is down")) : Promise.resolve("twint"),
     refund: (params, key) => {
       if (state.failRefunds) return Promise.reject(new Error("Stripe is down"));
       // Stripe answers the same refund for a repeated idempotency key.
@@ -478,5 +480,28 @@ describe.runIf(url)("orders from Stripe events in Postgres (F-033)", () => {
       sql`SELECT id FROM stripe_events WHERE id IN (${`evt_old_${tag}`}, ${`evt_new_${tag}`})`,
     );
     expect(rows.map((row) => row.id)).toEqual([`evt_new_${tag}`]);
+  });
+
+  it("F-040 CA-3, D-8: the order starts its history and notes how it was paid, when Stripe says", async () => {
+    const soap = await stocked(3);
+    const first = paid([{ variant: soap.id, unit: 1000, quantity: 1 }]);
+    const stripe = stripeFor(first);
+    const created = await handleStripeEvent(payload, eventOf(first), stripe.api);
+    if (created.result !== "created") throw new Error(created.result);
+    const doc = await payload.findByID({ collection: "orders", id: created.orderId, depth: 0 });
+    expect(doc.paymentMethod).toBe("twint");
+    expect(doc.history).toMatchObject([{ from: null, to: "paid", by: null }]);
+
+    // Stripe not answering about the method never loses the order.
+    const second = paid([{ variant: soap.id, unit: 1000, quantity: 1 }]);
+    const down = stripeFor(second);
+    down.state.failMethod = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const other = await handleStripeEvent(payload, eventOf(second), down.api);
+    warn.mockRestore();
+    if (other.result !== "created") throw new Error(other.result);
+    const bare = await payload.findByID({ collection: "orders", id: other.orderId, depth: 0 });
+    expect(bare.paymentMethod ?? null).toBeNull();
+    expect(bare.status).toBe("paid");
   });
 });

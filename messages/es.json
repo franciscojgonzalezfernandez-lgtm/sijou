@@ -363,6 +363,17 @@
     "orderCancelledHeading": "Lo sentimos: tu pedido se ha agotado",
     "orderCancelledIntro": "Lo que pediste se agotó mientras pagabas. Te hemos devuelto el importe completo, {amount}, por el mismo medio de pago. Puede tardar unos días en verse en tu cuenta."
   },
+  "PackingSlip": {
+    "title": "Albarán",
+    "order": "Pedido {number}",
+    "date": "Fecha: {date}",
+    "shipTo": "Enviar a",
+    "quantity": "Cantidad",
+    "item": "Artículo",
+    "sku": "Referencia",
+    "packaging": "Packaging",
+    "thanks": "Gracias por tu pedido."
+  },
   "Pages": {
     "letters": "Índice por letra",
     "otherLetters": "Otros",

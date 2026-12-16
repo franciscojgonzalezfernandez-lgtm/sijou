@@ -363,6 +363,17 @@
     "orderCancelledHeading": "We are sorry: your order sold out",
     "orderCancelledIntro": "What you ordered sold out while you were paying. We have refunded the full amount, {amount}, to the same payment method. It can take a few days to show in your account."
   },
+  "PackingSlip": {
+    "title": "Packing slip",
+    "order": "Order {number}",
+    "date": "Date: {date}",
+    "shipTo": "Ship to",
+    "quantity": "Quantity",
+    "item": "Item",
+    "sku": "Reference",
+    "packaging": "Packaging",
+    "thanks": "Thank you for your order."
+  },
   "Pages": {
     "letters": "Index by letter",
     "otherLetters": "Other",

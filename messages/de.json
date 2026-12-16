@@ -363,6 +363,17 @@
     "orderCancelledHeading": "Es tut uns leid: Deine Bestellung ist ausverkauft",
     "orderCancelledIntro": "Was du bestellt hast, war während des Bezahlens ausverkauft. Wir haben dir den gesamten Betrag, {amount}, über dasselbe Zahlungsmittel zurückerstattet. Es kann einige Tage dauern, bis er auf deinem Konto erscheint."
   },
+  "PackingSlip": {
+    "title": "Lieferschein",
+    "order": "Bestellung {number}",
+    "date": "Datum: {date}",
+    "shipTo": "Lieferadresse",
+    "quantity": "Menge",
+    "item": "Artikel",
+    "sku": "Artikelnummer",
+    "packaging": "Verpackung",
+    "thanks": "Vielen Dank für deine Bestellung."
+  },
   "Pages": {
     "letters": "Buchstabenindex",
     "otherLetters": "Weitere",

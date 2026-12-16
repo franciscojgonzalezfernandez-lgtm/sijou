@@ -12,6 +12,7 @@ import {
   useToken,
 } from "./catalog-helpers";
 import { expect, expectAccessible, test, visit } from "./fixtures";
+import { manageOrder } from "./order-management";
 
 // F-032: the checkout, against Stripe's test mode (constitution V). Needs the seeded test admin
 // (it makes its own products) and the sandbox keys; without them the payment tests skip.
@@ -138,6 +139,15 @@ async function payWithTestCard(page: Page) {
   await cardNumber.fill("4242 4242 4242 4242");
   await form.getByRole("textbox", { name: "Fecha de expiración" }).fill("12 / 34");
   await form.getByRole("textbox", { name: /CVC/ }).fill("123");
+  // With Link on, Stripe offers to save the details and, depending on where the browser is (the
+  // CI runners), ticks it by itself; ticked, it asks for a phone number before paying.
+  const saveWithLink = form.getByRole("checkbox", { name: /Link/ });
+  if ((await saveWithLink.count()) > 0 && (await saveWithLink.first().isChecked())) {
+    // Like the button below, it can sit outside what the iframe shows: the keyboard reaches it.
+    await saveWithLink.first().focus();
+    await saveWithLink.first().press("Space");
+    await expect(saveWithLink.first()).not.toBeChecked();
+  }
   // On a phone the button can sit below what the iframe shows: the keyboard reaches it anyway.
   const submit = form.getByTestId("hosted-payment-submit-button");
   await submit.focus();
@@ -248,6 +258,11 @@ test.describe("F-032 checkout", () => {
           `/api/lots?where[variant][equals]=${cream.variantId}&depth=0`,
         );
         expect(lots.docs.reduce((sum, lot) => sum + lot.quantityAvailable, 0)).toBe(3);
+      });
+
+      await test.step("F-040: the admin prepares, ships and delivers the order", async () => {
+        const number = await page.locator("[data-order-number]").getAttribute("data-order-number");
+        await manageOrder(page, number!, cream.name.es, email!);
       });
 
       // F-033 CA-9: the cart is empty after the payment.
