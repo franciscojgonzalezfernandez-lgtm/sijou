@@ -192,6 +192,7 @@ export async function sitemapPages(): Promise<SitemapPage[]> {
       ),
       lastmod: null,
     },
+    { paths: inEvery((locale) => getPathname({ locale, href: "/contact" })), lastmod: null },
     ...categoryPages,
     ...collectionPages,
     ...productPages,

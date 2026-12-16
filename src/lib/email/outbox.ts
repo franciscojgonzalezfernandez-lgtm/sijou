@@ -11,6 +11,7 @@ import {
   retentionCutoff,
   type SendResult,
   type TemplateId,
+  replyToFor,
 } from "@/domain/email/outbox";
 import { resolveSettings, isValidEmail, type Settings } from "@/domain/settings/settings";
 import { renderEmail, type RenderedEmail } from "@/emails/render";
@@ -167,7 +168,7 @@ export async function processOutbox(
       outcome = await provider.send({
         id: Number(row.id),
         from,
-        replyTo: settings.contactEmail,
+        replyTo: replyToFor(row.template, row.data, settings.contactEmail),
         to: row.to,
         ...rendered,
       });

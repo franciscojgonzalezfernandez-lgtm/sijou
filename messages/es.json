@@ -181,7 +181,8 @@
   "Footer": {
     "contact": "Contacto",
     "copyright": "© {year} {name}",
-    "pages": "Información"
+    "pages": "Información",
+    "contactForm": "Escríbenos"
   },
   "SearchForm": {
     "label": "Buscar en la tienda",
@@ -377,7 +378,10 @@
     "deliveredHeadingName": "{name}, tu pedido ha llegado",
     "deliveredIntro": "Tu pedido {number} consta como entregado. Esperamos que lo disfrutes.",
     "deliveredOpinion": "Nos encantaría saber qué te ha parecido. Solo tienes que responder a este email: lo leemos todo.",
-    "deliveredThanks": "Gracias por comprar en {store}."
+    "deliveredThanks": "Gracias por comprar en {store}.",
+    "contactSubject": "Hemos recibido tu mensaje · {store}",
+    "contactHeading": "Gracias por escribirnos",
+    "contactBody": "Hemos recibido tu mensaje y te responderemos lo antes posible."
   },
   "PackingSlip": {
     "title": "Albarán",
@@ -433,5 +437,38 @@
     "foundIn": "Lo encontrarás en:",
     "glossaryEmpty": "Todavía no hay ingredientes en el glosario.",
     "glossaryDescription": "Los ingredientes de nuestra cosmética natural: qué son, para qué sirven y en qué productos los encontrarás."
+  },
+  "Contact": {
+    "metaTitle": "Contacto",
+    "metaDescription": "Escríbenos: te responderemos lo antes posible.",
+    "title": "Contacto",
+    "intro": "¿Tienes una pregunta sobre un pedido o un producto? Escríbenos y te responderemos lo antes posible.",
+    "emailUs": "También puedes escribirnos a <link>{email}</link>.",
+    "name": "Nombre",
+    "email": "Email",
+    "order": "Número de pedido (opcional)",
+    "subject": "Asunto",
+    "chooseSubject": "Elige un asunto",
+    "message": "Mensaje",
+    "honeypot": "No rellenes este campo",
+    "privacy": "Usamos tus datos solo para responderte. No guardamos tu mensaje más allá del registro de emails enviados.",
+    "send": "Enviar mensaje",
+    "sending": "Enviando…",
+    "sent": "Mensaje enviado. Te hemos mandado un email de confirmación.",
+    "limited": "Has enviado varios mensajes seguidos. Inténtalo de nuevo dentro de una hora o escríbenos por email.",
+    "failed": "No hemos podido enviar el mensaje. Inténtalo de nuevo o escríbenos por email.",
+    "errorSummary": "Revisa {count, plural, one {# campo} other {# campos}}:",
+    "errors": {
+      "required": "Este campo es obligatorio.",
+      "invalid": "Revisa este dato: no parece válido.",
+      "tooLong": "Es demasiado largo.",
+      "tooShort": "Escribe al menos 10 caracteres."
+    },
+    "subjects": {
+      "order": "Un pedido",
+      "product": "Un producto",
+      "shipping": "Envíos y devoluciones",
+      "other": "Otra consulta"
+    }
   }
 }

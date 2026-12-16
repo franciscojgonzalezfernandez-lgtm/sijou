@@ -724,7 +724,14 @@ export interface Email {
   status: 'pending' | 'sending' | 'sent' | 'captured' | 'failed' | 'bounced';
   subject?: string | null;
   template:
-    'test' | 'admin-password-reset' | 'order-confirmation' | 'order-new-admin' | 'order-shipped' | 'order-delivered';
+    | 'test'
+    | 'admin-password-reset'
+    | 'contact-message'
+    | 'contact-received'
+    | 'order-confirmation'
+    | 'order-new-admin'
+    | 'order-shipped'
+    | 'order-delivered';
   locale: 'es' | 'en' | 'de';
   attempts: number;
   nextAttemptAt?: string | null;
