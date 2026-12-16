@@ -55,6 +55,11 @@ export async function SiteFooter({
                 {settings.impressumAddress}
               </address>
             )}
+            <p>
+              <Link variant="nav" href="/contact">
+                {t("contactForm")}
+              </Link>
+            </p>
             {settings.contactEmail && (
               <p>
                 <a

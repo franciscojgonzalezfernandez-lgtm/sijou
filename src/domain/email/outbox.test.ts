@@ -11,10 +11,22 @@ import {
   resendKey,
   retentionCutoff,
   retryDelay,
+  replyToFor,
 } from "./outbox";
 
 const now = new Date("2026-12-06T12:00:00Z");
 const MIN = 60_000;
+
+describe("replyToFor (F-052 D-7)", () => {
+  it("answers a contact message to the customer and the rest to the shop", () => {
+    expect(replyToFor("contact-message", { email: "ana@example.com" }, "hola@sijou.ch")).toBe(
+      "ana@example.com",
+    );
+    expect(replyToFor("contact-message", { email: "" }, "hola@sijou.ch")).toBe("hola@sijou.ch");
+    expect(replyToFor("contact-message", null, null)).toBeNull();
+    expect(replyToFor("test", { email: "ana@example.com" }, "hola@sijou.ch")).toBe("hola@sijou.ch");
+  });
+});
 
 describe("retryDelay (CA-3)", () => {
   it("CA-3: waits longer after each failure, and gives up after the fifth retry", () => {

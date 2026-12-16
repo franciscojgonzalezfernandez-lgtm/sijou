@@ -70,6 +70,10 @@ const FIXED_PATHS = [
   "/en/offers",
   "/de/angebote",
   "/es/ofertas",
+  // F-052
+  "/en/contact",
+  "/de/kontakt",
+  "/es/contacto",
 ];
 const NOINDEX_PATHS = [
   "/en/search",

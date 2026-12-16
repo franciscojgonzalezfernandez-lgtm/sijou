@@ -2,6 +2,7 @@ import { Button, Column, Heading, Img, Row, Text } from "@react-email/components
 import { createTranslator } from "next-intl";
 import type { ReactElement, ReactNode } from "react";
 
+import { SUBJECTS, type Subject } from "@/domain/contact/form";
 import type { TemplateId } from "@/domain/email/outbox";
 import { EMAIL_IMAGE_SHOWN } from "@/domain/products/images";
 import type { Settings } from "@/domain/settings/settings";
@@ -522,9 +523,84 @@ function orderDelivered({ locale, settings, data }: TemplateContext): ComposedEm
   };
 }
 
+const str = (value: unknown) => (typeof value === "string" ? value : "");
+const pre = { ...paragraph, whiteSpace: "pre-line" as const };
+
+/** F-052 CA-4: what a customer wrote, for the shop. In Spanish, like the panel. */
+function contactMessage({ settings, data }: TemplateContext): ComposedEmail {
+  const t = createTranslator({ locale: "es", messages: es, namespace: "Contact" });
+  const subjectKey = str(data.subject);
+  const topic = SUBJECTS.includes(subjectKey as Subject)
+    ? t(`subjects.${subjectKey as Subject}`)
+    : "";
+  const subject = `Consulta desde la web: ${topic} · ${str(data.name)}`;
+  const language = { es: "español", en: "inglés", de: "alemán" }[str(data.locale) as Locale] ?? "";
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang="es"
+        title={subject}
+        preview={str(data.message).slice(0, 120)}
+        texts={{
+          brand: "Sijôu",
+          footerWhy: `Este mensaje llegó desde el formulario de contacto de ${settings.storeName}.`,
+          footerContact: "Pulsa «Responder» para contestar directamente al cliente.",
+        }}
+        address={null}
+      >
+        <Heading as="h1" style={heading}>
+          {topic}
+        </Heading>
+        <Text style={paragraph}>
+          De: {str(data.name)} ({str(data.email)})
+          <br />
+          Idioma: {language}
+          {str(data.order) && (
+            <>
+              <br />
+              Pedido: {str(data.order)}
+            </>
+          )}
+        </Text>
+        <Text style={pre}>{str(data.message)}</Text>
+      </EmailLayout>
+    ),
+  };
+}
+
+/**
+ * F-052 CA-4: the customer's acknowledgement, in their language. It never repeats what was
+ * written, not even the name: anyone can type any address in the form, and the shop must not
+ * relay their text.
+ */
+function contactReceived({ locale, settings }: TemplateContext): ComposedEmail {
+  const t = translator(locale);
+  const subject = t("contactSubject", { store: settings.storeName });
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang={locale}
+        title={subject}
+        preview={t("contactBody")}
+        texts={layoutTexts(locale, settings)}
+        address={settings.impressumAddress}
+      >
+        <Heading as="h1" style={heading}>
+          {t("contactHeading")}
+        </Heading>
+        <Text style={paragraph}>{t("contactBody")}</Text>
+      </EmailLayout>
+    ),
+  };
+}
+
 export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => ComposedEmail> = {
   test: testEmail,
   "admin-password-reset": adminPasswordReset,
+  "contact-message": contactMessage,
+  "contact-received": contactReceived,
   "order-confirmation": orderConfirmation,
   "order-new-admin": orderNewAdmin,
   "order-shipped": orderShipped,
