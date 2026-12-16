@@ -15,6 +15,7 @@ import type { CollectionConfig, PayloadRequest } from "payload";
 
 import { AccessibleNameFeature } from "@/components/admin/lexical-accessible-name/server";
 import { imageIds, internalLinks, LINKABLE } from "@/domain/pages/content";
+import { LEGAL_KINDS, LEGAL_LABELS, legalConflict, type LegalKind } from "@/domain/pages/legal";
 import {
   PAGE_KIND_LABELS,
   PAGE_KINDS,
@@ -96,6 +97,28 @@ export async function brokenLinks(texts: unknown[], req: PayloadRequest): Promis
   return notices.flat();
 }
 
+/** D-2: another published page of the same legal kind. */
+async function legalConflicts(doc: Data, req: PayloadRequest): Promise<string[]> {
+  if (doc.kind !== "legal" || typeof doc.legal !== "string") return [];
+  const { docs } = await req.payload.db.find<Data>({
+    collection: "pages",
+    where: {
+      and: [
+        { kind: { equals: "legal" } },
+        { legal: { equals: doc.legal } },
+        { status: { equals: "published" } },
+        { id: { not_equals: doc.id } },
+      ],
+    },
+    locale: "es",
+    limit: 1,
+    req,
+  });
+  return docs.map((other) =>
+    legalConflict(doc.legal as LegalKind, typeof other.name === "string" ? other.name : "otra"),
+  );
+}
+
 async function checkPage(doc: Data, req: PayloadRequest): Promise<Check> {
   const questions = doc.kind === "faq" ? rows(doc.questions) : [];
   const texts = [
@@ -114,7 +137,10 @@ async function checkPage(doc: Data, req: PayloadRequest): Promise<Check> {
       content: doc.content as PageInput["content"],
       questions,
       imageAlts: photos.map((photo) => photo.alt as PageInput["imageAlts"][number]),
-    }),
+      legal: doc.legal,
+      legalVersion: doc.legalVersion,
+      legalDate: doc.legalDate,
+    }).concat(await legalConflicts(doc, req)),
     notices: await brokenLinks(texts, req),
   };
 }
@@ -173,6 +199,40 @@ export const Pages: CollectionConfig = {
         position: "sidebar",
         description: "El glosario muestra los «Ingredientes» publicados.",
         components: { Field: "/components/admin/NativeSelect#NativeSelect" },
+      },
+    },
+    // F-053: which legal page this is, and the version customers accept.
+    {
+      name: "legal",
+      type: "select",
+      label: "Página legal",
+      options: LEGAL_KINDS.map((value) => ({ value, label: LEGAL_LABELS[value] })),
+      admin: {
+        position: "sidebar",
+        condition: (data) => (data as Data).kind === "legal",
+        description: "Solo puede haber una publicada de cada tipo. Va siempre en el pie.",
+        components: { Field: "/components/admin/NativeSelect#NativeSelect" },
+      },
+    },
+    {
+      name: "legalVersion",
+      type: "text",
+      label: "Versión",
+      admin: {
+        position: "sidebar",
+        condition: (data) => (data as Data).kind === "legal",
+        description:
+          "Por ejemplo «2027-1». Cámbiala con cada texto nuevo: los pedidos guardan la de las condiciones.",
+      },
+    },
+    {
+      name: "legalDate",
+      type: "date",
+      label: "En vigor desde",
+      admin: {
+        position: "sidebar",
+        condition: (data) => (data as Data).kind === "legal",
+        date: { pickerAppearance: "dayOnly", displayFormat: "dd/MM/yyyy" },
       },
     },
     {

@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 
 import { OrderSummary } from "@/components/checkout/order-summary";
+import { CheckoutLegalNotice } from "@/components/pages/legal";
 import { StripeCheckout } from "@/components/checkout/stripe-checkout";
 import { PageShell } from "@/components/shell/page-shell";
 import { Link } from "@/components/ui/link";
@@ -65,6 +66,7 @@ export default async function CheckoutPage({ params }: PageProps<"/[locale]/chec
             <h2 id="checkout-payment" className="type-subtitle text-brand">
               {t("paymentTitle")}
             </h2>
+            <CheckoutLegalNotice locale={locale} />
             <noscript>
               <p className="type-body font-semibold">{t("needsJavaScript")}</p>
             </noscript>
