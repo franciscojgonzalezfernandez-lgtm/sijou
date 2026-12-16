@@ -73,14 +73,15 @@ export default buildConfig({
     Promotions,
     DiscountCodes,
     DiscountCodeUses,
-    Pages,
-    Ingredients,
     Media,
     Users,
     AuditLog,
     SlugHistory,
     Emails,
     Orders,
+    // Shop content (F-050): listed last so the admin menu keeps its group order (F-019).
+    Pages,
+    Ingredients,
   ],
   // F-006: every email goes through the outbox (ADR-07).
   email: outboxEmailAdapter,

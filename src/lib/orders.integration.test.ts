@@ -507,4 +507,81 @@ describe.runIf(url)("orders from Stripe events in Postgres (F-033)", () => {
     expect(bare.paymentMethod ?? null).toBeNull();
     expect(bare.status).toBe("paid");
   });
+  it("F-041 CA-3, CA-6, CA-7: the order gets its secret link, each line its photo and each email its order", async () => {
+    const withPhoto = await stocked(2);
+    const plain = await stocked(2);
+    // The product's gallery: two photos, the first one with the email size.
+    const { rows: media } = await payload.db.drizzle.execute<{ id: number }>(sql`
+      INSERT INTO media (filename, url, sizes_email_url, updated_at, created_at)
+      VALUES
+        (${`${tag}-first.webp`}, '/api/media/file/first.webp', '/api/media/file/first-192x192.jpg',
+         now(), now()),
+        (${`${tag}-second.webp`}, '/api/media/file/second.webp',
+         '/api/media/file/second-192x192.jpg', now(), now())
+      RETURNING id`);
+    const [firstPhoto, secondPhoto] = media.map((row) => Number(row.id));
+    await payload.db.drizzle.execute(sql`
+      INSERT INTO products_gallery (_order, _parent_id, id, image_id)
+      SELECT position, variants.product_id, ${tag} || '-' || position, image
+      FROM variants,
+           (VALUES (1, ${firstPhoto}::int), (2, ${secondPhoto}::int)) AS photo(position, image)
+      WHERE variants.id = ${withPhoto.id}`);
+
+    const entry = paid([
+      { variant: withPhoto.id, unit: 1000, quantity: 1 },
+      { variant: plain.id, unit: 500, quantity: 1 },
+    ]);
+    const outcome = await handleStripeEvent(payload, eventOf(entry), stripeFor(entry).api);
+    if (outcome.result !== "created") throw new Error(outcome.result);
+
+    const order = await orderRow(entry.session.id);
+    const token = String(order?.access_token);
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const lines = await linesOf(order?.id);
+    expect(lines.map((line) => line.image_id)).toEqual([firstPhoto, null]);
+
+    const { rows: emails } = await payload.db.drizzle.execute<{
+      template: string;
+      order_id: number;
+      data: {
+        myOrdersUrl?: string;
+        adminUrl?: string;
+        lines?: { image?: string | null }[];
+      };
+    }>(sql`SELECT template, order_id, data FROM emails WHERE order_id = ${outcome.orderId}
+           ORDER BY id`);
+    expect(emails.map((email) => email.template)).toEqual([
+      "order-confirmation",
+      "order-new-admin",
+    ]);
+    const data = emails[0]!.data;
+    expect(data.myOrdersUrl).toBe(`${siteOrigin()}/de/meine-bestellungen/${token}`);
+    expect(data.adminUrl).toBe(`${siteOrigin()}/admin/collections/orders/${outcome.orderId}`);
+    expect(data.lines?.map((line) => line.image)).toEqual([
+      `${siteOrigin()}/api/media/file/first-192x192.jpg`,
+      null,
+    ]);
+
+    // The secret never leaves through the orders API, not even for an admin.
+    const doc = await payload.findByID({
+      collection: "orders",
+      id: outcome.orderId,
+      depth: 0,
+      overrideAccess: false,
+      user: { ...admin, collection: "users" },
+    });
+    expect((doc as unknown as Record<string, unknown>).accessToken).toBeUndefined();
+
+    // Two orders never share a secret.
+    const again = paid([{ variant: plain.id, unit: 500, quantity: 1 }]);
+    await handleStripeEvent(payload, eventOf(again), stripeFor(again).api);
+    expect(String((await orderRow(again.session.id))?.access_token)).not.toBe(token);
+
+    await payload.db.drizzle.execute(
+      sql`DELETE FROM products_gallery WHERE image_id IN (${firstPhoto}, ${secondPhoto})`,
+    );
+    await payload.db.drizzle.execute(
+      sql`DELETE FROM media WHERE id IN (${firstPhoto}, ${secondPhoto})`,
+    );
+  });
 });

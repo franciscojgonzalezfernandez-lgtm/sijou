@@ -264,8 +264,14 @@ export async function getPageLinks(locale: Locale): Promise<PageLink[]> {
   "use cache";
   cacheTag(CATALOG_TAG);
   cacheLife("max");
+  return readPageLinks(await getPayload({ config }), locale);
+}
 
-  const payload = await getPayload({ config });
+/**
+ * The same, uncached, for other cached functions (the menu): a cached function called inside
+ * another and also on its own makes Next miss its cache when it renders the page again.
+ */
+export async function readPageLinks(payload: Payload, locale: Locale): Promise<PageLink[]> {
   const { docs } = await payload.find({
     collection: "pages",
     locale,

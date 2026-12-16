@@ -25,7 +25,7 @@ import { responsiveImage, type ResponsiveImage } from "@/domain/products/images"
 import { locales, type Locale } from "@/i18n/locales";
 import type { Media } from "@/payload-types";
 
-import { getPageLinks } from "./pages";
+import { readPageLinks } from "./pages";
 
 interface Taxonomy {
   name: string;
@@ -257,7 +257,7 @@ export async function getMenu(locale: Locale): Promise<Menu> {
 
   const payload = await getPayload({ config });
   const [pages, tree, { docs }] = await Promise.all([
-    getPageLinks(locale),
+    readPageLinks(payload, locale),
     categoryTree(payload),
     payload.find({
       collection: "product-collections",

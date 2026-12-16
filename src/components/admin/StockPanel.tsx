@@ -5,21 +5,29 @@ import type { UIFieldClientComponent } from "payload";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { zurichToUtc } from "@/domain/catalog/zurich-time";
+import { type Lot, zurichToday } from "@/domain/stock/lots";
 import {
-  availableStock,
-  expiredStock,
-  isExpired,
-  type Lot,
-  zurichToday,
-} from "@/domain/stock/lots";
+  defaultLot,
+  defaultReason,
+  type Direction,
+  lotTone,
+  type Move,
+  moveErrors,
+  moveReasons,
+  moveRequest,
+  NEW_LOT,
+  stockSummary,
+  stockTone,
+} from "@/domain/stock/move";
 import {
   type FieldError,
-  MANUAL_REASONS,
   REASONS,
   REFERENCES,
   type Reason,
   type Reference,
 } from "@/domain/stock/movements";
+
+import { AdminIcon } from "./icons";
 
 interface PanelLot extends Lot {
   quantityInitial: number;
@@ -123,8 +131,25 @@ function Field({ id, label, error, required, hint, onEnter: action, children }: 
 
 type Errors = Record<string, string>;
 
-const toErrors = (list: FieldError[] | undefined): Errors =>
-  Object.fromEntries((list ?? []).map((e) => [e.path, e.message]));
+interface Thresholds {
+  lowStock: number;
+  expiryWarningDays: number;
+}
+
+/** Until the endpoint answers: the defaults of Configuración (F-018). */
+const DEFAULT_THRESHOLDS: Thresholds = { lowStock: 5, expiryWarningDays: 30 };
+
+const EMPTY_MOVE: Move = {
+  direction: "add",
+  lot: NEW_LOT,
+  quantity: "",
+  code: "",
+  expiresAt: "",
+  reason: defaultReason("add"),
+  comment: "",
+};
+
+const TONE = { out: "bad", low: "warn", ok: "ok" } as const;
 
 /** Our own forms live inside Payload's document form: Enter must not save the variant. */
 function onEnter(action: () => void) {
@@ -137,9 +162,9 @@ function onEnter(action: () => void) {
 }
 
 /**
- * The Stock block of a variant (F-013 CA-7): total, lots in FEFO order, registering a lot (HU-1),
- * manual adjustments (HU-2, CA-4) and the filterable history (HU-3). Every write goes through the
- * stock endpoints, which run in a transaction and record the movement.
+ * The Stock block of a variant (F-013 CA-7, F-019): coloured totals, lots in FEFO order with
+ * one-click add/remove, one «Mover stock» form and the filterable history (F-013 HU-3). Every
+ * write goes through the F-013 stock endpoints, which run in a transaction and log the movement.
  */
 export const StockPanel: UIFieldClientComponent = () => {
   const { id } = useDocumentInfo();
@@ -149,16 +174,14 @@ export const StockPanel: UIFieldClientComponent = () => {
   const variantId = typeof id === "number" ? id : Number(id);
 
   const [lots, setLots] = useState<PanelLot[] | null>(null);
+  const [thresholds, setThresholds] = useState<Thresholds>(DEFAULT_THRESHOLDS);
   const [history, setHistory] = useState<Page | null>(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const [entry, setEntry] = useState({ code: "", quantity: "", expiresAt: "" });
-  const [entryErrors, setEntryErrors] = useState<Errors>({});
+  const [move, setMove] = useState<Move>(EMPTY_MOVE);
+  const [errors, setErrors] = useState<Errors>({});
   const [confirmExpired, setConfirmExpired] = useState(false);
-
-  const [adjustment, setAdjustment] = useState({ lot: "", delta: "", reason: "", comment: "" });
-  const [adjustErrors, setAdjustErrors] = useState<Errors>({});
 
   const [filters, setFilters] = useState({ lot: "", reason: "", from: "", to: "" });
   const [page, setPage] = useState(1);
@@ -166,22 +189,32 @@ export const StockPanel: UIFieldClientComponent = () => {
   const [version, setVersion] = useState(0);
   const valid = Number.isFinite(variantId);
 
-  /** The form whose first invalid field gets focus once the errors are on screen. */
-  const pendingFocus = useRef<string | null>(null);
+  /** After render: focus this element, or the first invalid field inside it. */
+  const pendingFocus = useRef<{ id: string; firstError: boolean } | null>(null);
   useEffect(() => {
-    const fieldset = pendingFocus.current;
-    if (!fieldset) return;
+    const target = pendingFocus.current;
+    if (!target) return;
     pendingFocus.current = null;
-    document.getElementById(fieldset)?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    const element = document.getElementById(target.id);
+    const focus = target.firstError
+      ? element?.querySelector<HTMLElement>('[aria-invalid="true"]')
+      : element;
+    focus?.focus();
   });
 
   useEffect(() => {
     if (!valid) return;
     let live = true;
     void fetch(`${api}/lots/of/${variantId}`, { credentials: "include" })
-      .then((response) => (response.ok ? (response.json() as Promise<{ lots: PanelLot[] }>) : null))
+      .then((response) =>
+        response.ok
+          ? (response.json() as Promise<{ lots: PanelLot[]; thresholds?: Thresholds }>)
+          : null,
+      )
       .then((json) => {
-        if (live && json) setLots(json.lots);
+        if (!live || !json) return;
+        setLots(json.lots);
+        if (json.thresholds) setThresholds(json.thresholds);
       });
     return () => {
       live = false;
@@ -226,23 +259,45 @@ export const StockPanel: UIFieldClientComponent = () => {
   }
 
   const today = zurichToday();
-  const focusFirstError = (fieldset: string) => {
-    pendingFocus.current = fieldset;
-  };
+  const formId = `${uid}-move`;
+  const quantityId = `${uid}-quantity`;
+  const newLot = move.lot === NEW_LOT;
+  const canRemove = Boolean(lots?.some((lot) => lot.quantityAvailable > 0));
+  const reasons = moveReasons(move.direction, newLot);
+  const summary = stockSummary(lots ?? [], today, thresholds.expiryWarningDays);
+  const codeOf = (lotId: string) => lots?.find((l) => String(l.id) === lotId)?.code ?? "";
 
-  async function post(path: string, data: unknown) {
-    const response = await fetch(`${api}/lots${path}`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
+  /** Puts the form in a mode (and optionally on a lot), keeping the typed quantity. */
+  function choose(direction: Direction, lot?: string) {
+    setMove({
+      ...EMPTY_MOVE,
+      quantity: move.quantity,
+      direction,
+      lot: lot ?? defaultLot(direction, lots ?? [], today),
+      reason: defaultReason(direction),
     });
-    const json = (await response.json().catch(() => ({}))) as { errors?: FieldError[] };
-    return { ok: response.ok, errors: json.errors };
+    setErrors({});
+    setConfirmExpired(false);
   }
 
-  async function register() {
-    const expired = entry.expiresAt !== "" && entry.expiresAt < today;
+  function fromRow(direction: Direction, lotId: number) {
+    choose(direction, String(lotId));
+    pendingFocus.current = { id: quantityId, firstError: false };
+  }
+
+  function refuse(list: Errors, message: string) {
+    setErrors(list);
+    setStatus(message);
+    pendingFocus.current = { id: formId, firstError: true };
+  }
+
+  async function save() {
+    const expired = newLot && move.expiresAt !== "" && move.expiresAt < today;
+    const request = moveRequest(move, variantId);
+    if (!request.ok) {
+      refuse(moveErrors(request.errors), "No se ha guardado: revisa los campos marcados.");
+      return;
+    }
     if (expired && !confirmExpired) {
       setConfirmExpired(true);
       setStatus(
@@ -251,71 +306,82 @@ export const StockPanel: UIFieldClientComponent = () => {
       return;
     }
     setBusy(true);
-    const result = await post("/receive", {
-      variant: variantId,
-      code: entry.code,
-      quantity: entry.quantity === "" ? null : Number(entry.quantity),
-      expiresAt: entry.expiresAt,
+    const response = await fetch(`${api}/lots${request.path}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request.body),
     });
+    const json = (await response.json().catch(() => ({}))) as { errors?: FieldError[] };
     setBusy(false);
-    if (!result.ok) {
-      setEntryErrors(toErrors(result.errors));
-      setStatus("No se ha registrado el lote: revisa los campos marcados.");
-      focusFirstError(`${uid}-entry`);
+    if (!response.ok) {
+      refuse(moveErrors(json.errors), "No se ha guardado: revisa los campos marcados.");
       return;
     }
-    setStatus(
-      `Lote ${entry.code.trim()} registrado con ${units(Number(entry.quantity))}${
-        expired ? ", caducado: no se venderá" : ""
-      }.`,
-    );
-    setEntry({ code: "", quantity: "", expiresAt: "" });
-    setEntryErrors({});
+    const quantity = Number(move.quantity);
+    if (newLot) {
+      setStatus(
+        `Lote ${move.code.trim()} registrado con ${units(quantity)}${
+          expired ? ", caducado: no se venderá" : ""
+        }.`,
+      );
+      setMove(EMPTY_MOVE);
+    } else {
+      const code = codeOf(move.lot);
+      setStatus(
+        move.direction === "add"
+          ? `Añadidas ${units(quantity)} al lote ${code}.`
+          : `Quitadas ${units(quantity)} del lote ${code}.`,
+      );
+      setMove({ ...move, quantity: "", comment: "", reason: defaultReason(move.direction) });
+    }
+    setErrors({});
     setConfirmExpired(false);
     setVersion((v) => v + 1);
   }
 
-  async function adjust() {
-    if (!adjustment.lot) {
-      setAdjustErrors({ lot: "Elige el lote." });
-      setStatus("No se ha guardado el ajuste: revisa los campos marcados.");
-      focusFirstError(`${uid}-adjust`);
-      return;
-    }
-    setBusy(true);
-    const result = await post(`/${adjustment.lot}/adjust`, {
-      delta: adjustment.delta === "" ? null : Number(adjustment.delta),
-      reason: adjustment.reason,
-      comment: adjustment.comment,
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setAdjustErrors(toErrors(result.errors));
-      setStatus("No se ha guardado el ajuste: revisa los campos marcados.");
-      focusFirstError(`${uid}-adjust`);
-      return;
-    }
-    const code = lots?.find((l) => String(l.id) === adjustment.lot)?.code ?? "";
-    setStatus(`Ajuste guardado: ${signed(Number(adjustment.delta))} en el lote ${code}.`);
-    setAdjustment({ lot: adjustment.lot, delta: "", reason: "", comment: "" });
-    setAdjustErrors({});
-    setVersion((v) => v + 1);
-  }
-
-  const onRegister = () => void register();
-  const onAdjust = () => void adjust();
+  const onSave = () => void save();
   const ignoreEnter = () => undefined;
-
-  const available = lots ? availableStock(lots, today) : 0;
-  const expired = lots ? expiredStock(lots, today) : 0;
+  const availableTone = TONE[stockTone(summary.available, thresholds.lowStock)];
 
   return (
-    <section className="stock-panel" aria-labelledby={`${uid}-title`}>
+    <section className="stock-panel" aria-labelledby={`${uid}-title`} id="stock">
       <h3 id={`${uid}-title`}>Stock</h3>
-      <p className="stock-panel__summary">
-        Stock disponible: <strong>{lots ? available : "…"}</strong>
-        {expired > 0 && ` (+ ${units(expired)} caducadas, no se venden)`}
-      </p>
+
+      <ul className="stock-panel__kpis" aria-label="Resumen del stock">
+        <li className={`stock-kpi stock-kpi--${availableTone}`}>
+          <AdminIcon name="box" />
+          <span className="stock-kpi__value">{lots ? summary.available : "…"}</span>
+          <span className="stock-kpi__label">
+            Disponible
+            {availableTone === "bad" && " · Agotado"}
+            {availableTone === "warn" && " · Stock bajo"}
+          </span>
+        </li>
+        {summary.expired > 0 && (
+          <li className="stock-kpi stock-kpi--bad">
+            <AdminIcon name="alert" />
+            <span className="stock-kpi__value">{summary.expired}</span>
+            <span className="stock-kpi__label">Caducado, no se vende</span>
+          </li>
+        )}
+        {summary.soon > 0 && (
+          <li className="stock-kpi stock-kpi--warn">
+            <AdminIcon name="clock" />
+            <span className="stock-kpi__value">{summary.soon}</span>
+            <span className="stock-kpi__label">
+              Caduca en {thresholds.expiryWarningDays} días o menos
+            </span>
+          </li>
+        )}
+        <li className="stock-kpi stock-kpi--neutral">
+          <AdminIcon name="layers" />
+          <span className="stock-kpi__value">{lots ? summary.lots : "…"}</span>
+          <span className="stock-kpi__label">
+            {summary.lots === 1 ? "Lote" : "Lotes"} con unidades
+          </span>
+        </li>
+      </ul>
 
       <div role="status" className="stock-panel__status">
         {status}
@@ -331,57 +397,183 @@ export const StockPanel: UIFieldClientComponent = () => {
               <tr>
                 <th scope="col">Lote</th>
                 <th scope="col">Caducidad</th>
-                <th scope="col">Entrada</th>
                 <th scope="col">Disponible</th>
                 <th scope="col">Inicial</th>
+                <th scope="col">Entrada</th>
+                <th scope="col">Mover</th>
               </tr>
             </thead>
             <tbody>
-              {lots.map((lot) => (
-                <tr key={lot.id}>
-                  <th scope="row">{lot.code}</th>
-                  <td>
-                    {lot.expiresAt ? formatDay(lot.expiresAt) : "Sin caducidad"}
-                    {isExpired(lot, today) && (
-                      <strong className="stock-panel__expired"> Caducado</strong>
-                    )}
-                  </td>
-                  <td>{DATE_TIME.format(new Date(lot.receivedAt))}</td>
-                  <td>{lot.quantityAvailable}</td>
-                  <td>{lot.quantityInitial}</td>
-                </tr>
-              ))}
+              {lots.map((lot) => {
+                const tone = lotTone(lot, today, thresholds.expiryWarningDays);
+                return (
+                  <tr key={lot.id}>
+                    <th scope="row">{lot.code}</th>
+                    <td>
+                      {lot.expiresAt ? formatDay(lot.expiresAt) : "Sin caducidad"}
+                      {tone === "expired" && (
+                        <span className="stock-chip stock-chip--bad">
+                          <AdminIcon name="alert" />
+                          Caducado
+                        </span>
+                      )}
+                      {tone === "soon" && (
+                        <span className="stock-chip stock-chip--warn">
+                          <AdminIcon name="clock" />
+                          Caduca pronto
+                        </span>
+                      )}
+                    </td>
+                    <td>{lot.quantityAvailable}</td>
+                    <td>{lot.quantityInitial}</td>
+                    <td>{DATE_TIME.format(new Date(lot.receivedAt))}</td>
+                    <td>
+                      <span className="stock-panel__row-actions">
+                        <button
+                          type="button"
+                          className="stock-panel__icon-button stock-panel__icon-button--add"
+                          aria-label={`Añadir a ${lot.code}`}
+                          title={`Añadir a ${lot.code}`}
+                          onClick={() => fromRow("add", lot.id)}
+                        >
+                          <AdminIcon name="plus" />
+                        </button>
+                        <button
+                          type="button"
+                          className="stock-panel__icon-button stock-panel__icon-button--remove"
+                          aria-label={`Quitar de ${lot.code}`}
+                          title={`Quitar de ${lot.code}`}
+                          disabled={lot.quantityAvailable <= 0}
+                          onClick={() => fromRow("remove", lot.id)}
+                        >
+                          <AdminIcon name="minus" />
+                        </button>
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </Scroll>
       )}
 
-      <div className="stock-panel__forms">
-        <fieldset id={`${uid}-entry`}>
-          <legend>Registrar lote</legend>
-          <Field
-            id={`${uid}-code`}
-            onEnter={onRegister}
-            label="Código de lote"
-            required
-            error={entryErrors.code}
+      <fieldset id={formId} className={`stock-move stock-move--${move.direction}`}>
+        <legend>Mover stock</legend>
+        <fieldset className="stock-move__direction">
+          <legend>¿Qué quieres hacer?</legend>
+          <label className="stock-move__option stock-move__option--add">
+            <input
+              type="radio"
+              name={`${uid}-direction`}
+              value="add"
+              checked={move.direction === "add"}
+              onChange={() => choose("add")}
+            />
+            <AdminIcon name="plus" />
+            Añadir
+          </label>
+          <label
+            className={`stock-move__option stock-move__option--remove${
+              canRemove ? "" : "stock-move__option--disabled"
+            }`}
           >
+            <input
+              type="radio"
+              name={`${uid}-direction`}
+              value="remove"
+              checked={move.direction === "remove"}
+              disabled={!canRemove}
+              aria-describedby={canRemove ? undefined : `${uid}-no-stock`}
+              onChange={() => choose("remove")}
+            />
+            <AdminIcon name="minus" />
+            Quitar
+          </label>
+          {!canRemove && lots && (
+            <p id={`${uid}-no-stock`} className="stock-panel__hint">
+              Todavía no hay stock que quitar.
+            </p>
+          )}
+        </fieldset>
+
+        <div className="stock-move__fields">
+          <Field id={`${uid}-lot`} onEnter={onSave} label="Lote" required error={errors.lot}>
             {(props) => (
-              <input
+              <select
                 {...props}
-                type="text"
-                autoComplete="off"
-                value={entry.code}
-                onChange={(e) => setEntry({ ...entry, code: e.target.value })}
-              />
+                value={move.lot}
+                onChange={(e) => {
+                  setMove({ ...move, lot: e.target.value, reason: defaultReason(move.direction) });
+                  setConfirmExpired(false);
+                }}
+              >
+                {move.direction === "add" ? (
+                  <option value={NEW_LOT}>Lote nuevo</option>
+                ) : (
+                  <option value="">Elige un lote</option>
+                )}
+                {lots?.map((lot) => (
+                  <option
+                    key={lot.id}
+                    value={lot.id}
+                    disabled={move.direction === "remove" && lot.quantityAvailable <= 0}
+                  >
+                    {lot.code} ({units(lot.quantityAvailable)})
+                  </option>
+                ))}
+              </select>
             )}
           </Field>
+
+          {newLot && (
+            <>
+              <Field
+                id={`${uid}-code`}
+                onEnter={onSave}
+                label="Código de lote"
+                required
+                error={errors.code}
+              >
+                {(props) => (
+                  <input
+                    {...props}
+                    type="text"
+                    autoComplete="off"
+                    value={move.code}
+                    onChange={(e) => setMove({ ...move, code: e.target.value })}
+                  />
+                )}
+              </Field>
+              <Field
+                id={`${uid}-expires`}
+                onEnter={onSave}
+                label="Caducidad"
+                hint="Opcional. Se vende hasta ese día incluido."
+                error={errors.expiresAt}
+              >
+                {(props) => (
+                  <input
+                    {...props}
+                    type="date"
+                    value={move.expiresAt}
+                    onChange={(e) => {
+                      setMove({ ...move, expiresAt: e.target.value });
+                      setConfirmExpired(false);
+                    }}
+                  />
+                )}
+              </Field>
+            </>
+          )}
+
           <Field
-            id={`${uid}-quantity`}
-            onEnter={onRegister}
+            id={quantityId}
+            onEnter={onSave}
             label="Cantidad"
             required
-            error={entryErrors.quantity}
+            hint={move.direction === "add" ? "Unidades que entran." : "Unidades que salen."}
+            error={errors.quantity}
           >
             {(props) => (
               <input
@@ -390,131 +582,71 @@ export const StockPanel: UIFieldClientComponent = () => {
                 inputMode="numeric"
                 min={1}
                 step={1}
-                value={entry.quantity}
-                onChange={(e) => setEntry({ ...entry, quantity: e.target.value })}
+                value={move.quantity}
+                onChange={(e) => setMove({ ...move, quantity: e.target.value })}
               />
             )}
           </Field>
-          <Field
-            id={`${uid}-expires`}
-            onEnter={onRegister}
-            label="Caducidad"
-            hint="Opcional. Se vende hasta ese día incluido."
-            error={entryErrors.expiresAt}
-          >
-            {(props) => (
-              <input
-                {...props}
-                type="date"
-                value={entry.expiresAt}
-                onChange={(e) => {
-                  setEntry({ ...entry, expiresAt: e.target.value });
-                  setConfirmExpired(false);
-                }}
-              />
-            )}
-          </Field>
-          <button
-            type="button"
-            className="btn btn--style-secondary"
-            disabled={busy}
-            onClick={() => void register()}
-          >
-            {confirmExpired ? "Registrar igualmente" : "Registrar lote"}
-          </button>
-        </fieldset>
 
-        <fieldset id={`${uid}-adjust`} disabled={!lots?.length}>
-          <legend>Ajustar stock</legend>
-          <Field
-            id={`${uid}-lot`}
-            onEnter={onAdjust}
-            label="Lote"
-            required
-            error={adjustErrors.lot}
-          >
-            {(props) => (
-              <select
-                {...props}
-                value={adjustment.lot}
-                onChange={(e) => setAdjustment({ ...adjustment, lot: e.target.value })}
+          {!newLot && (
+            <>
+              <Field
+                id={`${uid}-reason`}
+                onEnter={onSave}
+                label="Motivo"
+                required
+                error={errors.reason}
               >
-                <option value="">Elige un lote</option>
-                {lots?.map((lot) => (
-                  <option key={lot.id} value={lot.id}>
-                    {lot.code} ({units(lot.quantityAvailable)})
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Field
-            id={`${uid}-delta`}
-            onEnter={onAdjust}
-            label="Cantidad"
-            required
-            hint="En positivo si entra, en negativo si sale (por ejemplo, -2)."
-            error={adjustErrors.delta}
-          >
-            {(props) => (
-              <input
-                {...props}
-                type="number"
-                step={1}
-                value={adjustment.delta}
-                onChange={(e) => setAdjustment({ ...adjustment, delta: e.target.value })}
-              />
-            )}
-          </Field>
-          <Field
-            id={`${uid}-reason`}
-            onEnter={onAdjust}
-            label="Motivo"
-            required
-            error={adjustErrors.reason}
-          >
-            {(props) => (
-              <select
-                {...props}
-                value={adjustment.reason}
-                onChange={(e) => setAdjustment({ ...adjustment, reason: e.target.value })}
+                {(props) => (
+                  <select
+                    {...props}
+                    value={move.reason}
+                    onChange={(e) => setMove({ ...move, reason: e.target.value })}
+                  >
+                    {move.direction === "remove" && <option value="">Elige un motivo</option>}
+                    {reasons.map((reason) => (
+                      <option key={reason} value={reason}>
+                        {REASONS[reason]}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              <Field
+                id={`${uid}-comment`}
+                onEnter={onSave}
+                label="Comentario"
+                required={move.reason === "other"}
+                hint="Obligatorio con el motivo «Otro»."
+                error={errors.comment}
               >
-                <option value="">Elige un motivo</option>
-                {MANUAL_REASONS.map((reason) => (
-                  <option key={reason} value={reason}>
-                    {REASONS[reason]}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Field
-            id={`${uid}-comment`}
-            onEnter={onAdjust}
-            label="Comentario"
-            required={adjustment.reason === "other"}
-            hint="Obligatorio con el motivo «Otro»."
-            error={adjustErrors.comment}
-          >
-            {(props) => (
-              <textarea
-                {...props}
-                rows={2}
-                value={adjustment.comment}
-                onChange={(e) => setAdjustment({ ...adjustment, comment: e.target.value })}
-              />
-            )}
-          </Field>
-          <button
-            type="button"
-            className="btn btn--style-secondary"
-            disabled={busy}
-            onClick={() => void adjust()}
-          >
-            Guardar ajuste
-          </button>
-        </fieldset>
-      </div>
+                {(props) => (
+                  <textarea
+                    {...props}
+                    rows={2}
+                    value={move.comment}
+                    onChange={(e) => setMove({ ...move, comment: e.target.value })}
+                  />
+                )}
+              </Field>
+            </>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="btn btn--style-primary stock-move__submit"
+          disabled={busy}
+          onClick={onSave}
+        >
+          <AdminIcon name={move.direction === "add" ? "plus" : "minus"} />
+          {confirmExpired
+            ? "Registrar igualmente"
+            : move.direction === "add"
+              ? "Añadir al stock"
+              : "Quitar del stock"}
+        </button>
+      </fieldset>
 
       <h4>Historial</h4>
       <fieldset className="stock-panel__filters">

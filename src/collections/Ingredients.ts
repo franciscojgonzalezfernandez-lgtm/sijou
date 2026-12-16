@@ -23,7 +23,7 @@ export const Ingredients: CollectionConfig = {
   labels: { singular: "Ingrediente", plural: "Ingredientes" },
   defaultSort: "name",
   admin: {
-    group: "Contenido",
+    group: "Tienda",
     useAsTitle: "name",
     defaultColumns: ["name", "inci", "status"],
     description: "Las entradas publicadas salen en la página de tipo «Glosario de ingredientes».",

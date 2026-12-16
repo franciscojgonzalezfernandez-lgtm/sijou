@@ -1,11 +1,12 @@
 /**
- * F-025 D-6: gives photos uploaded before F-025 their 1200×630 `og` size (`pnpm media:og`).
- * Idempotent: photos that already have it are skipped. Each one is uploaded again over itself,
- * so Payload regenerates every size from the original.
+ * Gives photos uploaded before a size existed that size (`pnpm media:sizes`): the 1200×630 `og`
+ * crop (F-025 D-6) and the square `email` JPEG of the order emails (F-041 D-10). Idempotent:
+ * photos that already have both are skipped. Each one is uploaded again over itself, so Payload
+ * regenerates every size from the original.
  */
 import { getPayload } from "payload";
 
-import { OG_SIZE_NAME } from "../src/domain/products/images";
+import { EMAIL_SIZE_NAME, OG_SIZE_NAME } from "../src/domain/products/images";
 import config from "../src/payload.config";
 
 const payload = await getPayload({ config });
@@ -14,7 +15,11 @@ const { docs } = await payload.find({
   collection: "media",
   depth: 0,
   pagination: false,
-  where: { [`sizes.${OG_SIZE_NAME}.url`]: { exists: false } },
+  where: {
+    or: [OG_SIZE_NAME, EMAIL_SIZE_NAME].map((size) => ({
+      [`sizes.${size}.url`]: { exists: false },
+    })),
+  },
 });
 
 let done = 0;
@@ -36,5 +41,5 @@ for (const doc of docs) {
   done += 1;
 }
 
-payload.logger.info(`Open Graph size added to ${done} of ${docs.length} photos without it`);
+payload.logger.info(`Missing sizes added to ${done} of ${docs.length} photos without them`);
 process.exit(0);

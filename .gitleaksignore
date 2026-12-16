@@ -1,2 +1,5 @@
 # Test fixture in F-006 (cron.test.ts), not a real secret; the value was replaced in a later commit.
 8b0d8fe0e91f26ada99b7aef7812c75c5449abf9:src/domain/email/cron.test.ts:generic-api-key:5
+# Made-up «Mis pedidos» link secrets in F-041 tests, not real ones; the values were replaced in the next commit.
+b12610c7acd364b8d2637a06b7dc3d6978f9c4fc:src/domain/orders/lifecycle-emails.test.ts:generic-api-key:18
+b12610c7acd364b8d2637a06b7dc3d6978f9c4fc:src/domain/observability/scrub.test.ts:generic-api-key:40
