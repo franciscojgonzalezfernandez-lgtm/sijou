@@ -55,7 +55,13 @@ export function oldSlugs(
   });
 }
 
-const TABLES = { product: "products", collection: "product_collections", page: "pages" } as const;
+const TABLES = {
+  product: "products",
+  collection: "product_collections",
+  page: "pages",
+  post: "posts",
+  topic: "post_topics",
+} as const;
 
 /** The current slug in `locale` of the product, collection or page an old `slug` belonged to. */
 export async function currentSlug(
@@ -92,6 +98,31 @@ export function pageExists(locale: Locale, slug: string): Promise<boolean> {
   return remembered(`page?${locale}/${slug}`, true, async () => {
     const { rowCount } = await db().query(
       `SELECT 1 FROM pages_locales l JOIN pages p ON p.id = l._parent_id
+       WHERE l._locale = $1 AND l.slug = $2 AND p.status = 'published' LIMIT 1`,
+      [locale, slug],
+    );
+    return (rowCount ?? 0) > 0;
+  });
+}
+
+/** F-051 CA-3: true when `slug` is an article the shop shows now (published, its date come). */
+export function postExists(locale: Locale, slug: string): Promise<boolean> {
+  return remembered(`post?${locale}/${slug}`, true, async () => {
+    const { rowCount } = await db().query(
+      `SELECT 1 FROM posts_locales l JOIN posts p ON p.id = l._parent_id
+       WHERE l._locale = $1 AND l.slug = $2 AND p.status = 'published'
+         AND (p.published_at IS NULL OR p.published_at <= now()) LIMIT 1`,
+      [locale, slug],
+    );
+    return (rowCount ?? 0) > 0;
+  });
+}
+
+/** F-051: true when `slug` is a published blog topic's slug now in `locale`. */
+export function topicExists(locale: Locale, slug: string): Promise<boolean> {
+  return remembered(`topic?${locale}/${slug}`, true, async () => {
+    const { rowCount } = await db().query(
+      `SELECT 1 FROM post_topics_locales l JOIN post_topics p ON p.id = l._parent_id
        WHERE l._locale = $1 AND l.slug = $2 AND p.status = 'published' LIMIT 1`,
       [locale, slug],
     );

@@ -17,7 +17,7 @@ const audit = auditHooks({
   label: (doc) => (typeof doc.name === "string" ? doc.name : `#${String(doc.id)}`),
 });
 
-/** Entries of the ingredient glossary (F-050 CA-5). F-051 adds the links to articles. */
+/** Entries of the ingredient glossary (F-050 CA-5), with their articles (F-051 D-6). */
 export const Ingredients: CollectionConfig = {
   slug: "ingredients",
   labels: { singular: "Ingrediente", plural: "Ingredientes" },
@@ -68,6 +68,15 @@ export const Ingredients: CollectionConfig = {
         description: "En la tienda solo se enlazan los publicados.",
         components: { Field: "/components/admin/OrderedRelationship#OrderedRelationship" },
       },
+    },
+    {
+      // F-051 D-6
+      name: "posts",
+      type: "relationship",
+      relationTo: "posts",
+      hasMany: true,
+      label: "Artículos del blog",
+      admin: { description: "En la tienda solo se enlazan los publicados." },
     },
   ],
   hooks: {

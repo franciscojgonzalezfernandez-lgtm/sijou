@@ -176,12 +176,14 @@
   "Menu": {
     "products": "Alle Produkte",
     "featured": "Highlights",
-    "offers": "Angebote"
+    "offers": "Angebote",
+    "blog": "Blog"
   },
   "Footer": {
     "contact": "Kontakt",
     "copyright": "© {year} {name}",
-    "pages": "Informationen"
+    "pages": "Informationen",
+    "blog": "Blog"
   },
   "SearchForm": {
     "label": "Im Shop suchen",
@@ -381,5 +383,16 @@
     "foundIn": "Enthalten in:",
     "glossaryEmpty": "Das Glossar enthält noch keine Inhaltsstoffe.",
     "glossaryDescription": "Die Inhaltsstoffe unserer Naturkosmetik: was sie sind, was sie bewirken und in welchen Produkten du sie findest."
+  },
+  "Blog": {
+    "title": "Blog",
+    "description": "Inhaltsstoffe, Anwendung unserer Produkte und Wohlfühlrituale.",
+    "pageTitle": "{title} · Seite {page}",
+    "topics": "Themen",
+    "all": "Alle",
+    "empty": "Hier gibt es noch keine Artikel.",
+    "minutes": "{count, plural, one {# Minute} other {# Minuten}} Lesezeit",
+    "by": "Von {author}",
+    "related": "Produkte aus diesem Artikel"
   }
 }

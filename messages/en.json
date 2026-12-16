@@ -176,12 +176,14 @@
   "Menu": {
     "products": "All products",
     "featured": "Featured",
-    "offers": "Offers"
+    "offers": "Offers",
+    "blog": "Blog"
   },
   "Footer": {
     "contact": "Contact",
     "copyright": "© {year} {name}",
-    "pages": "Information"
+    "pages": "Information",
+    "blog": "Blog"
   },
   "SearchForm": {
     "label": "Search the shop",
@@ -381,5 +383,16 @@
     "foundIn": "You will find it in:",
     "glossaryEmpty": "There are no ingredients in the glossary yet.",
     "glossaryDescription": "The ingredients in our natural cosmetics: what they are, what they do and which products contain them."
+  },
+  "Blog": {
+    "title": "Blog",
+    "description": "Ingredients, how to use our products and wellbeing rituals.",
+    "pageTitle": "{title} · page {page}",
+    "topics": "Topics",
+    "all": "All",
+    "empty": "There are no articles here yet.",
+    "minutes": "{count, plural, one {# minute} other {# minutes}} read",
+    "by": "By {author}",
+    "related": "Products in this article"
   }
 }

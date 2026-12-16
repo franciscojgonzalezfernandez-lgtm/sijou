@@ -11,6 +11,8 @@ import { AccessibleNameFeature } from "./components/admin/lexical-accessible-nam
 import { AuditLog } from "./collections/AuditLog";
 import { Categories } from "./collections/Categories";
 import { Ingredients } from "./collections/Ingredients";
+import { Posts } from "./collections/Posts";
+import { PostTopics } from "./collections/PostTopics";
 import { Lots } from "./collections/Lots";
 import { StockMovements } from "./collections/StockMovements";
 import { DiscountCodes, DiscountCodeUses } from "./collections/DiscountCodes";
@@ -75,6 +77,8 @@ export default buildConfig({
     DiscountCodeUses,
     Pages,
     Ingredients,
+    Posts,
+    PostTopics,
     Media,
     Users,
     AuditLog,

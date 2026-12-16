@@ -1,4 +1,7 @@
-import { FIXED_LINKS, type FixedLink } from "@/domain/catalog/menu";
+import { FIXED_LINKS } from "@/domain/catalog/menu";
+
+/** The fixed pages a home link can lead to (the blog is reached from the menu). */
+type FixedLink = (typeof FIXED_LINKS)[number];
 
 /** What a button or a link of the home page points to (F-024 D-4). */
 export const LINK_TYPES = ["product", "category", "collection", "page", "url"] as const;

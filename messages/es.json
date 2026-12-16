@@ -176,12 +176,14 @@
   "Menu": {
     "products": "Todos los productos",
     "featured": "Destacados",
-    "offers": "Ofertas"
+    "offers": "Ofertas",
+    "blog": "Blog"
   },
   "Footer": {
     "contact": "Contacto",
     "copyright": "© {year} {name}",
-    "pages": "Información"
+    "pages": "Información",
+    "blog": "Blog"
   },
   "SearchForm": {
     "label": "Buscar en la tienda",
@@ -381,5 +383,16 @@
     "foundIn": "Lo encontrarás en:",
     "glossaryEmpty": "Todavía no hay ingredientes en el glosario.",
     "glossaryDescription": "Los ingredientes de nuestra cosmética natural: qué son, para qué sirven y en qué productos los encontrarás."
+  },
+  "Blog": {
+    "title": "Blog",
+    "description": "Ingredientes, uso de los productos y rituales de bienestar.",
+    "pageTitle": "{title} · página {page}",
+    "topics": "Temas",
+    "all": "Todos",
+    "empty": "Todavía no hay artículos aquí.",
+    "minutes": "{count, plural, one {# minuto} other {# minutos}} de lectura",
+    "by": "Por {author}",
+    "related": "Productos de este artículo"
   }
 }
