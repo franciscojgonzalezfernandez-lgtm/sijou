@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobada (23-11-2026). Ampliada el 16-12-2026 a petición del responsable: CA-3 y CA-7 |
+| Estado | Hecha (16-12-2026). Aprobada el 23-11-2026. Ampliada el 16-12-2026 a petición del responsable: CA-3 y CA-7 |
 | Prioridad | P0 |
 | Requisitos PRD | RF-PED-03, RF-PED-08 |
 | Depende de | F-040, F-006 |

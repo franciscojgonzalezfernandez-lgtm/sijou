@@ -13,4 +13,4 @@ Plan aprobado el 16-12-2026.
 - [x] T8 Pedido de muestra en el *seed* de CI; «Mis pedidos» en `lighthouserc.cjs` (D-8)
 - [x] T9 E2E: envío → email capturado → «Mis pedidos» → entregado → email de opinión → lista en el panel; token inventado → 404; axe (CA-1…CA-7)
 - [x] T10 Lighthouse (Rendimiento ≥ 84, resto ≥ 90) y axe en CI
-- [ ] T11 Spec «Hecha», BACKLOG ✅, `docs/` si cambia algo de emails
+- [x] T11 Spec «Hecha», BACKLOG ✅, `docs/` si cambia algo de emails
