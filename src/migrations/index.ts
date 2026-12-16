@@ -25,6 +25,8 @@ import * as migration_20261216_031126_add_blog from './20261216_031126_add_blog'
 import * as migration_20261216_032847_add_legal_pages from './20261216_032847_add_legal_pages';
 import * as migration_20261216_033626_customer_accounts from './20261216_033626_customer_accounts';
 import * as migration_20261216_060012_wishlist from './20261216_060012_wishlist';
+import * as migration_20261216_070534_restock_notices from './20261216_070534_restock_notices';
+import * as migration_20261216_070740_restock_email from './20261216_070740_restock_email';
 
 export const migrations = [
   {
@@ -160,6 +162,16 @@ export const migrations = [
   {
     up: migration_20261216_060012_wishlist.up,
     down: migration_20261216_060012_wishlist.down,
-    name: '20261216_060012_wishlist'
+    name: '20261216_060012_wishlist',
+  },
+  {
+    up: migration_20261216_070534_restock_notices.up,
+    down: migration_20261216_070534_restock_notices.down,
+    name: '20261216_070534_restock_notices',
+  },
+  {
+    up: migration_20261216_070740_restock_email.up,
+    down: migration_20261216_070740_restock_email.down,
+    name: '20261216_070740_restock_email'
   },
 ];

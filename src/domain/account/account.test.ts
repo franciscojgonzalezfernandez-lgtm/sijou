@@ -116,6 +116,7 @@ describe("exportDocument (F-034 CA-7)", () => {
       profile,
       orders: [],
       wishlist,
+      notices: [],
     });
   });
 });

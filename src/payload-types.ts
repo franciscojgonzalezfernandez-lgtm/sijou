@@ -740,7 +740,8 @@ export interface Email {
     | 'order-delivered'
     | 'account-verify'
     | 'account-reset'
-    | 'account-exists';
+    | 'account-exists'
+    | 'restock';
   locale: 'es' | 'en' | 'de';
   attempts: number;
   nextAttemptAt?: string | null;

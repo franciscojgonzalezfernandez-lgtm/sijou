@@ -20,12 +20,13 @@ import { SimpleMain } from "@/components/shell/simple-main";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import { safeNext } from "@/domain/auth/auth";
-import { formatPrice } from "@/i18n/formats";
+import { formatDate, formatPrice } from "@/i18n/formats";
 import { isLocale, type Locale, locales } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
 import { fixedPaths, localeOf } from "@/i18n/paths";
 import { accountOrders } from "@/lib/account-data";
-import { removeWishAction } from "@/lib/account-data-actions";
+import { cancelNoticeAction, removeWishAction } from "@/lib/account-data-actions";
+import { noticesOf } from "@/lib/restock-notices";
 import { wishlist } from "@/lib/wishlist";
 import { signOut } from "@/lib/account-actions";
 import { type Customer, currentCustomer } from "@/lib/auth/customer";
@@ -99,13 +100,14 @@ export default async function AccountPage({
 /** F-034: the account of a signed-in customer (CA-1, CA-4, CA-5, CA-7, CA-8, CA-11). */
 async function SignedIn({ locale, customer }: { locale: Locale; customer: Customer }) {
   const payload = await getPayload({ config });
-  const [t, o, names, orders, settings, wishes] = await Promise.all([
+  const [t, o, names, orders, settings, wishes, notices] = await Promise.all([
     getTranslations({ locale, namespace: "Account" }),
     getTranslations({ locale, namespace: "MyOrders" }),
     getTranslations({ locale, namespace: "LocaleSwitcher" }),
     accountOrders(payload, customer),
     getSettings(),
     wishlist(payload, customer.id, locale),
+    noticesOf(payload, customer.id, locale),
   ]);
   const repeat: RepeatTexts = {
     submit: t("repeat"),
@@ -232,6 +234,66 @@ async function SignedIn({ locale, customer }: { locale: Locale; customer: Custom
                 </form>
               </li>
             ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="account-notices" className="flex flex-col gap-4">
+        <h2 id="account-notices" className="type-heading text-brand">
+          {t("noticesTitle")}
+        </h2>
+        {notices.length === 0 ? (
+          <p className="type-body measure">{t("noticesEmpty")}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {notices.map((notice) => {
+              const name = notice.variant
+                ? `${notice.product} (${notice.variant})`
+                : notice.product;
+              return (
+                <li
+                  key={notice.id}
+                  data-notice={notice.id}
+                  className="border-line flex flex-wrap items-center justify-between gap-3 border-b pb-3"
+                >
+                  <span className="type-body flex flex-col gap-1">
+                    {notice.slug ? (
+                      <Link
+                        href={{
+                          pathname: "/products/[slug]",
+                          params: { slug: notice.slug },
+                          query: { v: notice.sku },
+                        }}
+                      >
+                        {name}
+                      </Link>
+                    ) : (
+                      <span>{name}</span>
+                    )}
+                    <span className="type-body-sm text-ink-muted">
+                      {notice.notifiedAt
+                        ? t("noticeSent", {
+                            date: formatDate(new Date(notice.notifiedAt), locale),
+                          })
+                        : t("noticePending")}
+                    </span>
+                  </span>
+                  {!notice.notifiedAt && (
+                    <form action={cancelNoticeAction}>
+                      <input type="hidden" name="locale" value={locale} />
+                      <input type="hidden" name="notice" value={notice.id} />
+                      <Button
+                        type="submit"
+                        variant="ghost"
+                        aria-label={t("noticeCancelLabel", { name })}
+                      >
+                        {t("noticeCancelShort")}
+                      </Button>
+                    </form>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

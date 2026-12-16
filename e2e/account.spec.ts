@@ -6,6 +6,15 @@ import {
   seedProduct,
   seedProductPaths,
 } from "../scripts/seed-data";
+import { adminSession } from "./admin-session";
+import {
+  api,
+  createProduct,
+  createTaxonomy,
+  texts,
+  uploadPhoto,
+  useToken,
+} from "./catalog-helpers";
 import { expect, expectAccessible, test, visit } from "./fixtures";
 import { withLock } from "./lock";
 
@@ -235,6 +244,70 @@ test.describe("F-007 customer accounts", () => {
         .click();
       await expect(page.locator("[data-wish]")).toHaveCount(0);
       await expect(page.getByText(/Save the products you like here/)).toBeVisible();
+
+      await page.getByRole("button", { name: "Sign out" }).click();
+      await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    });
+  });
+
+  test("F-063 CA-1…CA-6: «Tell me when it's back» on a sold-out variant, one email on restock", async ({
+    page,
+  }) => {
+    test.skip(!hasTestCustomer, "Needs the seeded test customer (previews and CI only)");
+    test.setTimeout(180_000);
+    // A published product without stock, created as the test admin.
+    useToken(await adminSession(page));
+    const t = texts({ es: "Jabón de avena", en: "Oat soap", de: "Haferseife" }, tag);
+    const media = await uploadPhoto(page.request, `Foto ${tag}`);
+    const category = await createTaxonomy(
+      page.request,
+      "categories",
+      texts({ es: "Avisos", en: "Notices", de: "Hinweise" }, tag),
+    );
+    const soap = await createProduct(page.request, t, [category], media, [{ price: 9 }]);
+    const productUrl = `/en/products/${t.slug.en}`;
+    const ask = page.getByRole("button", { name: "Tell me when it's back" });
+    const cancel = page.getByRole("button", { name: "Cancel the notice" });
+
+    // CA-1: without a session the button leads to sign-in, then back to the product.
+    await expect(async () => {
+      await visit(page, productUrl, { ready: (p) => p.locator("#product[data-enhanced]") });
+      await expect(ask).toBeVisible();
+    }).toPass({ timeout: 30_000 });
+    await ask.click();
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+
+    await withLock("seed-customer", async () => {
+      await signIn(page, SEED_CUSTOMER_EMAIL, password);
+      await expect(page).toHaveURL((url) => url.pathname === productUrl);
+      await page.locator("#product[data-enhanced]").waitFor();
+      await ask.click();
+      await expect(page.getByRole("status").filter({ hasText: "we'll tell you" })).toBeVisible();
+      await expect(cancel).toBeVisible();
+      await expectAccessible(page);
+
+      // CA-6: the account lists it as pending.
+      await visit(page, "/en/account");
+      const notice = page.locator("[data-notice]").filter({ hasText: t.name.en });
+      await expect(notice).toContainText("Pending");
+      await expectAccessible(page);
+
+      // CA-4, CA-5: a new lot sends one email and closes the notice.
+      const since = new Date().toISOString();
+      await api(page.request, "post", "/api/lots/receive", {
+        variant: soap.variants[0],
+        code: `L-${tag}`,
+        quantity: 2,
+      });
+      const { docs } = await api<{ docs: { template: string; locale: string }[] }>(
+        page.request,
+        "get",
+        `/api/emails?depth=0&where[template][equals]=restock&where[to][equals]=${SEED_CUSTOMER_EMAIL}&where[createdAt][greater_than_equal]=${since}`,
+      );
+      expect(docs).toHaveLength(1);
+      await visit(page, "/en/account");
+      await expect(notice).toContainText("Sent on");
+      await expect(notice.getByRole("button")).toHaveCount(0);
 
       await page.getByRole("button", { name: "Sign out" }).click();
       await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();

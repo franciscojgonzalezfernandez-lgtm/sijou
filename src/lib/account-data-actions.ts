@@ -14,6 +14,7 @@ import { getPathname } from "@/i18n/navigation";
 import { deleteAccount, repeatOrder, saveAccountLocale } from "@/lib/account-data";
 import { currentCustomer, SESSION_COOKIES } from "@/lib/auth/customer";
 import { setAccountHint } from "@/lib/auth/hint";
+import { cancelNotice, toggleNotice } from "@/lib/restock-notices";
 import { removeWish, toggleWish } from "@/lib/wishlist";
 import { readCart, writeCart } from "@/lib/cart";
 
@@ -21,6 +22,7 @@ import { readCart, writeCart } from "@/lib/cart";
 export type AccountToolState =
   | { status: "idle" | "saved" | "gone" | "invalid" }
   | { status: "wish"; saved: boolean }
+  | { status: "notice"; open: boolean }
   | { status: "repeated"; added: string[]; short: string[]; missing: string[] };
 
 const localeOf = (form: FormData): Locale => {
@@ -109,5 +111,37 @@ export async function removeWishAction(form: FormData): Promise<void> {
     await removeWish(await getPayload({ config }), customer.id, product);
   }
   // The account page renders again without the product (no redirect: a hash-only one is ignored).
+  refresh();
+}
+
+/**
+ * F-063 CA-1…CA-3: «Avísame cuando vuelva» on a sold-out variant, or cancels it. Without a
+ * session, the sign-in form and back to the product page.
+ */
+export async function toggleNoticeAction(
+  _: AccountToolState,
+  form: FormData,
+): Promise<AccountToolState> {
+  const locale = localeOf(form);
+  const customer = await currentCustomer();
+  if (!customer) {
+    const back = safeNext(form.get("back"), "");
+    const account = getPathname({ locale, href: "/account" });
+    redirect(back ? `${account}?next=${encodeURIComponent(back)}` : account);
+  }
+  const variant = Number(form.get("variant"));
+  if (!Number.isSafeInteger(variant) || variant <= 0) return { status: "invalid" };
+  const open = await toggleNotice(await getPayload({ config }), customer.id, variant);
+  return { status: "notice", open };
+}
+
+/** F-063 CA-6: «Cancelar» in the account's list of notices. */
+export async function cancelNoticeAction(form: FormData): Promise<void> {
+  const locale = localeOf(form);
+  const customer = await customerOrSignIn(locale);
+  const id = Number(form.get("notice"));
+  if (Number.isSafeInteger(id) && id > 0) {
+    await cancelNotice(await getPayload({ config }), customer.id, id);
+  }
   refresh();
 }
