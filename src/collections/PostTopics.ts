@@ -27,7 +27,7 @@ export const PostTopics: CollectionConfig = {
   labels: { singular: "Tema del blog", plural: "Temas del blog" },
   defaultSort: "position",
   admin: {
-    group: "Contenido",
+    group: "Tienda",
     useAsTitle: "name",
     defaultColumns: ["name", "status", "position"],
     description: "Cada tema tiene su página con sus artículos.",

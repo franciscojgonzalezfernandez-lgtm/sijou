@@ -242,13 +242,21 @@ export async function getPost(locale: Locale, slug: string): Promise<StorePost |
 }
 
 /** Every article and topic the shop shows, for `generateStaticParams`, the menu and the sitemap. */
-export async function getBlogIndex(
-  locale: Locale,
-): Promise<{ posts: { slug: string }[]; topics: TopicLink[] }> {
+export async function getBlogIndex(locale: Locale): Promise<BlogIndex> {
   "use cache";
   cacheTag(CATALOG_TAG);
+  return readBlogIndex(await getPayload({ config }), locale);
+}
+
+type BlogIndex = { posts: { slug: string }[]; topics: TopicLink[] };
+
+/**
+ * The same, uncached, for other cached functions (the menu): a cached function called inside
+ * another and also on its own makes Next miss its cache when it renders the page again. Its
+ * lifetime still ends at the next scheduled article, in whichever cache calls it.
+ */
+export async function readBlogIndex(payload: Payload, locale: Locale): Promise<BlogIndex> {
   const now = new Date();
-  const payload = await getPayload({ config });
   await untilNextPublication(payload, now);
   const [{ docs }, topics] = await Promise.all([
     payload.find({

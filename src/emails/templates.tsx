@@ -1,8 +1,9 @@
-import { Button, Heading, Text } from "@react-email/components";
+import { Button, Column, Heading, Img, Row, Text } from "@react-email/components";
 import { createTranslator } from "next-intl";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import type { TemplateId } from "@/domain/email/outbox";
+import { EMAIL_IMAGE_SHOWN } from "@/domain/products/images";
 import type { Settings } from "@/domain/settings/settings";
 import type { Locale } from "@/i18n/locales";
 import de from "../../messages/de.json";
@@ -124,7 +125,14 @@ function adminPasswordReset({ settings, data }: TemplateContext): ComposedEmail 
 export interface OrderEmailData {
   number: string;
   cancelled: boolean;
-  lines: { name: string; quantity: number; amount: number; refunded: boolean }[];
+  lines: {
+    name: string;
+    quantity: number;
+    amount: number;
+    refunded: boolean;
+    /** F-041 CA-7: absolute URL of the product's first photo; absent in older emails. */
+    image?: string | null;
+  }[];
   /** Rappen. */
   subtotal: number;
   discount: number;
@@ -135,6 +143,10 @@ export interface OrderEmailData {
   shippingName: string;
   address: string[];
   email: string;
+  /** F-041 CA-3: the customer's «Mis pedidos» link; absent in emails queued before it. */
+  myOrdersUrl?: string;
+  /** F-041 CA-4: the order in the panel, for the shop's notice. */
+  adminUrl?: string;
 }
 
 const REGION: Record<Locale, string> = { en: "en-CH", de: "de-CH", es: "es-CH" };
@@ -161,7 +173,62 @@ function orderData(data: Record<string, unknown>): OrderEmailData {
     shippingName: string("shippingName"),
     address: Array.isArray(data.address) ? data.address.map(String) : [],
     email: string("email"),
+    myOrdersUrl: webUrl(data.myOrdersUrl) ?? undefined,
+    adminUrl: webUrl(data.adminUrl) ?? undefined,
   };
+}
+
+/** Stored links are only used when they are web addresses. */
+function webUrl(value: unknown): string | null {
+  return typeof value === "string" && /^https?:\/\//.test(value) ? value : null;
+}
+
+const button = {
+  backgroundColor: COLORS.brand,
+  color: "#FFFFFF",
+  fontSize: "16px",
+  padding: "12px 20px",
+  borderRadius: "4px",
+  textDecoration: "none",
+};
+
+/**
+ * F-041 CA-7: a line with the product's first photo beside it. The photo is decoration (its name
+ * is the text next to it), so its alternative text is empty and a mail client that blocks images
+ * shows no broken box. Without a photo the text takes the whole width.
+ */
+function PhotoLine({ image, children }: { image?: string | null; children: ReactNode }) {
+  const photo = webUrl(image);
+  if (!photo) return <Text style={row}>{children}</Text>;
+  return (
+    <Row style={{ margin: "0 0 10px" }}>
+      <Column style={{ width: `${EMAIL_IMAGE_SHOWN + 12}px`, verticalAlign: "middle" }}>
+        <Img
+          src={photo}
+          alt=""
+          width={EMAIL_IMAGE_SHOWN}
+          height={EMAIL_IMAGE_SHOWN}
+          style={{ display: "block", borderRadius: "4px" }}
+        />
+      </Column>
+      <Column style={{ verticalAlign: "middle" }}>
+        <Text style={{ ...row, margin: 0 }}>{children}</Text>
+      </Column>
+    </Row>
+  );
+}
+
+/** F-041 CA-3: the way to «Mis pedidos», as a button and as an address to copy. */
+function MyOrdersLink({ url, label, hint }: { url?: string; label: string; hint: string }) {
+  if (!url) return null;
+  return (
+    <>
+      <Text style={{ ...paragraph, marginTop: "24px" }}>{hint}</Text>
+      <Button href={url} style={button}>
+        {label}
+      </Button>
+    </>
+  );
 }
 
 const row = { ...paragraph, margin: "0 0 6px" };
@@ -171,9 +238,12 @@ function OrderLines({
   order,
   locale,
   labels,
+  photos = false,
 }: {
   order: OrderEmailData;
   locale: Locale;
+  /** CA-7: the customer's emails show the photos; the shop's notice stays plain. */
+  photos?: boolean;
   labels: {
     refunded: string;
     subtotal: string;
@@ -188,10 +258,10 @@ function OrderLines({
   return (
     <>
       {order.lines.map((line, index) => (
-        <Text key={index} style={row}>
+        <PhotoLine key={index} image={photos ? line.image : null}>
           {line.quantity} × {line.name} · {chf(line.amount, locale)}
           {line.refunded ? ` · ${labels.refunded}` : ""}
-        </Text>
+        </PhotoLine>
       ))}
       <Text style={{ ...row, marginTop: "16px" }}>
         {labels.subtotal}: {chf(order.subtotal, locale)}
@@ -254,6 +324,7 @@ function orderConfirmation({ locale, settings, data }: TemplateContext): Compose
         <OrderLines
           order={order}
           locale={locale}
+          photos
           labels={{
             refunded: t("orderLineRefunded"),
             subtotal: t("orderSubtotal"),
@@ -276,6 +347,7 @@ function orderConfirmation({ locale, settings, data }: TemplateContext): Compose
             ))}
           </>
         )}
+        <MyOrdersLink url={order.myOrdersUrl} label={t("myOrdersLink")} hint={t("myOrdersHint")} />
       </EmailLayout>
     ),
   };
@@ -307,6 +379,11 @@ function orderNewAdmin({ settings, data }: TemplateContext): ComposedEmail {
         <Text style={paragraph}>
           {order.number} · {order.shippingName} · {order.email}
         </Text>
+        {order.adminUrl && (
+          <Button href={order.adminUrl} style={{ ...button, marginBottom: "16px" }}>
+            Abrir el pedido en el panel
+          </Button>
+        )}
         {order.refunded > 0 && (
           <Text style={paragraph}>
             Faltaba stock: se han devuelto {chf(order.refunded, "es")} al cliente por Stripe.
@@ -342,9 +419,114 @@ function orderNewAdmin({ settings, data }: TemplateContext): ComposedEmail {
   };
 }
 
+/** Stored JSON is not trusted to have its shape (see `orderData`). */
+function shippedData(data: Record<string, unknown>) {
+  const text = (key: string) =>
+    typeof data[key] === "string" && data[key].trim() ? data[key].trim() : null;
+  const lines = Array.isArray(data.lines) ? (data.lines as unknown[]) : [];
+  return {
+    number: text("number") ?? "",
+    carrier: text("carrier") ?? "",
+    trackingNumber: text("trackingNumber"),
+    trackingUrl: webUrl(data.trackingUrl),
+    moreToCome: data.moreToCome === true,
+    myOrdersUrl: webUrl(data.myOrdersUrl) ?? undefined,
+    lines: lines.flatMap((line) => {
+      if (typeof line !== "object" || line === null) return [];
+      const { name, quantity, image } = line as Record<string, unknown>;
+      return typeof name === "string" && typeof quantity === "number"
+        ? [{ name, quantity, image: webUrl(image) }]
+        : [];
+    }),
+  };
+}
+
+/** F-041 CA-1: a parcel left, with its lines, the carrier and the tracking. */
+function orderShipped({ locale, settings, data }: TemplateContext): ComposedEmail {
+  const t = translator(locale);
+  const parcel = shippedData(data);
+  const subject = t("shippedSubject", { number: parcel.number });
+  const intro = t("shippedIntro");
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang={locale}
+        title={subject}
+        preview={intro}
+        texts={layoutTexts(locale, settings)}
+        address={settings.impressumAddress}
+      >
+        <Heading as="h1" style={heading}>
+          {t("shippedHeading")}
+        </Heading>
+        <Text style={paragraph}>{t("orderNumber", { number: parcel.number })}</Text>
+        <Text style={paragraph}>{intro}</Text>
+        <Text style={strong}>{t("shippedParcel")}</Text>
+        {parcel.lines.map((line, index) => (
+          <PhotoLine key={index} image={line.image}>
+            {line.quantity} × {line.name}
+          </PhotoLine>
+        ))}
+        {parcel.moreToCome && (
+          <Text style={{ ...paragraph, marginTop: "12px" }}>{t("shippedMoreToCome")}</Text>
+        )}
+        <Text style={{ ...row, marginTop: "16px" }}>
+          {t("shippedCarrier", { carrier: parcel.carrier })}
+        </Text>
+        {/* Edge case of the spec: without a link, only the number; without both, the carrier. */}
+        {parcel.trackingNumber && (
+          <Text style={row}>{t("shippedTracking", { number: parcel.trackingNumber })}</Text>
+        )}
+        {parcel.trackingUrl && (
+          <Button href={parcel.trackingUrl} style={{ ...button, marginTop: "12px" }}>
+            {t("shippedTrack")}
+          </Button>
+        )}
+        <MyOrdersLink url={parcel.myOrdersUrl} label={t("myOrdersLink")} hint={t("myOrdersHint")} />
+      </EmailLayout>
+    ),
+  };
+}
+
+/** F-041 CA-2 (plan D-9): thanks, and the opinion asked for as a reply to this very email. */
+function orderDelivered({ locale, settings, data }: TemplateContext): ComposedEmail {
+  const t = translator(locale);
+  const number = typeof data.number === "string" ? data.number : "";
+  const name = typeof data.name === "string" ? data.name.trim() : "";
+  const subject = t("deliveredSubject", { number });
+  const intro = t("deliveredIntro", { number });
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang={locale}
+        title={subject}
+        preview={intro}
+        texts={layoutTexts(locale, settings)}
+        address={settings.impressumAddress}
+      >
+        <Heading as="h1" style={heading}>
+          {name ? t("deliveredHeadingName", { name }) : t("deliveredHeading")}
+        </Heading>
+        <Text style={paragraph}>{intro}</Text>
+        <Text style={paragraph}>{t("deliveredOpinion")}</Text>
+        <Text style={paragraph}>{t("deliveredThanks", { store: settings.storeName })}</Text>
+        <MyOrdersLink
+          url={webUrl(data.myOrdersUrl) ?? undefined}
+          label={t("myOrdersLink")}
+          hint={t("myOrdersHint")}
+        />
+      </EmailLayout>
+    ),
+  };
+}
+
 export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => ComposedEmail> = {
   test: testEmail,
   "admin-password-reset": adminPasswordReset,
   "order-confirmation": orderConfirmation,
   "order-new-admin": orderNewAdmin,
+  "order-shipped": orderShipped,
+  "order-delivered": orderDelivered,
 };

@@ -775,3 +775,411 @@
     }
   }
 }
+
+/* F-019: tones, icons and colours. Every colour comes with an icon and a text (WCAG 1.4.1).
+   Measured: text ≥ 4.5:1 on #fff/#f5f5f5/#ebebeb (light) and #141414/#222/#2f2f2f (dark), also on
+   the 14 % tinted chip backgrounds; icons therefore ≥ 3:1. */
+:root {
+  --sj-tone-catalog: #256628;
+  --sj-tone-sales: #1d5fa8;
+  --sj-tone-store: #8a3fa0;
+  --sj-tone-system: #55606e;
+  --sj-tone-ok: #19662f;
+  --sj-tone-warn: #7a4e00;
+  --sj-tone-bad: #b3261e;
+  --sj-tone-neutral: var(--theme-elevation-800);
+}
+
+html[data-theme="dark"] {
+  --sj-tone-catalog: #7cc884;
+  --sj-tone-sales: #7fb2ec;
+  --sj-tone-store: #d09be0;
+  --sj-tone-system: #a9b3bf;
+  --sj-tone-ok: #6fd08f;
+  --sj-tone-warn: #f0b24a;
+  --sj-tone-bad: #ff8a80;
+}
+
+.admin-icon {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+// Badges: list column (CA-10) and lot expiry (CA-7).
+.stock-chip {
+  --sj-tone: var(--sj-tone-neutral);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-inline-start: 0.4rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sj-tone) 14%, transparent);
+  color: var(--sj-tone);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+
+  .admin-icon {
+    width: 1em;
+    height: 1em;
+  }
+
+  &--ok {
+    --sj-tone: var(--sj-tone-ok);
+  }
+
+  &--warn {
+    --sj-tone: var(--sj-tone-warn);
+  }
+
+  &--bad {
+    --sj-tone: var(--sj-tone-bad);
+  }
+}
+
+.cell-stockAvailable .stock-chip {
+  margin-inline-start: 0;
+}
+
+.stock-chip__text {
+  font-weight: 500;
+}
+
+// CA-7: totals at the top of the Stock block.
+.stock-panel__kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: calc(var(--base) / 2);
+  margin: 0 0 var(--base);
+  padding: 0;
+  list-style: none;
+}
+
+.stock-kpi {
+  --sj-tone: var(--sj-tone-neutral);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 0.6rem;
+  align-items: center;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--sj-tone) 45%, transparent);
+  border-radius: var(--style-radius-m);
+  background: color-mix(in srgb, var(--sj-tone) 10%, transparent);
+
+  .admin-icon {
+    grid-row: span 2;
+    width: 1.75rem;
+    height: 1.75rem;
+    color: var(--sj-tone);
+  }
+
+  &__value {
+    color: var(--sj-tone);
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  &__label {
+    color: var(--theme-text);
+    font-size: 0.875rem;
+  }
+
+  &--ok {
+    --sj-tone: var(--sj-tone-ok);
+  }
+
+  &--warn {
+    --sj-tone: var(--sj-tone-warn);
+  }
+
+  &--bad {
+    --sj-tone: var(--sj-tone-bad);
+  }
+}
+
+// CA-6: + / − per lot. 32 px targets (WCAG 2.5.8 asks 24).
+.stock-panel__row-actions {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+.stock-panel__icon-button {
+  --sj-tone: var(--sj-tone-ok);
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--sj-tone) 55%, transparent);
+  border-radius: var(--style-radius-s);
+  background: color-mix(in srgb, var(--sj-tone) 10%, transparent);
+  color: var(--sj-tone);
+  cursor: pointer;
+
+  &--remove {
+    --sj-tone: var(--sj-tone-bad);
+  }
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--sj-tone) 22%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--theme-text);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    --sj-tone: var(--theme-elevation-500);
+    cursor: not-allowed;
+  }
+}
+
+// CA-1: the one «Mover stock» form; its border takes the colour of the mode.
+.stock-panel .stock-move {
+  --sj-tone: var(--sj-tone-ok);
+  margin-block: var(--base);
+  border: 2px solid color-mix(in srgb, var(--sj-tone) 55%, transparent);
+
+  &--remove {
+    --sj-tone: var(--sj-tone-bad);
+  }
+
+  > legend {
+    font-size: 1.05rem;
+  }
+}
+
+.stock-panel .stock-move__direction {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--base) / 2);
+  margin: 0 0 var(--base);
+  padding: 0;
+  border: 0;
+
+  > legend {
+    width: 100%;
+    margin-bottom: calc(var(--base) / 4);
+    padding: 0;
+    font-weight: 400;
+  }
+
+  .stock-panel__hint {
+    flex-basis: 100%;
+  }
+}
+
+.stock-move__option {
+  --sj-tone: var(--sj-tone-ok);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--theme-elevation-400);
+  border-radius: var(--style-radius-m);
+  font-weight: 600;
+  cursor: pointer;
+
+  &--remove {
+    --sj-tone: var(--sj-tone-bad);
+  }
+
+  .admin-icon {
+    color: var(--sj-tone);
+  }
+
+  input {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0;
+    accent-color: var(--sj-tone);
+  }
+
+  &:has(input:checked) {
+    border-color: var(--sj-tone);
+    background: color-mix(in srgb, var(--sj-tone) 14%, transparent);
+    color: var(--sj-tone);
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--theme-text);
+    outline-offset: 2px;
+  }
+
+  &--disabled {
+    color: var(--theme-elevation-800);
+    cursor: not-allowed;
+  }
+}
+
+.stock-move__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0 var(--base);
+}
+
+.stock-panel .stock-move__submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: calc(var(--base) / 2) 0 0;
+}
+
+// CA-8, CA-9: sidebar and dashboard. Payload gives each link `id="nav-<slug>"` (globals:
+// `nav-global-<slug>`) and each dashboard card the class `card-<slug>`. Icons are masks painted in
+// the tone of their group: no JavaScript, nothing to announce (pure decoration).
+@function sj-icon($paths) {
+  $svg: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>#{$paths}</svg>";
+  @return url("data:image/svg+xml;utf8,#{sj-encode($svg)}");
+}
+
+@function sj-replace($string, $search, $replace) {
+  $index: str-index($string, $search);
+  @if $index {
+    @return str-slice($string, 1, $index - 1) + $replace +
+      sj-replace(str-slice($string, $index + str-length($search)), $search, $replace);
+  }
+  @return $string;
+}
+
+@function sj-encode($svg) {
+  @return sj-replace(sj-replace(sj-replace($svg, "<", "%3C"), ">", "%3E"), "#", "%23");
+}
+
+$sj-icons: (
+  "tag": "<path d='M3 12V3h9l9 9-9 9z'/><circle cx='7.5' cy='7.5' r='1.5'/>",
+  "layers": "<path d='M12 3 21 8l-9 5-9-5z'/><path d='M3 12.5l9 5 9-5'/><path d='M3 16.5l9 5 9-5'/>",
+  "box": "<path d='M3 7.5 12 3l9 4.5-9 4.5z'/><path d='M3 7.5v9l9 4.5 9-4.5v-9'/><path d='M12 12v9'/>",
+  "history": "<path d='M3 12a9 9 0 1 0 3-6.7'/><path d='M3 4v4h4'/><path d='M12 7.5V12l3 2'/>",
+  "folder": "<path d='M3 6.5a1.5 1.5 0 0 1 1.5-1.5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z'/>",
+  "star": "<path d='M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z'/>",
+  "image": "<rect x='3' y='4' width='18' height='16' rx='2'/><circle cx='9' cy='10' r='2'/><path d='M21 17l-5.5-5.5L6 20'/>",
+  "cart": "<path d='M3 4h2l2.4 11h11.1L21 7.5H6.2'/><circle cx='9' cy='19.5' r='1.5'/><circle cx='17.5' cy='19.5' r='1.5'/>",
+  "percent": "<path d='M19 5 5 19'/><circle cx='7' cy='7' r='2.5'/><circle cx='17' cy='17' r='2.5'/>",
+  "truck": "<path d='M2 6h12v10H2z'/><path d='M14 10h4l3 3.5V16h-7'/><circle cx='6' cy='18' r='1.8'/><circle cx='17' cy='18' r='1.8'/>",
+  "home": "<path d='M3 11 12 4l9 7'/><path d='M5 9.5V20h14V9.5'/><path d='M10 20v-5h4v5'/>",
+  "megaphone": "<path d='M3 10v4h3l8 4V6L6 10z'/><path d='M18 9.5a3.5 3.5 0 0 1 0 5'/>",
+  "user": "<circle cx='12' cy='8' r='4'/><path d='M4 21a8 8 0 0 1 16 0'/>",
+  "list": "<path d='M8 6h13M8 12h13M8 18h13'/><path d='M3.5 6h.01M3.5 12h.01M3.5 18h.01'/>",
+  "mail": "<rect x='3' y='5' width='18' height='14' rx='2'/><path d='m3.5 6.5 8.5 7 8.5-7'/>",
+  "page": "<path d='M6 3h8l4 4v14H6z'/><path d='M14 3v4h4'/><path d='M9 12h6M9 16h6'/>",
+  "leaf": "<path d='M5 19c0-8 5-14 15-14 0 10-6 15-14 15'/><path d='M5 19c3-4 6-7 10-9'/>",
+  "pen": "<path d='M4 20h4L19 9l-4-4L4 16z'/><path d='M13.5 6.5l4 4'/>",
+  "hash": "<path d='M9 3 7 21M17 3l-2 18M4 8.5h17M3 15.5h17'/>",
+  "gear": "<circle cx='12' cy='12' r='3'/><path d='M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1'/>",
+);
+
+// slug: (link id, icon, tone)
+$sj-entities: (
+  "products": ("nav-products", "tag", "catalog"),
+  "variants": ("nav-variants", "layers", "catalog"),
+  "lots": ("nav-lots", "box", "catalog"),
+  "stock-movements": ("nav-stock-movements", "history", "catalog"),
+  "categories": ("nav-categories", "folder", "catalog"),
+  "product-collections": ("nav-product-collections", "star", "catalog"),
+  "media": ("nav-media", "image", "catalog"),
+  "orders": ("nav-orders", "cart", "sales"),
+  "promotions": ("nav-promotions", "percent", "sales"),
+  "shipping": ("nav-global-shipping", "truck", "sales"),
+  "home": ("nav-global-home", "home", "store"),
+  "announcement": ("nav-global-announcement", "megaphone", "store"),
+  "pages": ("nav-pages", "page", "store"),
+  "ingredients": ("nav-ingredients", "leaf", "store"),
+  "posts": ("nav-posts", "pen", "store"),
+  "post-topics": ("nav-post-topics", "hash", "store"),
+  "users": ("nav-users", "user", "system"),
+  "audit-log": ("nav-audit-log", "list", "system"),
+  "emails": ("nav-emails", "mail", "system"),
+  "settings": ("nav-global-settings", "gear", "system"),
+);
+
+// Only the entities listed get an icon: a new collection keeps Payload's plain look instead of
+// showing an empty square.
+%sj-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+
+  &::before {
+    content: "";
+    flex: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    background: var(--sj-tone);
+    mask: var(--sj-icon) center / contain no-repeat;
+  }
+}
+
+%sj-card {
+  border-inline-start: 4px solid var(--sj-tone);
+
+  .card__title {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .card__title::before {
+    content: "";
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    background: var(--sj-tone);
+    mask: var(--sj-icon) center / contain no-repeat;
+  }
+}
+
+@each $slug, $entity in $sj-entities {
+  $id: nth($entity, 1);
+  $icon: map-get($sj-icons, nth($entity, 2));
+  $tone: nth($entity, 3);
+
+  ##{$id},
+  .card-#{$slug} {
+    --sj-icon: #{sj-icon($icon)};
+    --sj-tone: var(--sj-tone-#{$tone});
+  }
+
+  ##{$id} {
+    @extend %sj-nav-link;
+  }
+
+  .card.card-#{$slug} {
+    @extend %sj-card;
+  }
+
+  // The group header takes the tone of its links.
+  .nav-group:has(##{$id}) {
+    --sj-tone: var(--sj-tone-#{$tone});
+  }
+}
+
+.nav-group__toggle {
+  border-inline-start: 4px solid var(--sj-tone, transparent);
+  padding-inline-start: 0.5rem;
+}
+
+.nav-group__label {
+  color: var(--sj-tone, var(--theme-elevation-800));
+  font-weight: 600;
+}
+
+// WCAG 2.5.8 on phones: the dashboard cards' «Crear …» round buttons are smaller than 24 × 24 px.
+.card__actions .btn {
+  min-width: 24px;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

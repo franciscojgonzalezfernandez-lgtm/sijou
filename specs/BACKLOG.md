@@ -59,6 +59,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | [F-016](./F-016-packaging/spec.md) | **Opciones de packaging** para el pedido | RF-CAT-08 | F-010 | P0 | ✅ |
 | [F-017](./F-017-promociones/spec.md) | **Promociones automáticas** (%, importe fijo; producto, categoría o colección; fechas) y **esquema de códigos de descuento** (sin interfaz) | RF-CHK-06/07 | F-012 | P0 | ✅ |
 | [F-018](./F-018-configuracion-auditoria/spec.md) | **Configuración y auditoría**: ajustes generales del panel, registro de auditoría | RF-ADM-03/04 | F-002 | P0 | ✅ |
+| [F-019](./F-019-panel-agil/spec.md) | **Panel ágil**: un solo formulario «Mover stock» (añadir o quitar, lote nuevo o existente), resumen del stock con colores, botones por lote, iconos y colores por grupo en el menú y el inicio, etiqueta de stock en el listado de variantes | RF-STK-05/06, RF-ADM-01, RNF-03 | F-013, F-018 | P0 | ✅ |
 
 ## Fase 2 — Tienda pública
 
@@ -89,7 +90,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | ID | Feature | PRD | Depende de | Prio | Estado |
 |---|---|---|---|---|---|
 | [F-040](./F-040-gestion-pedidos/spec.md) | **Gestión de pedidos**: listado con filtros, detalle, estados, varios envíos con seguimiento, notas, exportación CSV, uso cómodo en móvil. Pendiente: CA-9 (con F-042) y CA-11 (con F-060) | RF-PED-01/02/07, RF-ADM-02 | F-033 | P0 | ✅ |
-| [F-041](./F-041-emails-ciclo-pedido/spec.md) | **Emails del ciclo del pedido**: enviado (con seguimiento) y entregado (con petición de opinión, TA-12); avisos al admin de pedidos nuevos | RF-PED-03/08 | F-040, F-006 | P0 | 📝 |
+| [F-041](./F-041-emails-ciclo-pedido/spec.md) | **Emails del ciclo del pedido**: enviado (con seguimiento) y entregado (con petición de opinión, TA-12); avisos al admin de pedidos nuevos | RF-PED-03/08 | F-040, F-006 | P0 | ✅ |
 | [F-042](./F-042-editar-pedido/spec.md) | **Edición del pedido antes del envío**: dirección, añadir, quitar o sustituir líneas; recálculo del stock; diferencia cobrada por Stripe o abonada como saldo (TA-05) | RF-PED-04 | F-040, F-045 | P0 | 📝 |
 | [F-043](./F-043-reembolsos/spec.md) | **Reembolsos** totales y parciales vía Stripe, con devolución opcional al stock | RF-PED-05 | F-040 | P0 | 📝 |
 | [F-044](./F-044-cambios-devoluciones/spec.md) | **Cambios y devoluciones**: registro, envío de sustitución, envío de vuelta a cargo de la tienda | RF-PED-06 | F-040, F-013 | P0 | 📝 |

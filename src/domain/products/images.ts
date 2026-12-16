@@ -11,6 +11,18 @@ export interface MediaLike extends SizedFile {
 /** F-025 CA-7: name of the 1200×630 Open Graph size (see the Media collection). */
 export const OG_SIZE_NAME = "og";
 
+/**
+ * F-041 CA-7 (plan D-10): name of the small square JPEG the order emails show. Mail clients such
+ * as Outlook do not draw WebP, the format of every other size.
+ */
+export const EMAIL_SIZE_NAME = "email";
+/** Stored at twice the size it is shown at, for sharp screens. */
+export const EMAIL_SIZE_PIXELS = 192;
+export const EMAIL_IMAGE_SHOWN = EMAIL_SIZE_PIXELS / 2;
+
+/** Crops with their own shape: never candidates for the page's responsive images. */
+const CROPPED_SIZES: readonly string[] = [OG_SIZE_NAME, EMAIL_SIZE_NAME];
+
 export interface ResponsiveImage {
   src: string;
   srcSet: string;
@@ -34,8 +46,8 @@ export function responsiveImage(
   if (!media?.url || !media.width || !media.height) return null;
   const url = (value: string) => sameOriginPath(value, origin);
   const candidates = Object.entries(media.sizes ?? {})
-    // The Open Graph crop has another shape: never a candidate for the page's images.
-    .flatMap(([name, size]) => (name === OG_SIZE_NAME ? [] : [size]))
+    // The Open Graph and email crops have another shape: never candidates for the page's images.
+    .flatMap(([name, size]) => (CROPPED_SIZES.includes(name) ? [] : [size]))
     .filter((size): size is SizedFile & { url: string; width: number } =>
       Boolean(size?.url && size.width),
     )
@@ -64,7 +76,7 @@ export function openGraphImage(
   if (og?.url && og.width && og.height) return { url: og.url, width: og.width, height: og.height };
   const widest = Object.entries(media?.sizes ?? {})
     .flatMap(([name, size]) =>
-      name !== OG_SIZE_NAME && size?.url && size.width && size.height
+      !CROPPED_SIZES.includes(name) && size?.url && size.width && size.height
         ? [{ url: size.url, width: size.width, height: size.height }]
         : [],
     )
@@ -73,4 +85,19 @@ export function openGraphImage(
   return media?.url && media.width && media.height
     ? { url: media.url, width: media.width, height: media.height }
     : null;
+}
+
+/**
+ * F-041 CA-7: the photo a line of an order email shows, as an absolute URL (an email has no
+ * origin of its own). Null when the photo has no email size yet (uploaded before F-041 and not
+ * regenerated): the line is then shown without a photo.
+ */
+export function emailImage(media: MediaLike | null | undefined, origin: string): string | null {
+  const url = media?.sizes?.[EMAIL_SIZE_NAME]?.url;
+  if (!url) return null;
+  try {
+    return new URL(url, origin).toString();
+  } catch {
+    return null;
+  }
 }

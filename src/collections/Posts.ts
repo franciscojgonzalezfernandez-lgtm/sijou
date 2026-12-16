@@ -59,7 +59,7 @@ export const Posts: CollectionConfig = {
   labels: { singular: "Artículo", plural: "Artículos" },
   defaultSort: "-publishedAt",
   admin: {
-    group: "Contenido",
+    group: "Tienda",
     useAsTitle: "name",
     defaultColumns: ["name", "status", "publishedAt", "topics"],
     description:

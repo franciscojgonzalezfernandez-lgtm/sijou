@@ -4,12 +4,21 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { sql } from "@payloadcms/db-postgres";
 import { getPayload, type Payload } from "payload";
 
 import { contentLocales } from "../src/domain/products/readiness";
 import { lotsOf, receiveLot } from "../src/lib/stock";
 import config from "../src/payload.config";
-import { SEED_SKU, seedBlog, seedPages, seedProduct, seedTaxonomy } from "./seed-data";
+import {
+  SEED_ORDER_NUMBER,
+  SEED_ORDER_TOKEN,
+  SEED_SKU,
+  seedBlog,
+  seedPages,
+  seedProduct,
+  seedTaxonomy,
+} from "./seed-data";
 
 // Test data must never reach production: previews seed their own Neon branch (F-002 CA-2).
 if (process.env.VERCEL_ENV === "production") {
@@ -40,6 +49,7 @@ if (existing.totalDocs === 0) {
 await seedCatalog(payload);
 await seedCategoriesAndCollections(payload);
 await seedLots(payload);
+await seedOrder(payload);
 await seedContentPages(payload);
 await seedBlogPosts(payload);
 
@@ -281,6 +291,58 @@ async function seedLots(payload: Payload) {
   });
   await receiveLot(payload, null, { variantId: variant.id, code: "SEED-B", quantity: 10 });
   payload.logger.info("Seed: registered 2 lots of the sample variant");
+}
+
+/**
+ * F-041 D-8: one shipped order of the sample product, with a parcel on its way, so «Mis pedidos»
+ * can be opened by Lighthouse and the E2E tests. Written as the payment webhook writes orders
+ * (plain SQL); it takes no stock. Skipped when it already exists.
+ */
+async function seedOrder(payload: Payload) {
+  const db = payload.db.drizzle;
+  const existing = await db.execute(sql`SELECT id FROM orders WHERE number = ${SEED_ORDER_NUMBER}`);
+  if (existing.rows.length > 0) return;
+  const found = await db.execute<{ id: number; image: number | null }>(sql`
+    SELECT variants.id,
+           (SELECT image_id FROM products_gallery
+            WHERE _parent_id = variants.product_id ORDER BY _order LIMIT 1) AS image
+    FROM variants WHERE sku = ${SEED_SKU}`);
+  const variant = found.rows[0];
+  if (!variant) return;
+
+  const price = Math.round(seedProduct.price * 100);
+  const lineId = "seed-order-line-1";
+  const { rows } = await db.execute<{ id: number }>(sql`
+    INSERT INTO orders
+      (number, status, email, locale, subtotal, discount, packaging_amount, shipping, total,
+       refunded, refund_status, currency, shipping_name, address_line1, postal_code, city,
+       country, stripe_session_id, access_token, updated_at, created_at)
+    VALUES
+      (${SEED_ORDER_NUMBER}, 'shipped', 'sample-customer@example.com', 'en', ${price * 2}, 0, 0,
+       790, ${price * 2 + 790}, 0, 'none', 'CHF', 'Sample Customer', 'Musterstrasse 1', '8000',
+       'Zürich', 'CH', 'cs_test_seed_sample_order', ${SEED_ORDER_TOKEN}, now(), now())
+    RETURNING id`);
+  const orderId = Number(rows[0]!.id);
+  await db.execute(sql`
+    INSERT INTO orders_lines
+      (_order, _parent_id, id, name, sku, kind, quantity, unit_price, original_price, status,
+       refunded_amount, variant_id, image_id)
+    VALUES
+      (1, ${orderId}, ${lineId}, ${seedProduct.name.en}, ${SEED_SKU}, 'product', 2, ${price},
+       ${price}, 'shipped', 0, ${Number(variant.id)}, ${variant.image})`);
+  await db.execute(sql`
+    INSERT INTO orders_shipments
+      (_order, _parent_id, id, carrier, tracking_number, tracking_url, paid_by_shop, line_ids,
+       shipped_at, created_by)
+    VALUES
+      (1, ${orderId}, 'seed-order-parcel-1', 'Die Post', '99.00.000000.00000001',
+       'https://example.com/track/99.00.000000.00000001', false,
+       ${JSON.stringify([lineId])}::jsonb, now(), 'seed')`);
+  await db.execute(sql`
+    INSERT INTO orders_history (_order, _parent_id, id, "from", "to", "by", at)
+    VALUES (1, ${orderId}, 'seed-order-history-1', NULL, 'paid', NULL, now()),
+           (2, ${orderId}, 'seed-order-history-2', 'paid', 'shipped', 'seed', now())`);
+  payload.logger.info(`Seed: sample order ${SEED_ORDER_NUMBER} with a parcel on its way`);
 }
 
 /** F-050: a page of each kind, published and without links in the menu or the footer. */

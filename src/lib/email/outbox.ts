@@ -48,6 +48,8 @@ export interface NewEmail {
   sensitive?: boolean;
   requestedBy?: string | null;
   resendOf?: number | null;
+  /** F-041 CA-6: the order the email is about, for its detail in the panel. */
+  orderId?: number | null;
 }
 
 /** Runs the outbox after the response, inside a request; elsewhere the schedule picks it up. */
@@ -78,12 +80,12 @@ export async function enqueueEmail(
     const { rows } = await t.execute<{ id: number }>(sql`
       INSERT INTO emails
         (idempotency_key, template, locale, "to", data, status, attempts, next_attempt_at,
-         sensitive, requested_by, resend_of_id, updated_at, created_at)
+         sensitive, requested_by, resend_of_id, order_id, updated_at, created_at)
       VALUES
         (${email.key}, ${email.template}, ${email.locale}, ${email.to.trim()},
          ${JSON.stringify(email.data ?? {})}::jsonb, 'pending', 0, now(),
          ${email.sensitive ?? false}, ${email.requestedBy ?? null}, ${email.resendOf ?? null},
-         now(), now())
+         ${email.orderId ?? null}, now(), now())
       ON CONFLICT (idempotency_key) DO NOTHING
       RETURNING id`);
     if (rows[0]) return { id: Number(rows[0].id), created: true };
@@ -226,11 +228,12 @@ interface StoredRow extends Record<string, unknown> {
   to: string;
   data: Record<string, unknown> | null;
   sensitive: boolean;
+  order_id: number | null;
 }
 
 async function storedRow(payload: Payload, id: number): Promise<StoredRow> {
   const { rows } = await payload.db.drizzle.execute<StoredRow>(sql`
-    SELECT id, idempotency_key, template, locale, "to", data, sensitive FROM emails
+    SELECT id, idempotency_key, template, locale, "to", data, sensitive, order_id FROM emails
     WHERE id = ${id}`);
   if (!rows[0]) throw new EmailError("El email no existe.", 404);
   return rows[0];
@@ -261,6 +264,7 @@ export async function resendEmail(
     data: row.data ?? {},
     requestedBy: actorEmail,
     resendOf: id,
+    orderId: row.order_id === null ? null : Number(row.order_id),
   });
   return { id: copy };
 }
