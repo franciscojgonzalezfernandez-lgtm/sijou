@@ -6,7 +6,7 @@ import { ADMIN_RESET_MARKER, adminResetURL } from "@/lib/email/payload-adapter";
 export const Users: CollectionConfig = {
   slug: "users",
   labels: { singular: "Usuario", plural: "Usuarios" },
-  admin: { useAsTitle: "email" },
+  admin: { group: "Sistema", useAsTitle: "email" },
   auth: {
     // F-006 D-6: the outbox adapter renders the real email from the template; Payload only
     // passes it the reset URL (as the "HTML") and the template marker (as the subject).
