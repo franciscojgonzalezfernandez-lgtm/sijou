@@ -11,6 +11,9 @@ export const TEMPLATE_IDS = [
   "contact-received",
   "order-confirmation",
   "order-new-admin",
+  // F-041: a parcel left, and the whole order arrived.
+  "order-shipped",
+  "order-delivered",
 ] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -45,6 +48,8 @@ export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   "contact-received": "Acuse de una consulta",
   "order-confirmation": "Confirmación de pedido",
   "order-new-admin": "Pedido nuevo (aviso a la tienda)",
+  "order-shipped": "Pedido en camino",
+  "order-delivered": "Pedido entregado (petición de opinión)",
 };
 
 /** F-052 D-7: a contact message is answered to the customer; every other email, to the shop. */

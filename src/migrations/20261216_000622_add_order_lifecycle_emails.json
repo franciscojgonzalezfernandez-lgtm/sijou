@@ -3297,6 +3297,42 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
+        },
+        "sizes_email_url": {
+          "name": "sizes_email_url",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_email_width": {
+          "name": "sizes_email_width",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_email_height": {
+          "name": "sizes_email_height",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_email_mime_type": {
+          "name": "sizes_email_mime_type",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_email_filesize": {
+          "name": "sizes_email_filesize",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_email_filename": {
+          "name": "sizes_email_filename",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -3425,6 +3461,21 @@
           "columns": [
             {
               "expression": "sizes_og_filename",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "media_sizes_email_sizes_email_filename_idx": {
+          "name": "media_sizes_email_sizes_email_filename_idx",
+          "columns": [
+            {
+              "expression": "sizes_email_filename",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4092,6 +4143,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "order_id": {
+          "name": "order_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "data": {
           "name": "data",
           "type": "jsonb",
@@ -4202,6 +4259,21 @@
           "method": "btree",
           "with": {}
         },
+        "emails_order_idx": {
+          "name": "emails_order_idx",
+          "columns": [
+            {
+              "expression": "order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "emails_updated_at_idx": {
           "name": "emails_updated_at_idx",
           "columns": [
@@ -4261,6 +4333,19 @@
           "tableTo": "emails",
           "columnsFrom": [
             "resend_of_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "emails_order_id_orders_id_fk": {
+          "name": "emails_order_id_orders_id_fk",
+          "tableFrom": "emails",
+          "tableTo": "orders",
+          "columnsFrom": [
+            "order_id"
           ],
           "columnsTo": [
             "id"
@@ -4367,6 +4452,12 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
+        },
+        "image_id": {
+          "name": "image_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -4399,9 +4490,37 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "orders_lines_image_idx": {
+          "name": "orders_lines_image_idx",
+          "columns": [
+            {
+              "expression": "image_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
+        "orders_lines_image_id_media_id_fk": {
+          "name": "orders_lines_image_id_media_id_fk",
+          "tableFrom": "orders_lines",
+          "tableTo": "media",
+          "columnsFrom": [
+            "image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "orders_lines_parent_id_fk": {
           "name": "orders_lines_parent_id_fk",
           "tableFrom": "orders_lines",
@@ -4918,6 +5037,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "access_token": {
+          "name": "access_token",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -5020,6 +5145,21 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "orders_access_token_idx": {
+          "name": "orders_access_token_idx",
+          "columns": [
+            {
+              "expression": "access_token",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -9600,10 +9740,10 @@
       "values": [
         "test",
         "admin-password-reset",
-        "contact-message",
-        "contact-received",
         "order-confirmation",
-        "order-new-admin"
+        "order-new-admin",
+        "order-shipped",
+        "order-delivered"
       ]
     },
     "public.enum_emails_locale": {
@@ -9828,6 +9968,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "42b10bbc-4fca-4e62-a08f-691551237c7c",
+  "id": "c894c597-e68e-4688-8c64-ed80e91e9e0a",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

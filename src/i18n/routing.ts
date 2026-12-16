@@ -43,6 +43,13 @@ export const routing = defineRouting({
       de: "/kasse/bestaetigung",
       es: "/pago/confirmacion",
     },
+    // F-041 CA-3: «Mis pedidos», reached with an order's secret link (the segments are also in
+    // `MY_ORDERS_SEGMENT`, which the emails use without next-intl).
+    "/my-orders/[token]": {
+      en: "/my-orders/[token]",
+      de: "/meine-bestellungen/[token]",
+      es: "/mis-pedidos/[token]",
+    },
     // F-010 D-3: translated segment, translated slug from the database.
     "/products/[slug]": {
       en: "/products/[slug]",

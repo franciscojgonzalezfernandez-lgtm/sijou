@@ -43,11 +43,12 @@ async function order(seed: Seed = {}): Promise<{ id: number; number: string; lin
     INSERT INTO orders
       (number, status, email, locale, subtotal, discount, packaging_amount, shipping, total,
        refunded, refund_status, currency, shipping_name, address_line1, postal_code, city,
-       country, stripe_session_id, updated_at, created_at)
+       country, stripe_session_id, access_token, updated_at, created_at)
     VALUES
       (${number}, ${seed.status ?? "paid"}, ${`${tag}@example.com`}, 'de', 2000, 0, 0, 790, 2790,
        0, 'none', 'CHF', ${seed.name ?? "Ana Muster"}, 'Bahnhofweg 9', '3000', 'Bern', 'CH',
-       ${`cs_test_${number}`}, ${created}, ${created})
+       ${`cs_test_${number}`}, ${`${randomUUID()}${randomUUID()}`.replaceAll("-", "")}, ${created},
+       ${created})
     RETURNING id`);
   const id = Number(rows[0]!.id);
   const lines: string[] = [];
