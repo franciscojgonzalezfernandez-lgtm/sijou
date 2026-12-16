@@ -309,3 +309,30 @@ describe("F-041 order emails", () => {
     expect(email.html).not.toContain("meine-bestellungen");
   });
 });
+
+describe("F-063 restock email", () => {
+  it("CA-4: names the product and variant in the account's language and links its page", async () => {
+    const email = await renderEmail("restock", {
+      locale: "de",
+      settings,
+      data: {
+        product: "Lavendelseife",
+        variant: "100 g",
+        url: "https://example.com/de/produkte/lavendelseife?v=LAV-100",
+      },
+    });
+    expect(email.subject).toBe("Lavendelseife ist wieder erhältlich · Sijôu");
+    expect(email.text).toContain("Lavendelseife (100 g)");
+    expect(email.html).toContain('href="https://example.com/de/produkte/lavendelseife?v=LAV-100"');
+  });
+
+  it("reads without a variant and never links a value that is not a web address", async () => {
+    const email = await renderEmail("restock", {
+      locale: "es",
+      settings,
+      data: { product: "Jabón", variant: "", url: "javascript:alert(1)" },
+    });
+    expect(email.text).toContain("Jabón vuelve a estar disponible.");
+    expect(email.html).not.toContain("javascript:");
+  });
+});

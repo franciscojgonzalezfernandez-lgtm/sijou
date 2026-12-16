@@ -65,7 +65,12 @@
     "selected": "{variant}: {price}. {stock}",
     "contents": "Contiene",
     "contentQuantity": "{count} ×",
-    "contentName": "{name} ({detail})"
+    "contentName": "{name} ({detail})",
+    "noticeAsk": "Avísame cuando vuelva",
+    "noticeAsked": "Te avisaremos por email cuando vuelva.",
+    "noticeCancel": "Cancelar el aviso",
+    "noticeSaved": "Hecho: te avisaremos cuando vuelva.",
+    "noticeCancelled": "Aviso cancelado."
   },
   "Common": {
     "skipToContent": "Saltar al contenido",
@@ -297,7 +302,13 @@
     "wishSoldOut": "Agotado",
     "wishUnavailable": "Ya no está disponible",
     "wishRemove": "Quitar {name} de la lista",
-    "wishRemoveShort": "Quitar"
+    "wishRemoveShort": "Quitar",
+    "noticesTitle": "Avisos de reposición",
+    "noticesEmpty": "Cuando un producto esté agotado, pulsa «Avísame cuando vuelva» en su ficha y te escribiremos al volver.",
+    "noticePending": "Pendiente: te avisaremos cuando vuelva",
+    "noticeSent": "Avisado el {date}",
+    "noticeCancelShort": "Cancelar",
+    "noticeCancelLabel": "Cancelar el aviso de {name}"
   },
   "Cart": {
     "metaTitle": "Carrito",
@@ -491,7 +502,13 @@
     "accountResetButton": "Elegir contraseña",
     "accountExistsSubject": "Ya tienes una cuenta · {store}",
     "accountExistsHeading": "Ya tienes una cuenta con este email",
-    "accountExistsBody": "Alguien ha intentado crear una cuenta con esta dirección, pero ya existe. Puedes entrar con tu contraseña o recuperarla desde la página de tu cuenta."
+    "accountExistsBody": "Alguien ha intentado crear una cuenta con esta dirección, pero ya existe. Puedes entrar con tu contraseña o recuperarla desde la página de tu cuenta.",
+    "restockSubject": "{product} vuelve a estar disponible · {store}",
+    "restockHeading": "Ya ha vuelto",
+    "restockBody": "{name} vuelve a estar disponible. Las unidades son limitadas: si lo quieres, no tardes.",
+    "restockButton": "Ver el producto",
+    "restockOnce": "Este aviso solo se envía una vez. Si se vuelve a agotar, puedes pedir otro aviso en la ficha del producto.",
+    "restockFooterWhy": "Recibes este email porque pediste que te avisáramos cuando volviera este producto."
   },
   "PackingSlip": {
     "title": "Albarán",

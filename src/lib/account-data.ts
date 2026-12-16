@@ -13,9 +13,10 @@ import {
   repeatLines,
 } from "@/domain/account/account";
 import type { Cart } from "@/domain/cart/cart";
-import type { Locale } from "@/i18n/locales";
+import { defaultLocale, isLocale, type Locale } from "@/i18n/locales";
 import { readCartCatalog } from "@/lib/cart";
 import { type MyOrder, ordersByEmail } from "@/lib/my-orders";
+import { noticesOf } from "@/lib/restock-notices";
 
 import type { Customer } from "./auth/customer";
 
@@ -74,6 +75,8 @@ const iso = (value: string | Date | null) => (value ? new Date(value).toISOStrin
 /** CA-7, plan D-6: everything the shop keeps about the customer, without secrets. */
 export async function exportAccount(payload: Payload, customer: Customer, at: Date) {
   const db = payload.db.drizzle;
+  const exportLocale =
+    customer.locale && isLocale(customer.locale) ? customer.locale : defaultLocale;
   const { rows: users } = await db.execute<{ created_at: string | Date }>(
     sql`SELECT created_at FROM auth_user WHERE id = ${customer.id}`,
   );
@@ -178,6 +181,12 @@ export async function exportAccount(payload: Payload, customer: Customer, at: Da
     exported,
     wishes.map((wish) => ({ name: wish.name ?? "", savedAt: iso(wish.created_at) ?? "" })),
     at,
+    (await noticesOf(payload, customer.id, exportLocale)).map((notice) => ({
+      product: notice.product,
+      variant: notice.variant,
+      createdAt: notice.createdAt,
+      notifiedAt: notice.notifiedAt,
+    })),
   );
 }
 

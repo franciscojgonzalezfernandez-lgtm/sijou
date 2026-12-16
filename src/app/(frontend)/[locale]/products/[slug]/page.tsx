@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { ProductGallery } from "@/components/product/product-gallery";
+import { NoticeButton } from "@/components/account/notice-button";
 import { WishButton } from "@/components/account/wish-button";
 import { PurchaseForm } from "@/components/product/purchase-form";
 import { VariantPicker } from "@/components/product/variant-picker";
@@ -156,10 +157,11 @@ const ROOT_ID = "product";
 /** The product page (F-022): gallery, variants, price, stock, purchase block and details. */
 export default async function ProductPage({ params }: PageProps<"/[locale]/products/[slug]">) {
   const { locale, product } = await load(params);
-  const [c, m, a] = await Promise.all([
+  const [c, m, a, p] = await Promise.all([
     getTranslations({ locale: locale satisfies Locale, namespace: "Category" }),
     getTranslations({ locale, namespace: "Metadata" }),
     getTranslations({ locale, namespace: "Account" }),
+    getTranslations({ locale, namespace: "Product" }),
   ]);
   const url = absoluteUrl(productPaths(product.slugs)[locale]);
   const current = defaultVariant(product.variants);
@@ -232,6 +234,31 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
             )}
             <PackContents locale={locale} contents={product.contents} />
             {current && <PurchaseForm locale={locale} product={product} current={current} />}
+            {/* F-063 CA-1: «Avísame» under the chosen variant when it is sold out and comes back. */}
+            {current &&
+              product.restockType === "replenishable" &&
+              product.variants.map((variant) =>
+                variant.available > 0 ? null : (
+                  <div
+                    key={variant.id}
+                    data-panel={variant.id}
+                    hidden={variant.id !== current.id}
+                    className="-mt-2"
+                  >
+                    <NoticeButton
+                      variant={variant.id}
+                      locale={locale}
+                      texts={{
+                        ask: p("noticeAsk"),
+                        asked: p("noticeAsked"),
+                        cancel: p("noticeCancel"),
+                        saved: p("noticeSaved"),
+                        cancelled: p("noticeCancelled"),
+                      }}
+                    />
+                  </div>
+                ),
+              )}
             {product.description && (
               <div className="type-body measure flex flex-col gap-4">
                 <RichText data={product.description} />

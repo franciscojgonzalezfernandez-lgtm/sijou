@@ -65,7 +65,12 @@
     "selected": "{variant}: {price}. {stock}",
     "contents": "Enthält",
     "contentQuantity": "{count} ×",
-    "contentName": "{name} ({detail})"
+    "contentName": "{name} ({detail})",
+    "noticeAsk": "Benachrichtige mich, wenn es wieder da ist",
+    "noticeAsked": "Wir schreiben dir, sobald es wieder da ist.",
+    "noticeCancel": "Benachrichtigung abbestellen",
+    "noticeSaved": "Erledigt: Wir sagen dir Bescheid, sobald es wieder da ist.",
+    "noticeCancelled": "Benachrichtigung abbestellt."
   },
   "Common": {
     "skipToContent": "Zum Inhalt springen",
@@ -297,7 +302,13 @@
     "wishSoldOut": "Ausverkauft",
     "wishUnavailable": "Nicht mehr erhältlich",
     "wishRemove": "{name} von der Liste entfernen",
-    "wishRemoveShort": "Entfernen"
+    "wishRemoveShort": "Entfernen",
+    "noticesTitle": "Benachrichtigungen bei Wiederverfügbarkeit",
+    "noticesEmpty": "Ist ein Produkt ausverkauft, wähle auf seiner Seite «Benachrichtige mich, wenn es wieder da ist» – wir schreiben dir, sobald es zurück ist.",
+    "noticePending": "Offen: Wir sagen dir Bescheid, sobald es wieder da ist",
+    "noticeSent": "Verschickt am {date}",
+    "noticeCancelShort": "Abbestellen",
+    "noticeCancelLabel": "Benachrichtigung für {name} abbestellen"
   },
   "Cart": {
     "metaTitle": "Warenkorb",
@@ -491,7 +502,13 @@
     "accountResetButton": "Passwort wählen",
     "accountExistsSubject": "Du hast schon ein Konto · {store}",
     "accountExistsHeading": "Du hast schon ein Konto mit dieser E-Mail",
-    "accountExistsBody": "Jemand wollte mit dieser Adresse ein Konto erstellen, aber es gibt bereits eines. Du kannst dich mit deinem Passwort anmelden oder es auf deiner Kontoseite zurücksetzen."
+    "accountExistsBody": "Jemand wollte mit dieser Adresse ein Konto erstellen, aber es gibt bereits eines. Du kannst dich mit deinem Passwort anmelden oder es auf deiner Kontoseite zurücksetzen.",
+    "restockSubject": "{product} ist wieder erhältlich · {store}",
+    "restockHeading": "Es ist wieder da",
+    "restockBody": "{name} ist wieder erhältlich. Die Stückzahl ist begrenzt – warte nicht zu lange, wenn du es möchtest.",
+    "restockButton": "Produkt ansehen",
+    "restockOnce": "Diese Benachrichtigung wird nur einmal verschickt. Ist es wieder ausverkauft, kannst du auf der Produktseite eine neue anfordern.",
+    "restockFooterWhy": "Du erhältst diese E-Mail, weil du benachrichtigt werden wolltest, sobald dieses Produkt wieder da ist."
   },
   "PackingSlip": {
     "title": "Lieferschein",

@@ -644,6 +644,54 @@ function accountEmail(
   };
 }
 
+/** F-063 CA-4: a variant the customer asked about is back, with a button to it. */
+function restockEmail({ locale, settings, data }: TemplateContext): ComposedEmail {
+  const t = translator(locale);
+  const url = webUrl(data.url);
+  const product = typeof data.product === "string" ? data.product : "";
+  const variant = typeof data.variant === "string" && data.variant ? data.variant : null;
+  const name = variant ? `${product} (${variant})` : product;
+  const subject = t("restockSubject", { product, store: settings.storeName });
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang={locale}
+        title={subject}
+        preview={t("restockBody", { name })}
+        texts={{ ...layoutTexts(locale, settings), footerWhy: t("restockFooterWhy") }}
+        address={settings.impressumAddress}
+      >
+        <Heading as="h1" style={heading}>
+          {t("restockHeading")}
+        </Heading>
+        <Text style={paragraph}>{t("restockBody", { name })}</Text>
+        {url && (
+          <>
+            <Button
+              href={url}
+              style={{
+                backgroundColor: COLORS.brand,
+                color: "#FFFFFF",
+                fontSize: "16px",
+                padding: "12px 20px",
+                borderRadius: "4px",
+                textDecoration: "none",
+              }}
+            >
+              {t("restockButton")}
+            </Button>
+            <Text style={{ ...paragraph, marginTop: "24px" }}>
+              {t("accountLinkFallback", { url })}
+            </Text>
+          </>
+        )}
+        <Text style={paragraph}>{t("restockOnce")}</Text>
+      </EmailLayout>
+    ),
+  };
+}
+
 export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => ComposedEmail> = {
   test: testEmail,
   "admin-password-reset": adminPasswordReset,
@@ -656,4 +704,5 @@ export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => Compose
   "account-verify": (context) => accountEmail("Verify", context),
   "account-reset": (context) => accountEmail("Reset", context),
   "account-exists": (context) => accountEmail("Exists", context),
+  restock: restockEmail,
 };

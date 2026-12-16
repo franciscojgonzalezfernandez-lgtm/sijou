@@ -11,6 +11,7 @@ import {
   type Take,
   zurichToday,
 } from "@/domain/stock/lots";
+import { restocked } from "@/domain/stock/restock";
 import {
   type FieldError,
   type Reason,
@@ -18,6 +19,8 @@ import {
   validateAdjustment,
   validateLotEntry,
 } from "@/domain/stock/movements";
+
+import { notifyRestocked, unitsAvailable } from "./restock-notices";
 
 /**
  * Every change to stock quantities (F-013, constitution IV, ADR-06). Each operation runs in one
@@ -167,6 +170,9 @@ export async function receiveLot(
         { path: "code", message: "Esta variante ya tiene un lote con este código." },
       ]);
     }
+    // F-063 D-3: the variant's units before this lot, to tell a comeback. No extra locks: the
+    // notices are locked and closed in `notifyRestocked`, so a race never sends one twice.
+    const before = await unitsAvailable(tx, entry.variantId);
     const { rows } = await tx.execute<LotRow>(sql`
       INSERT INTO lots (variant_id, code, quantity_initial, quantity_available, received_at, expires_at)
       VALUES (${entry.variantId}, ${code}, ${quantity}, ${quantity}, ${receivedAt}, ${expiresAt})
@@ -184,6 +190,9 @@ export async function receiveLot(
       refId: String(lot.id),
       actor: describeActor(user),
     });
+    if (restocked(before, await unitsAvailable(tx, entry.variantId))) {
+      await notifyRestocked(payload, tx, entry.variantId);
+    }
     return { lot, expired, productId: variant.productId };
   });
   // F-021 D-3: after the commit, so a listing rebuilt at once already sees the new units.
@@ -214,6 +223,8 @@ export async function adjustLot(
     const errors = validateAdjustment(adjustment, lot.quantityAvailable);
     if (errors.length > 0) throw new StockError(errors);
     const delta = adjustment.delta as number;
+    // F-063 D-3: only a positive change can bring a variant back.
+    const before = delta > 0 ? await unitsAvailable(tx, lot.variantId) : 0;
     const { rows: updated } = await tx.execute<LotRow>(sql`
       UPDATE lots SET quantity_available = quantity_available + ${delta}, updated_at = now()
       WHERE id = ${lot.id} RETURNING ${LOT_COLUMNS}`);
@@ -232,6 +243,9 @@ export async function adjustLot(
       refType: "adjustment",
       actor: describeActor(user),
     });
+    if (delta > 0 && restocked(before, await unitsAvailable(tx, lot.variantId))) {
+      await notifyRestocked(payload, tx, lot.variantId);
+    }
     return { after, productId: variant?.productId ?? null };
   });
   expireProductStock(productId);

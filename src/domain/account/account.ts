@@ -145,8 +145,24 @@ export function exportDocument(
   orders: readonly ExportOrder[],
   wishlist: readonly ExportWish[],
   at: Date,
+  notices: readonly ExportNotice[] = [],
 ) {
-  return { version: EXPORT_VERSION, exportedAt: at.toISOString(), profile, orders, wishlist };
+  return {
+    version: EXPORT_VERSION,
+    exportedAt: at.toISOString(),
+    profile,
+    orders,
+    wishlist,
+    notices,
+  };
+}
+
+/** F-063 CA-6, F-034 CA-7: a back-in-stock notice in the export. */
+export interface ExportNotice {
+  product: string;
+  variant: string;
+  createdAt: string;
+  notifiedAt: string | null;
 }
 
 /** CA-3, CA-7: a saved product in the export. */
