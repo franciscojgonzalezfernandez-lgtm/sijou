@@ -79,8 +79,8 @@ test.describe("F-014 «Ofertas»", () => {
       await visit(page, "/es/ofertas");
       await expect(offer).toBeVisible();
     }).toPass({ timeout: 30_000 });
-    await expect(offer).toContainText("6.00");
-    await expect(offer).toContainText("10.00");
+    await expect(offer).toContainText("6,00 CHF");
+    await expect(offer).toContainText("10,00 CHF");
     await expect(offer).toContainText("Caduca el");
     await expect(offer).toContainText("Unidades en oferta: 3");
     await expectAccessible(page);
