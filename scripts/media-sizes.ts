@@ -9,6 +9,15 @@ import { getPayload } from "payload";
 import { EMAIL_SIZE_NAME, OG_SIZE_NAME } from "../src/domain/products/images";
 import config from "../src/payload.config";
 
+// The Blob folder depends on VERCEL_ENV (`media` in production, `preview/media` elsewhere). With
+// the token but without it, every photo would be moved to the preview folder and the URLs the
+// storefront has cached would stop answering.
+if (process.env.BLOB_READ_WRITE_TOKEN && !process.env.VERCEL_ENV) {
+  throw new Error(
+    "BLOB_READ_WRITE_TOKEN is set but VERCEL_ENV is not: run with the full environment of the deployment (vercel env pull).",
+  );
+}
+
 const payload = await getPayload({ config });
 const site = process.env.NEXT_PUBLIC_SITE_URL;
 const { docs } = await payload.find({
