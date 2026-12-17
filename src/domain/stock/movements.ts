@@ -9,6 +9,7 @@ export const REASONS = {
   other: "Otro",
   sale: "Pedido",
   expiry: "Caducidad",
+  offer: "Paso a Ofertas",
 } as const;
 
 export type Reason = keyof typeof REASONS;

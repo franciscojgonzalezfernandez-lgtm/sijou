@@ -162,7 +162,30 @@ describe("F-019 stock colours", () => {
       lot(3, 4, "2026-12-01"),
       lot(4, 0, "2027-01-03"),
     ];
-    expect(stockSummary(lots, TODAY, 30)).toEqual({ available: 8, expired: 4, soon: 3, lots: 3 });
-    expect(stockSummary([], TODAY, 30)).toEqual({ available: 0, expired: 0, soon: 0, lots: 0 });
+    expect(stockSummary(lots, TODAY, 30)).toEqual({
+      available: 8,
+      expired: 4,
+      soon: 3,
+      offer: 0,
+      lots: 3,
+    });
+    expect(stockSummary([], TODAY, 30)).toEqual({
+      available: 0,
+      expired: 0,
+      soon: 0,
+      offer: 0,
+      lots: 0,
+    });
+  });
+
+  it("F-014: units on offer are counted apart, not as available", () => {
+    const lots = [lot(1, 5, null), { ...lot(2, 3, "2027-01-02"), onOffer: true }];
+    expect(stockSummary(lots, TODAY, 30)).toEqual({
+      available: 5,
+      expired: 0,
+      soon: 3,
+      offer: 3,
+      lots: 2,
+    });
   });
 });

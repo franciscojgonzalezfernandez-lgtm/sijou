@@ -255,6 +255,17 @@ export const Lots: CollectionConfig = {
         },
       ],
     },
+    {
+      // F-014 D-2: set by the daily job (or at entry), never by hand.
+      name: "offerSince",
+      type: "date",
+      label: "En Ofertas desde",
+      access: { create: never, update: never },
+      admin: {
+        description: "Vacío: stock normal. Con fecha: sus unidades solo se venden en Ofertas.",
+        components: { Field: "/components/admin/ReadOnlyDate#ReadOnlyDate" },
+      },
+    },
   ],
   hooks: {
     beforeValidate: [uniqueCode],
