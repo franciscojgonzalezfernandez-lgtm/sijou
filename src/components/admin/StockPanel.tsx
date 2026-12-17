@@ -312,7 +312,10 @@ export const StockPanel: UIFieldClientComponent = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request.body),
     });
-    const json = (await response.json().catch(() => ({}))) as { errors?: FieldError[] };
+    const json = (await response.json().catch(() => ({}))) as {
+      errors?: FieldError[];
+      onOffer?: boolean;
+    };
     setBusy(false);
     if (!response.ok) {
       refuse(moveErrors(json.errors), "No se ha guardado: revisa los campos marcados.");
@@ -322,7 +325,11 @@ export const StockPanel: UIFieldClientComponent = () => {
     if (newLot) {
       setStatus(
         `Lote ${move.code.trim()} registrado con ${units(quantity)}${
-          expired ? ", caducado: no se venderá" : ""
+          expired
+            ? ", caducado: no se venderá"
+            : json.onOffer
+              ? ". Caduca pronto: entra directamente en Ofertas"
+              : ""
         }.`,
       );
       setMove(EMPTY_MOVE);
@@ -363,6 +370,13 @@ export const StockPanel: UIFieldClientComponent = () => {
             <AdminIcon name="alert" />
             <span className="stock-kpi__value">{summary.expired}</span>
             <span className="stock-kpi__label">Caducado, no se vende</span>
+          </li>
+        )}
+        {summary.offer > 0 && (
+          <li className="stock-kpi stock-kpi--warn">
+            <AdminIcon name="tag" />
+            <span className="stock-kpi__value">{summary.offer}</span>
+            <span className="stock-kpi__label">En Ofertas</span>
           </li>
         )}
         {summary.soon > 0 && (
@@ -415,6 +429,12 @@ export const StockPanel: UIFieldClientComponent = () => {
                         <span className="stock-chip stock-chip--bad">
                           <AdminIcon name="alert" />
                           Caducado
+                        </span>
+                      )}
+                      {tone !== "expired" && lot.onOffer && (
+                        <span className="stock-chip stock-chip--warn">
+                          <AdminIcon name="tag" />
+                          En Ofertas
                         </span>
                       )}
                       {tone === "soon" && (

@@ -336,3 +336,41 @@ describe("F-063 restock email", () => {
     expect(email.html).not.toContain("javascript:");
   });
 });
+
+describe("F-014 stock digest", () => {
+  it("CA-5, CA-6: lists the lots moved to offers, the ones expiring soon and the low stock", async () => {
+    const lot = { product: "Crema", sku: "CR-50", lot: "L7", units: 4, expiresAt: "2026-12-29" };
+    const email = await renderEmail("stock-digest", {
+      locale: "en",
+      settings,
+      data: {
+        day: "2026-12-17",
+        offered: [lot],
+        expiring: [lot, { ...lot, lot: "L8", units: 2 }],
+        lowStock: [{ product: "Jabón", sku: "JB-1", units: 1 }],
+        warningDays: 30,
+        adminUrl: "https://shop.example/admin",
+      },
+    });
+    // In Spanish whatever the locale, like the panel.
+    expect(email.subject).toBe("Resumen de stock del 17 de diciembre de 2026");
+    expect(email.text).toContain("Han pasado hoy a Ofertas (1)");
+    expect(email.text).toContain(
+      "Crema · CR-50 · lote L7: 4 uds., caduca el 29 de diciembre de 2026",
+    );
+    expect(email.text).toContain("Caducan en los próximos 30 días (2)");
+    expect(email.text).toContain("Jabón · JB-1: quedan 1 uds.");
+    expect(email.html).toContain('href="https://shop.example/admin"');
+  });
+
+  it("leaves out empty lists and reads bad data safely", async () => {
+    const email = await renderEmail("stock-digest", {
+      locale: "es",
+      settings,
+      data: { day: "2026-12-17", offered: "nope", expiring: [null], lowStock: [], adminUrl: "x" },
+    });
+    expect(email.text).not.toContain("Han pasado hoy");
+    expect(email.text).not.toContain("Stock bajo");
+    expect(email.html).not.toContain('href="x"');
+  });
+});
