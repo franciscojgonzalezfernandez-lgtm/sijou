@@ -265,7 +265,8 @@ test.describe("F-020 minimal pages (D-1, D-4)", () => {
 
   test("offers and featured pages answer in every language", async ({ page }) => {
     await visit(page, "/en/offers");
-    await expect(page.getByText("There are no offers right now.")).toBeVisible();
+    // F-014: empty or with the demo's lots near their expiry.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Offers");
     await visit(page, "/de/highlights");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Highlights");
   });

@@ -27,6 +27,7 @@ import * as migration_20261216_033626_customer_accounts from './20261216_033626_
 import * as migration_20261216_060012_wishlist from './20261216_060012_wishlist';
 import * as migration_20261216_070534_restock_notices from './20261216_070534_restock_notices';
 import * as migration_20261216_070740_restock_email from './20261216_070740_restock_email';
+import * as migration_20261217_082414_stock_offers from './20261217_082414_stock_offers';
 
 export const migrations = [
   {
@@ -172,6 +173,11 @@ export const migrations = [
   {
     up: migration_20261216_070740_restock_email.up,
     down: migration_20261216_070740_restock_email.down,
-    name: '20261216_070740_restock_email'
+    name: '20261216_070740_restock_email',
+  },
+  {
+    up: migration_20261217_082414_stock_offers.up,
+    down: migration_20261217_082414_stock_offers.down,
+    name: '20261217_082414_stock_offers'
   },
 ];

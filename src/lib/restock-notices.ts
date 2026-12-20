@@ -17,11 +17,14 @@ import type { Tx } from "./stock";
  * seed script runs it.
  */
 
-/** Plan D-3: units of a variant's lots that have not expired, read in `db` (a transaction too). */
+/**
+ * Plan D-3: units of a variant's lots that have not expired, read in `db` (a transaction too).
+ * F-014 D-3: normal stock only, without lots on offer.
+ */
 export async function unitsAvailable(db: Pick<Tx, "execute">, variantId: number): Promise<number> {
   const { rows } = await db.execute<{ units: number | string | null }>(sql`
     SELECT coalesce(sum(quantity_available), 0) AS units FROM lots
-    WHERE variant_id = ${variantId}
+    WHERE variant_id = ${variantId} AND offer_since IS NULL
       AND (expires_at IS NULL
            OR (expires_at AT TIME ZONE 'Europe/Zurich')::date >= ${zurichToday()}::date)`);
   return Number(rows[0]?.units ?? 0);
@@ -37,7 +40,7 @@ function productPath(locale: Locale, slug: string): string {
 }
 
 /** «50 ml, Lavender», from the product's options in one language. */
-function variantLabel(product: Pick<Product, "options">, variant: Partial<Variant>): string {
+export function variantLabel(product: Pick<Product, "options">, variant: Partial<Variant>): string {
   return (product.options ?? [])
     .flatMap((option) => {
       const code = variant[option.attribute];

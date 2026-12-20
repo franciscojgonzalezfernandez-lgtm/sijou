@@ -407,7 +407,11 @@
   "Offers": {
     "title": "Offers",
     "empty": "There are no offers right now. Come back soon.",
-    "browse": "See all products"
+    "browse": "See all products",
+    "intro": "Products from batches that expire soon, at a better price. Each one shows its expiry date.",
+    "listLabel": "Products on offer",
+    "bestBefore": "Best before {date}",
+    "units": "Units on offer: {count}"
   },
   "Error": {
     "title": "Something went wrong",

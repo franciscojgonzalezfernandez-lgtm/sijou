@@ -407,7 +407,11 @@
   "Offers": {
     "title": "Angebote",
     "empty": "Im Moment gibt es keine Angebote. Schauen Sie bald wieder vorbei.",
-    "browse": "Alle Produkte ansehen"
+    "browse": "Alle Produkte ansehen",
+    "intro": "Produkte aus Chargen, die bald ablaufen, zu einem besseren Preis. Bei jedem steht das Ablaufdatum.",
+    "listLabel": "Produkte im Angebot",
+    "bestBefore": "Mindestens haltbar bis {date}",
+    "units": "Stück im Angebot: {count}"
   },
   "Error": {
     "title": "Etwas ist schiefgelaufen",
