@@ -18,6 +18,7 @@ import { OrderDetails, STATUS_TEXT } from "@/components/orders/order-details";
 import { PageShell } from "@/components/shell/page-shell";
 import { SimpleMain } from "@/components/shell/simple-main";
 import { Button } from "@/components/ui/button";
+import { pageHref } from "@/components/shell/hrefs";
 import { Link } from "@/components/ui/link";
 import { safeNext } from "@/domain/auth/auth";
 import { formatDate, formatPrice } from "@/i18n/formats";
@@ -30,6 +31,7 @@ import { noticesOf } from "@/lib/restock-notices";
 import { wishlist } from "@/lib/wishlist";
 import { signOut } from "@/lib/account-actions";
 import { type Customer, currentCustomer } from "@/lib/auth/customer";
+import { getLegalLinks } from "@/lib/pages";
 import { getSettings } from "@/lib/settings";
 
 // The page depends on the session: rendered on each request, without a streamed boundary, so
@@ -100,7 +102,7 @@ export default async function AccountPage({
 /** F-034: the account of a signed-in customer (CA-1, CA-4, CA-5, CA-7, CA-8, CA-11). */
 async function SignedIn({ locale, customer }: { locale: Locale; customer: Customer }) {
   const payload = await getPayload({ config });
-  const [t, o, names, orders, settings, wishes, notices] = await Promise.all([
+  const [t, o, names, orders, settings, wishes, notices, legal] = await Promise.all([
     getTranslations({ locale, namespace: "Account" }),
     getTranslations({ locale, namespace: "MyOrders" }),
     getTranslations({ locale, namespace: "LocaleSwitcher" }),
@@ -108,7 +110,10 @@ async function SignedIn({ locale, customer }: { locale: Locale; customer: Custom
     getSettings(),
     wishlist(payload, customer.id, locale),
     noticesOf(payload, customer.id, locale),
+    getLegalLinks(locale),
   ]);
+  // F-044 CA-6: the exchanges policy, once its legal page is published (F-053).
+  const returns = legal.find((page) => page.legal === "returns");
   const repeat: RepeatTexts = {
     submit: t("repeat"),
     pending: t("repeating"),
@@ -145,6 +150,11 @@ async function SignedIn({ locale, customer }: { locale: Locale; customer: Custom
               {t("helpForm")}
             </a>
           </li>
+          {returns && (
+            <li>
+              <Link href={pageHref(returns.slug)}>{t("helpReturns")}</Link>
+            </li>
+          )}
         </ul>
       </div>
     </div>

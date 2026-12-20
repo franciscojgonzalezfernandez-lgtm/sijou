@@ -300,11 +300,44 @@ export async function packContents(
   });
 }
 
+/**
+ * A pack's components (variant and units per pack), or `null` when the variant is not a pack.
+ * Read in the caller's transaction: what `sell` takes and what an exchange puts back (F-044).
+ */
+export async function packParts(
+  tx: Tx,
+  variantId: number,
+): Promise<{ variant: number; quantity: number; sellable: boolean }[] | null> {
+  const { rows } = await tx.execute<{ product_id: number; kind: string | null }>(sql`
+    SELECT p.id AS product_id, p.kind FROM variants v JOIN products p ON p.id = v.product_id
+    WHERE v.id = ${variantId}`);
+  const owner = rows[0];
+  if (!owner || !isPack(owner.kind)) return null;
+  const { rows: components } = await tx.execute<{
+    variant_id: number;
+    quantity: number;
+    active: boolean | null;
+    status: string | null;
+  }>(sql`
+    SELECT c.variant_id, c.quantity, v.active, p.status
+    FROM products_components c
+    JOIN variants v ON v.id = c.variant_id
+    JOIN products p ON p.id = v.product_id
+    WHERE c._parent_id = ${Number(owner.product_id)}`);
+  return components.map((c) => ({
+    variant: Number(c.variant_id),
+    quantity: Number(c.quantity),
+    sellable: isSellableComponent(c.active, c.status),
+  }));
+}
+
 export interface Sale {
   variantId: number;
   quantity: number;
   /** The order (F-033). */
   refId?: string | null;
+  /** F-044 CA-4: an exchange's replacement leaves as `exchange`, not as a sale. */
+  reason?: "sale" | "exchange";
 }
 
 export type SellResult = { ok: true; productIds: number[] } | { ok: false; missing: number };
@@ -322,13 +355,14 @@ class Shortage extends Error {
  * commit, as with `consume()`.
  */
 export async function sell(payload: Payload, sale: Sale, tx?: Tx): Promise<SellResult> {
-  const order = { reason: "sale", refType: "order", refId: sale.refId ?? null } as const;
+  const order = {
+    reason: sale.reason ?? "sale",
+    refType: "order",
+    refId: sale.refId ?? null,
+  } as const;
   const run = async (t: Tx): Promise<SellResult> => {
-    const { rows } = await t.execute<{ product_id: number; kind: string | null }>(sql`
-      SELECT p.id AS product_id, p.kind FROM variants v JOIN products p ON p.id = v.product_id
-      WHERE v.id = ${sale.variantId}`);
-    const owner = rows[0];
-    if (!owner || !isPack(owner.kind)) {
+    const components = await packParts(t, sale.variantId);
+    if (components === null) {
       const result = await consume(
         payload,
         { variantId: sale.variantId, quantity: sale.quantity, ...order },
@@ -338,23 +372,9 @@ export async function sell(payload: Payload, sale: Sale, tx?: Tx): Promise<SellR
         ? { ok: true, productIds: result.productId === null ? [] : [result.productId] }
         : result;
     }
-    const { rows: components } = await t.execute<{
-      variant_id: number;
-      quantity: number;
-      active: boolean | null;
-      status: string | null;
-    }>(sql`
-      SELECT c.variant_id, c.quantity, v.active, p.status
-      FROM products_components c
-      JOIN variants v ON v.id = c.variant_id
-      JOIN products p ON p.id = v.product_id
-      WHERE c._parent_id = ${Number(owner.product_id)}`);
-    const lines = components.map((c) => ({
-      variant: Number(c.variant_id),
-      quantity: Number(c.quantity),
-    }));
+    const lines = components.map((c) => ({ variant: c.variant, quantity: c.quantity }));
     // CA-6: a component that cannot be sold leaves the pack unavailable.
-    if (lines.length === 0 || components.some((c) => !isSellableComponent(c.active, c.status))) {
+    if (lines.length === 0 || components.some((c) => !c.sellable)) {
       return { ok: false, missing: sale.quantity };
     }
     try {

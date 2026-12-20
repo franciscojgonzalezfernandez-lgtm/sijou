@@ -502,7 +502,8 @@ export interface StockMovement {
   lotCode?: string | null;
   delta: number;
   quantityAfter: number;
-  reason: 'receipt' | 'breakage' | 'gift' | 'correction' | 'other' | 'sale' | 'expiry' | 'offer';
+  reason:
+    'receipt' | 'breakage' | 'gift' | 'correction' | 'other' | 'sale' | 'expiry' | 'offer' | 'return' | 'exchange';
   refType: 'lot' | 'adjustment' | 'order' | 'expiry';
   refId?: string | null;
   comment?: string | null;
@@ -885,6 +886,31 @@ export interface Order {
         shippedAt: string;
         deliveredAt?: string | null;
         createdBy?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  exchanges?:
+    | {
+        kind: 'exchange' | 'withdrawal';
+        reason?: ('defective' | 'wrongItem' | 'other') | null;
+        comment?: string | null;
+        status: 'requested' | 'received' | 'replacementSent' | 'closed';
+        lines?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        returnCost?: number | null;
+        refundDue?: number | null;
+        shipmentId?: string | null;
+        createdAt: string;
+        createdBy?: string | null;
+        receivedAt?: string | null;
+        closedAt?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -1678,6 +1704,23 @@ export interface OrdersSelect<T extends boolean = true> {
         shippedAt?: T;
         deliveredAt?: T;
         createdBy?: T;
+        id?: T;
+      };
+  exchanges?:
+    | T
+    | {
+        kind?: T;
+        reason?: T;
+        comment?: T;
+        status?: T;
+        lines?: T;
+        returnCost?: T;
+        refundDue?: T;
+        shipmentId?: T;
+        createdAt?: T;
+        createdBy?: T;
+        receivedAt?: T;
+        closedAt?: T;
         id?: T;
       };
   notes?:
