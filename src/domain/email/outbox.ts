@@ -20,6 +20,8 @@ export const TEMPLATE_IDS = [
   "account-exists",
   // F-063: a variant the customer asked about is back.
   "restock",
+  // F-014 CA-5: the daily stock digest to the shop.
+  "stock-digest",
 ] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -60,6 +62,7 @@ export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   "account-reset": "Restablecer la contraseña de una cuenta",
   "account-exists": "Aviso: ya tienes cuenta",
   restock: "Aviso: vuelve un producto",
+  "stock-digest": "Resumen diario de stock (aviso a la tienda)",
 };
 
 /** F-052 D-7: a contact message is answered to the customer; every other email, to the shop. */

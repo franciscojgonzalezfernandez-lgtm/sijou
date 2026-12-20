@@ -12,6 +12,16 @@ export interface Lot {
   receivedAt: string;
   /** `YYYY-MM-DD`, or `null` when the lot does not expire. */
   expiresAt: string | null;
+  /** F-014 D-2: the lot's units are sold only in «Ofertas». Absent means normal stock. */
+  onOffer?: boolean;
+}
+
+/** F-014 D-3: which lots a sale or a count draws from. */
+export type Pool = "normal" | "offer";
+
+/** F-014 D-3: true when the lot belongs to that pool. */
+export function inPool(lot: Pick<Lot, "onOffer">, pool: Pool): boolean {
+  return (lot.onOffer === true) === (pool === "offer");
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -47,9 +57,12 @@ export function isExpired(lot: Pick<Lot, "expiresAt">, today: string): boolean {
   return lot.expiresAt !== null && lot.expiresAt < today;
 }
 
-/** CA-2: units of the lots that have not expired. */
-export function availableStock(lots: readonly Lot[], today: string): number {
-  return lots.reduce((sum, lot) => (isExpired(lot, today) ? sum : sum + lot.quantityAvailable), 0);
+/** CA-2: units of the lots that have not expired; F-014 D-3: of one pool, normal by default. */
+export function availableStock(lots: readonly Lot[], today: string, pool: Pool = "normal"): number {
+  return lots.reduce(
+    (sum, lot) => (isExpired(lot, today) || !inPool(lot, pool) ? sum : sum + lot.quantityAvailable),
+    0,
+  );
 }
 
 /** Units in lots that have expired and are no longer sold. */
@@ -84,9 +97,14 @@ export type Allocation = { ok: true; takes: Take[] } | { ok: false; missing: num
 
 /**
  * CA-3, CA-5: splits an outgoing quantity across lots in FEFO order, skipping expired and empty
- * lots. All or nothing: when there is not enough, nothing is taken.
+ * lots and lots of the other pool (F-014 D-3). All or nothing: when there is not enough, nothing is taken.
  */
-export function allocate(lots: readonly Lot[], quantity: number, today: string): Allocation {
+export function allocate(
+  lots: readonly Lot[],
+  quantity: number,
+  today: string,
+  pool: Pool = "normal",
+): Allocation {
   if (!Number.isInteger(quantity) || quantity < 1) {
     throw new RangeError(`quantity must be a positive integer, got ${quantity}`);
   }
@@ -94,7 +112,7 @@ export function allocate(lots: readonly Lot[], quantity: number, today: string):
   let left = quantity;
   for (const lot of fefoOrder(lots)) {
     if (left === 0) break;
-    if (isExpired(lot, today) || lot.quantityAvailable <= 0) continue;
+    if (isExpired(lot, today) || !inPool(lot, pool) || lot.quantityAvailable <= 0) continue;
     const take = Math.min(left, lot.quantityAvailable);
     takes.push({ lotId: lot.id, quantity: take });
     left -= take;
