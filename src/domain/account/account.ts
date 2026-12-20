@@ -137,7 +137,7 @@ export interface ExportOrder {
 }
 
 /** Bumped whenever the shape changes, so a saved export says what it holds. */
-export const EXPORT_VERSION = 1;
+export const EXPORT_VERSION = 2;
 
 /** CA-7, plan D-6: the downloaded file. No tokens, hashes or sessions: only the person's data. */
 export function exportDocument(
@@ -146,15 +146,31 @@ export function exportDocument(
   wishlist: readonly ExportWish[],
   at: Date,
   notices: readonly ExportNotice[] = [],
+  addresses: readonly ExportAddress[] = [],
 ) {
   return {
     version: EXPORT_VERSION,
     exportedAt: at.toISOString(),
     profile,
+    addresses,
     orders,
     wishlist,
     notices,
   };
+}
+
+/** CA-2, CA-7: a saved address in the export (version 2). */
+export interface ExportAddress {
+  name: string;
+  company: string | null;
+  line1: string;
+  line2: string | null;
+  postalCode: string;
+  city: string;
+  country: string;
+  phone: string | null;
+  isDefault: boolean;
+  createdAt: string;
 }
 
 /** F-063 CA-6, F-034 CA-7: a back-in-stock notice in the export. */
