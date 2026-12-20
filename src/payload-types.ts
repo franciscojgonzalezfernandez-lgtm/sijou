@@ -81,6 +81,11 @@ export interface Config {
     'audit-log': AuditLog;
     'slug-history': SlugHistory;
     emails: Email;
+    orders: Order;
+    pages: Page;
+    ingredients: Ingredient;
+    posts: Post;
+    'post-topics': PostTopic;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -106,6 +111,11 @@ export interface Config {
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
     'slug-history': SlugHistorySelect<false> | SlugHistorySelect<true>;
     emails: EmailsSelect<false> | EmailsSelect<true>;
+    orders: OrdersSelect<false> | OrdersSelect<true>;
+    pages: PagesSelect<false> | PagesSelect<true>;
+    ingredients: IngredientsSelect<false> | IngredientsSelect<true>;
+    posts: PostsSelect<false> | PostsSelect<true>;
+    'post-topics': PostTopicsSelect<false> | PostTopicsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -177,6 +187,10 @@ export interface Product {
    */
   publishedAt?: string | null;
   restockType?: ('replenishable' | 'limited') | null;
+  /**
+   * Cuando a un lote le quedan pocos días para caducar, se vende en Ofertas con este descuento.
+   */
+  offerDiscount?: number | null;
   categories?: (number | Category)[] | null;
   name: string;
   /**
@@ -395,6 +409,14 @@ export interface Media {
       filesize?: number | null;
       filename?: string | null;
     };
+    email?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
   };
 }
 /**
@@ -439,7 +461,7 @@ export interface Variant {
   createdAt: string;
 }
 /**
- * Busca aquí un código de lote. Los lotes se registran y se ajustan desde la ficha de la variante.
+ * Busca aquí un código de lote. El stock se añade y se quita desde la ficha de la variante, en «Mover stock».
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "lots".
@@ -458,6 +480,10 @@ export interface Lot {
    * Opcional. Se vende hasta ese día incluido.
    */
   expiresAt?: string | null;
+  /**
+   * Vacío: stock normal. Con fecha: sus unidades solo se venden en Ofertas.
+   */
+  offerSince?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -476,7 +502,7 @@ export interface StockMovement {
   lotCode?: string | null;
   delta: number;
   quantityAfter: number;
-  reason: 'receipt' | 'breakage' | 'gift' | 'correction' | 'other' | 'sale' | 'expiry';
+  reason: 'receipt' | 'breakage' | 'gift' | 'correction' | 'other' | 'sale' | 'expiry' | 'offer';
   refType: 'lot' | 'adjustment' | 'order' | 'expiry';
   refId?: string | null;
   comment?: string | null;
@@ -660,7 +686,19 @@ export interface AuditLog {
    */
   actorEmail?: string | null;
   actorId?: number | null;
-  entity: 'products' | 'variants' | 'lots' | 'promotions' | 'settings' | 'home' | 'announcement' | 'shipping';
+  entity:
+    | 'products'
+    | 'variants'
+    | 'lots'
+    | 'promotions'
+    | 'settings'
+    | 'home'
+    | 'announcement'
+    | 'shipping'
+    | 'pages'
+    | 'ingredients'
+    | 'posts'
+    | 'post-topics';
   entityId?: string | null;
   entityLabel?: string | null;
   action: 'create' | 'update' | 'delete' | 'status';
@@ -681,7 +719,7 @@ export interface AuditLog {
  */
 export interface SlugHistory {
   id: number;
-  kind: 'product' | 'category' | 'collection';
+  kind: 'product' | 'category' | 'collection' | 'page' | 'post' | 'topic';
   locale: string;
   slug: string;
   doc: number;
@@ -699,7 +737,20 @@ export interface Email {
   to: string;
   status: 'pending' | 'sending' | 'sent' | 'captured' | 'failed' | 'bounced';
   subject?: string | null;
-  template: 'test' | 'admin-password-reset';
+  template:
+    | 'test'
+    | 'admin-password-reset'
+    | 'contact-message'
+    | 'contact-received'
+    | 'order-confirmation'
+    | 'order-new-admin'
+    | 'order-shipped'
+    | 'order-delivered'
+    | 'account-verify'
+    | 'account-reset'
+    | 'account-exists'
+    | 'restock'
+    | 'stock-digest';
   locale: 'es' | 'en' | 'de';
   attempts: number;
   nextAttemptAt?: string | null;
@@ -712,6 +763,7 @@ export interface Email {
    */
   requestedBy?: string | null;
   providerId?: string | null;
+  order?: (number | null) | Order;
   data?:
     | {
         [k: string]: unknown;
@@ -723,6 +775,354 @@ export interface Email {
     | null;
   lockedUntil?: string | null;
   sensitive?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Los pedidos pagados. Los crea el pago; aquí se preparan, se envían y se marcan como entregados.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders".
+ */
+export interface Order {
+  id: number;
+  number: string;
+  status?: ('paid' | 'reserved' | 'preparing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded' | 'exchange') | null;
+  email: string;
+  locale: 'en' | 'de' | 'es';
+  lines?:
+    | {
+        name: string;
+        sku?: string | null;
+        kind: 'product' | 'packaging';
+        quantity: number;
+        /**
+         * En céntimos (Rappen).
+         */
+        unitPrice: number;
+        /**
+         * En céntimos (Rappen).
+         */
+        originalPrice: number;
+        status: 'allocated' | 'shipped' | 'refunded';
+        /**
+         * En céntimos (Rappen).
+         */
+        refundedAmount: number;
+        variantId: number;
+        promotionId?: number | null;
+        promotionName?: string | null;
+        image?: (number | null) | Media;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * En céntimos (Rappen).
+   */
+  subtotal: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  discount: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  packagingAmount: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  shipping: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  total: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  refunded: number;
+  /**
+   * «Pendiente»: Stripe no pudo devolver el dinero; hay que repetirlo.
+   */
+  refundStatus: 'none' | 'pending' | 'done';
+  currency: string;
+  shippingName: string;
+  addressLine1: string;
+  addressLine2?: string | null;
+  postalCode: string;
+  city: string;
+  state?: string | null;
+  country: string;
+  phone?: string | null;
+  company?: string | null;
+  vatId?: string | null;
+  shippingZone?: string | null;
+  /**
+   * Versión y fecha de las condiciones generales vigentes al pagar.
+   */
+  termsVersion?: string | null;
+  stripeSessionId: string;
+  stripePaymentIntentId?: string | null;
+  /**
+   * Como lo llama Stripe: card, twint…
+   */
+  paymentMethod?: string | null;
+  accessToken: string;
+  shipments?:
+    | {
+        carrier: string;
+        trackingNumber?: string | null;
+        trackingUrl?: string | null;
+        paidByShop?: boolean | null;
+        lineIds?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        shippedAt: string;
+        deliveredAt?: string | null;
+        createdBy?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  notes?:
+    | {
+        text: string;
+        author?: string | null;
+        at: string;
+        id?: string | null;
+      }[]
+    | null;
+  history?:
+    | {
+        from?: string | null;
+        to: string;
+        by?: string | null;
+        at: string;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Escribe primero en español. Guarda el borrador, míralo con «Vista previa» y publícalo cuando esté en los 3 idiomas.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages".
+ */
+export interface Page {
+  id: number;
+  /**
+   * Solo se ve en la tienda si está publicado. Para publicar, completa los 3 idiomas.
+   */
+  status: 'draft' | 'published';
+  /**
+   * El glosario muestra los «Ingredientes» publicados.
+   */
+  kind: 'text' | 'faq' | 'glossary' | 'legal';
+  /**
+   * Solo puede haber una publicada de cada tipo. Va siempre en el pie.
+   */
+  legal?: ('impressum' | 'terms' | 'privacy' | 'returns' | 'shipping') | null;
+  /**
+   * Por ejemplo «2027-1». Cámbiala con cada texto nuevo: los pedidos guardan la de las condiciones.
+   */
+  legalVersion?: string | null;
+  legalDate?: string | null;
+  showInMenu?: boolean | null;
+  showInFooter?: boolean | null;
+  /**
+   * En el menú y el pie, menor primero.
+   */
+  position: number;
+  name: string;
+  /**
+   * Se genera a partir del nombre si lo dejas vacío. Una por idioma.
+   */
+  slug?: string | null;
+  /**
+   * Opcional. Su texto alternativo es el de la foto, en cada idioma.
+   */
+  headerImage?: (number | null) | Media;
+  /**
+   * Escribe «/» para añadir títulos, listas, citas o fotos.
+   */
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * Arrástralas para ordenarlas. Se muestran como desplegables.
+   */
+  questions?:
+    | {
+        question?: string | null;
+        answer?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        id?: string | null;
+      }[]
+    | null;
+  seo?: {
+    /**
+     * Si lo dejas vacío, se usa el título.
+     */
+    title?: string | null;
+    /**
+     * Si la dejas vacía, se usa el primer párrafo del texto.
+     */
+    description?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Las entradas publicadas salen en la página de tipo «Glosario de ingredientes».
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ingredients".
+ */
+export interface Ingredient {
+  id: number;
+  /**
+   * Solo se ve en la tienda si está publicado. Para publicar, completa los 3 idiomas.
+   */
+  status: 'draft' | 'published';
+  name: string;
+  /**
+   * Opcional. Es el mismo en todos los idiomas.
+   */
+  inci?: string | null;
+  properties?: string | null;
+  /**
+   * En la tienda solo se enlazan los publicados.
+   */
+  products?: (number | Product)[] | null;
+  /**
+   * En la tienda solo se enlazan los publicados.
+   */
+  posts?: (number | Post)[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Escribe primero en español. Para programar un artículo, publícalo con una fecha futura: saldrá solo a esa hora.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts".
+ */
+export interface Post {
+  id: number;
+  /**
+   * Solo se ve en la tienda si está publicado. Para publicar, completa los 3 idiomas.
+   */
+  status: 'draft' | 'published';
+  /**
+   * Hora de Zúrich. Vacía: se rellena al publicar. Futura: se publica a esa hora.
+   */
+  publishedAt?: string | null;
+  author?: string | null;
+  topics?: (number | PostTopic)[] | null;
+  name: string;
+  /**
+   * Se genera a partir del nombre si lo dejas vacío. Una por idioma.
+   */
+  slug?: string | null;
+  /**
+   * Una o dos frases. Salen en la lista del blog.
+   */
+  excerpt?: string | null;
+  /**
+   * Su texto alternativo es el de la foto, en cada idioma.
+   */
+  image?: (number | null) | Media;
+  /**
+   * Escribe «/» para añadir títulos, listas, citas o fotos.
+   */
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * Salen al final del artículo con su precio. Solo los que están en la tienda.
+   */
+  products?: (number | Product)[] | null;
+  seo?: {
+    /**
+     * Si lo dejas vacío, se usa el título.
+     */
+    title?: string | null;
+    /**
+     * Si la dejas vacía, se usa el extracto.
+     */
+    description?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Cada tema tiene su página con sus artículos.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "post-topics".
+ */
+export interface PostTopic {
+  id: number;
+  /**
+   * Solo se ve en la tienda si está publicado. Para publicar, completa los 3 idiomas.
+   */
+  status: 'draft' | 'published';
+  /**
+   * Menor primero.
+   */
+  position: number;
+  name: string;
+  /**
+   * Se genera a partir del nombre si lo dejas vacío. Una por idioma.
+   */
+  slug?: string | null;
+  /**
+   * Opcional. Se muestra arriba de la página del tema.
+   */
+  description?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -789,6 +1189,22 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'users';
         value: number | User;
+      } | null)
+    | ({
+        relationTo: 'pages';
+        value: number | Page;
+      } | null)
+    | ({
+        relationTo: 'ingredients';
+        value: number | Ingredient;
+      } | null)
+    | ({
+        relationTo: 'posts';
+        value: number | Post;
+      } | null)
+    | ({
+        relationTo: 'post-topics';
+        value: number | PostTopic;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -842,6 +1258,7 @@ export interface ProductsSelect<T extends boolean = true> {
   status?: T;
   publishedAt?: T;
   restockType?: T;
+  offerDiscount?: T;
   categories?: T;
   name?: T;
   slug?: T;
@@ -923,6 +1340,7 @@ export interface LotsSelect<T extends boolean = true> {
   quantityAvailable?: T;
   receivedAt?: T;
   expiresAt?: T;
+  offerSince?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1112,6 +1530,16 @@ export interface MediaSelect<T extends boolean = true> {
               filesize?: T;
               filename?: T;
             };
+        email?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
       };
 }
 /**
@@ -1182,9 +1610,177 @@ export interface EmailsSelect<T extends boolean = true> {
   resendOf?: T;
   requestedBy?: T;
   providerId?: T;
+  order?: T;
   data?: T;
   lockedUntil?: T;
   sensitive?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders_select".
+ */
+export interface OrdersSelect<T extends boolean = true> {
+  number?: T;
+  status?: T;
+  email?: T;
+  locale?: T;
+  lines?:
+    | T
+    | {
+        name?: T;
+        sku?: T;
+        kind?: T;
+        quantity?: T;
+        unitPrice?: T;
+        originalPrice?: T;
+        status?: T;
+        refundedAmount?: T;
+        variantId?: T;
+        promotionId?: T;
+        promotionName?: T;
+        image?: T;
+        id?: T;
+      };
+  subtotal?: T;
+  discount?: T;
+  packagingAmount?: T;
+  shipping?: T;
+  total?: T;
+  refunded?: T;
+  refundStatus?: T;
+  currency?: T;
+  shippingName?: T;
+  addressLine1?: T;
+  addressLine2?: T;
+  postalCode?: T;
+  city?: T;
+  state?: T;
+  country?: T;
+  phone?: T;
+  company?: T;
+  vatId?: T;
+  shippingZone?: T;
+  termsVersion?: T;
+  stripeSessionId?: T;
+  stripePaymentIntentId?: T;
+  paymentMethod?: T;
+  accessToken?: T;
+  shipments?:
+    | T
+    | {
+        carrier?: T;
+        trackingNumber?: T;
+        trackingUrl?: T;
+        paidByShop?: T;
+        lineIds?: T;
+        shippedAt?: T;
+        deliveredAt?: T;
+        createdBy?: T;
+        id?: T;
+      };
+  notes?:
+    | T
+    | {
+        text?: T;
+        author?: T;
+        at?: T;
+        id?: T;
+      };
+  history?:
+    | T
+    | {
+        from?: T;
+        to?: T;
+        by?: T;
+        at?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages_select".
+ */
+export interface PagesSelect<T extends boolean = true> {
+  status?: T;
+  kind?: T;
+  legal?: T;
+  legalVersion?: T;
+  legalDate?: T;
+  showInMenu?: T;
+  showInFooter?: T;
+  position?: T;
+  name?: T;
+  slug?: T;
+  headerImage?: T;
+  content?: T;
+  questions?:
+    | T
+    | {
+        question?: T;
+        answer?: T;
+        id?: T;
+      };
+  seo?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ingredients_select".
+ */
+export interface IngredientsSelect<T extends boolean = true> {
+  status?: T;
+  name?: T;
+  inci?: T;
+  properties?: T;
+  products?: T;
+  posts?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts_select".
+ */
+export interface PostsSelect<T extends boolean = true> {
+  status?: T;
+  publishedAt?: T;
+  author?: T;
+  topics?: T;
+  name?: T;
+  slug?: T;
+  excerpt?: T;
+  image?: T;
+  content?: T;
+  products?: T;
+  seo?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "post-topics_select".
+ */
+export interface PostTopicsSelect<T extends boolean = true> {
+  status?: T;
+  position?: T;
+  name?: T;
+  slug?: T;
+  description?: T;
   updatedAt?: T;
   createdAt?: T;
 }

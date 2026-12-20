@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type CollectionConfig, type GetAdminThumbnail, ValidationError } from "payload";
 
-import { OG_SIZE_NAME } from "@/domain/products/images";
+import { EMAIL_SIZE_NAME, EMAIL_SIZE_PIXELS, OG_SIZE_NAME } from "@/domain/products/images";
 
 import { demoKeyField, expireCatalog } from "./shared";
 
@@ -45,7 +45,7 @@ export const Media: CollectionConfig = {
   labels: { singular: "Foto", plural: "Fotos" },
   // Product photos are public: the storefront serves them.
   access: { read: () => true },
-  admin: { useAsTitle: "filename" },
+  admin: { group: "Catálogo", useAsTitle: "filename" },
   upload: {
     staticDir: path.resolve(dirname, "../../media"),
     mimeTypes: ["image/jpeg", "image/png", "image/webp"],
@@ -65,6 +65,15 @@ export const Media: CollectionConfig = {
         height: OG_HEIGHT,
         position: "centre",
         formatOptions: { format: "jpeg" as const, options: { quality: 80 } },
+      },
+      // F-041 CA-7 (plan D-10): the square the order emails show, in JPEG (Outlook and other
+      // mail clients do not draw WebP).
+      {
+        name: EMAIL_SIZE_NAME,
+        width: EMAIL_SIZE_PIXELS,
+        height: EMAIL_SIZE_PIXELS,
+        position: "centre",
+        formatOptions: { format: "jpeg" as const, options: { quality: 82 } },
       },
     ],
     adminThumbnail: mediaThumbnail,

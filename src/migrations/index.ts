@@ -16,6 +16,18 @@ import * as migration_20261205_175259_add_seo_og_slug_history from './20261205_1
 import * as migration_20261205_190750_add_shipping from './20261205_190750_add_shipping';
 import * as migration_20261206_140306_add_emails from './20261206_140306_add_emails';
 import * as migration_20261214_200212_add_season from './20261214_200212_add_season';
+import * as migration_20261214_210405_add_orders from './20261214_210405_add_orders';
+import * as migration_20261215_173510_add_order_management from './20261215_173510_add_order_management';
+import * as migration_20261216_000622_add_order_lifecycle_emails from './20261216_000622_add_order_lifecycle_emails';
+import * as migration_20261216_021803_add_pages from './20261216_021803_add_pages';
+import * as migration_20261216_023823_contact_emails from './20261216_023823_contact_emails';
+import * as migration_20261216_031126_add_blog from './20261216_031126_add_blog';
+import * as migration_20261216_032847_add_legal_pages from './20261216_032847_add_legal_pages';
+import * as migration_20261216_033626_customer_accounts from './20261216_033626_customer_accounts';
+import * as migration_20261216_060012_wishlist from './20261216_060012_wishlist';
+import * as migration_20261216_070534_restock_notices from './20261216_070534_restock_notices';
+import * as migration_20261216_070740_restock_email from './20261216_070740_restock_email';
+import * as migration_20261217_082414_stock_offers from './20261217_082414_stock_offers';
 
 export const migrations = [
   {
@@ -106,6 +118,66 @@ export const migrations = [
   {
     up: migration_20261214_200212_add_season.up,
     down: migration_20261214_200212_add_season.down,
-    name: '20261214_200212_add_season'
+    name: '20261214_200212_add_season',
+  },
+  {
+    up: migration_20261214_210405_add_orders.up,
+    down: migration_20261214_210405_add_orders.down,
+    name: '20261214_210405_add_orders',
+  },
+  {
+    up: migration_20261215_173510_add_order_management.up,
+    down: migration_20261215_173510_add_order_management.down,
+    name: '20261215_173510_add_order_management',
+  },
+  {
+    up: migration_20261216_000622_add_order_lifecycle_emails.up,
+    down: migration_20261216_000622_add_order_lifecycle_emails.down,
+    name: '20261216_000622_add_order_lifecycle_emails',
+  },
+  {
+    up: migration_20261216_021803_add_pages.up,
+    down: migration_20261216_021803_add_pages.down,
+    name: '20261216_021803_add_pages',
+  },
+  {
+    up: migration_20261216_023823_contact_emails.up,
+    down: migration_20261216_023823_contact_emails.down,
+    name: '20261216_023823_contact_emails',
+  },
+  {
+    up: migration_20261216_031126_add_blog.up,
+    down: migration_20261216_031126_add_blog.down,
+    name: '20261216_031126_add_blog',
+  },
+  {
+    up: migration_20261216_032847_add_legal_pages.up,
+    down: migration_20261216_032847_add_legal_pages.down,
+    name: '20261216_032847_add_legal_pages',
+  },
+  {
+    up: migration_20261216_033626_customer_accounts.up,
+    down: migration_20261216_033626_customer_accounts.down,
+    name: '20261216_033626_customer_accounts',
+  },
+  {
+    up: migration_20261216_060012_wishlist.up,
+    down: migration_20261216_060012_wishlist.down,
+    name: '20261216_060012_wishlist',
+  },
+  {
+    up: migration_20261216_070534_restock_notices.up,
+    down: migration_20261216_070534_restock_notices.down,
+    name: '20261216_070534_restock_notices',
+  },
+  {
+    up: migration_20261216_070740_restock_email.up,
+    down: migration_20261216_070740_restock_email.down,
+    name: '20261216_070740_restock_email',
+  },
+  {
+    up: migration_20261217_082414_stock_offers.up,
+    down: migration_20261217_082414_stock_offers.down,
+    name: '20261217_082414_stock_offers'
   },
 ];

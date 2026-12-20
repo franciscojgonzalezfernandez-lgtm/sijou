@@ -1,7 +1,7 @@
-import { revalidateTag } from "next/cache";
 import type { CollectionSlug, TextField, Validate, Where } from "payload";
 
 import { slugify } from "@/domain/products/slug";
+import { expireTag } from "@/lib/expire-tag";
 
 /** Cache tag for everything the storefront reads from the catalog. */
 export const CATALOG_TAG = "catalog";
@@ -11,11 +11,7 @@ export const CATALOG_TAG = "catalog";
  * Outside a Next.js request (seed script, migrations) there is no cache to expire.
  */
 export function expireCatalog(): void {
-  try {
-    revalidateTag(CATALOG_TAG, { expire: 0 });
-  } catch {
-    // Not running inside Next.js: nothing cached to expire.
-  }
+  expireTag(CATALOG_TAG);
 }
 
 /**
@@ -27,24 +23,30 @@ export function stockTag(productId: number): string {
   return `stock:${productId}`;
 }
 
-/** Expire one product's stock tag after a committed stock change. */
+/** F-014 D-9: the «Ofertas» page, refreshed by any stock change. */
+export const OFFERS_TAG = "offers";
+
+/** Expire one product's stock tag (and «Ofertas») after a committed stock change. */
 export function expireProductStock(productId: number | null): void {
   if (productId === null) return;
-  try {
-    revalidateTag(stockTag(productId), { expire: 0 });
-  } catch {
-    // Not running inside Next.js (scripts, integration tests without the mock).
-  }
+  expireTag(OFFERS_TAG);
+  expireTag(stockTag(productId));
 }
 
 /**
  * Localized slug (F-010 CA-6): generated from `name` in the language being edited when empty,
  * editable, URL-safe and unique per language within the collection.
  */
-export function slugField(collection: CollectionSlug): TextField {
+export function slugField(
+  collection: CollectionSlug,
+  /** A further rule: the reason a slug is refused, or null. */
+  refuse: (slug: string) => string | null = () => null,
+): TextField {
   const validate: Validate<string> = async (value, { req, id }) => {
     if (!value) return true;
     if (value !== slugify(value)) return "Solo minúsculas sin acentos, números y guiones.";
+    const refused = refuse(value);
+    if (refused) return refused;
     const locale = typeof req.locale === "string" && req.locale !== "all" ? req.locale : undefined;
     const clash = await req.payload.find({
       collection,

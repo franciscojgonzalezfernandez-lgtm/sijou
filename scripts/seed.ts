@@ -4,12 +4,23 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { sql } from "@payloadcms/db-postgres";
 import { getPayload, type Payload } from "payload";
 
 import { contentLocales } from "../src/domain/products/readiness";
 import { lotsOf, receiveLot } from "../src/lib/stock";
 import config from "../src/payload.config";
-import { SEED_SKU, seedProduct, seedTaxonomy } from "./seed-data";
+import {
+  SEED_ORDER_NUMBER,
+  SEED_ORDER_TOKEN,
+  SEED_CUSTOMER_EMAIL,
+  SEED_SKU,
+  seedBlog,
+  seedLegal,
+  seedPages,
+  seedProduct,
+  seedTaxonomy,
+} from "./seed-data";
 
 // Test data must never reach production: previews seed their own Neon branch (F-002 CA-2).
 if (process.env.VERCEL_ENV === "production") {
@@ -40,8 +51,34 @@ if (existing.totalDocs === 0) {
 await seedCatalog(payload);
 await seedCategoriesAndCollections(payload);
 await seedLots(payload);
+await seedOrder(payload);
+await seedContentPages(payload);
+await seedBlogPosts(payload);
+await seedLegalPages(payload);
+await seedCustomer(payload, password);
 
 process.exit(0);
+
+/**
+ * F-007: a verified test customer for the E2E tests (CI and previews only, like the admin), with
+ * the seed admin's password. Created through Better Auth, so its password is hashed the same way.
+ */
+async function seedCustomer(payload: Payload, secret: string) {
+  const { rows } = await payload.db.drizzle.execute<{ id: string }>(
+    sql`SELECT id FROM auth_user WHERE email = ${SEED_CUSTOMER_EMAIL}`,
+  );
+  if (rows.length === 0) {
+    const { getAuth } = await import("../src/lib/auth/server");
+    const auth = await getAuth();
+    await auth.api.signUpEmail({
+      body: { email: SEED_CUSTOMER_EMAIL, password: secret, name: "Test", locale: "en" },
+    });
+  }
+  await payload.db.drizzle.execute(
+    sql`UPDATE auth_user SET email_verified = true WHERE email = ${SEED_CUSTOMER_EMAIL}`,
+  );
+  payload.logger.info(`Seed: test customer ${SEED_CUSTOMER_EMAIL} ready`);
+}
 
 function richText(text: string) {
   return {
@@ -279,4 +316,253 @@ async function seedLots(payload: Payload) {
   });
   await receiveLot(payload, null, { variantId: variant.id, code: "SEED-B", quantity: 10 });
   payload.logger.info("Seed: registered 2 lots of the sample variant");
+}
+
+/**
+ * F-041 D-8: one shipped order of the sample product, with a parcel on its way, so «Mis pedidos»
+ * can be opened by Lighthouse and the E2E tests. Written as the payment webhook writes orders
+ * (plain SQL); it takes no stock. Skipped when it already exists.
+ */
+async function seedOrder(payload: Payload) {
+  const db = payload.db.drizzle;
+  const existing = await db.execute(sql`SELECT id FROM orders WHERE number = ${SEED_ORDER_NUMBER}`);
+  if (existing.rows.length > 0) return;
+  const found = await db.execute<{ id: number; image: number | null }>(sql`
+    SELECT variants.id,
+           (SELECT image_id FROM products_gallery
+            WHERE _parent_id = variants.product_id ORDER BY _order LIMIT 1) AS image
+    FROM variants WHERE sku = ${SEED_SKU}`);
+  const variant = found.rows[0];
+  if (!variant) return;
+
+  const price = Math.round(seedProduct.price * 100);
+  const lineId = "seed-order-line-1";
+  const { rows } = await db.execute<{ id: number }>(sql`
+    INSERT INTO orders
+      (number, status, email, locale, subtotal, discount, packaging_amount, shipping, total,
+       refunded, refund_status, currency, shipping_name, address_line1, postal_code, city,
+       country, stripe_session_id, access_token, updated_at, created_at)
+    VALUES
+      (${SEED_ORDER_NUMBER}, 'shipped', ${SEED_CUSTOMER_EMAIL}, 'en', ${price * 2}, 0, 0,
+       790, ${price * 2 + 790}, 0, 'none', 'CHF', 'Sample Customer', 'Musterstrasse 1', '8000',
+       'Zürich', 'CH', 'cs_test_seed_sample_order', ${SEED_ORDER_TOKEN}, now(), now())
+    RETURNING id`);
+  const orderId = Number(rows[0]!.id);
+  await db.execute(sql`
+    INSERT INTO orders_lines
+      (_order, _parent_id, id, name, sku, kind, quantity, unit_price, original_price, status,
+       refunded_amount, variant_id, image_id)
+    VALUES
+      (1, ${orderId}, ${lineId}, ${seedProduct.name.en}, ${SEED_SKU}, 'product', 2, ${price},
+       ${price}, 'shipped', 0, ${Number(variant.id)}, ${variant.image})`);
+  await db.execute(sql`
+    INSERT INTO orders_shipments
+      (_order, _parent_id, id, carrier, tracking_number, tracking_url, paid_by_shop, line_ids,
+       shipped_at, created_by)
+    VALUES
+      (1, ${orderId}, 'seed-order-parcel-1', 'Die Post', '99.00.000000.00000001',
+       'https://example.com/track/99.00.000000.00000001', false,
+       ${JSON.stringify([lineId])}::jsonb, now(), 'seed')`);
+  await db.execute(sql`
+    INSERT INTO orders_history (_order, _parent_id, id, "from", "to", "by", at)
+    VALUES (1, ${orderId}, 'seed-order-history-1', NULL, 'paid', NULL, now()),
+           (2, ${orderId}, 'seed-order-history-2', 'paid', 'shipped', 'seed', now())`);
+  payload.logger.info(`Seed: sample order ${SEED_ORDER_NUMBER} with a parcel on its way`);
+}
+
+/** F-050: a page of each kind, published and without links in the menu or the footer. */
+async function seedContentPages(payload: Payload) {
+  const p = seedPages;
+  const existing = await payload.find({
+    collection: "pages",
+    locale: "es",
+    where: { slug: { equals: p.glossary.slug.es } },
+    limit: 1,
+    depth: 0,
+  });
+  if (existing.totalDocs > 0) return;
+
+  const ingredient = await payload.create({
+    collection: "ingredients",
+    locale: "es",
+    data: { name: p.ingredient.name.es, inci: p.ingredient.inci, status: "draft" },
+  });
+  const base = { status: "draft" as const, position: 0, showInFooter: false };
+  const create = async (kind: "text" | "faq" | "glossary", name: string, slug: string) =>
+    payload.create({ collection: "pages", locale: "es", data: { ...base, kind, name, slug } });
+  const about = await create("text", p.about.name.es, p.about.slug.es);
+  const faq = await create("faq", p.faq.name.es, p.faq.slug.es);
+  const glossary = await create("glossary", p.glossary.name.es, p.glossary.slug.es);
+
+  let row: string | null | undefined;
+  for (const locale of contentLocales) {
+    await payload.update({
+      collection: "ingredients",
+      id: ingredient.id,
+      locale,
+      data: { name: p.ingredient.name[locale], properties: p.ingredient.properties[locale] },
+    });
+    await payload.update({
+      collection: "pages",
+      id: about.id,
+      locale,
+      data: {
+        name: p.about.name[locale],
+        slug: p.about.slug[locale],
+        content: richText(p.about.text[locale]),
+      },
+    });
+    const saved = await payload.update({
+      collection: "pages",
+      id: faq.id,
+      locale,
+      data: {
+        name: p.faq.name[locale],
+        slug: p.faq.slug[locale],
+        questions: [
+          { id: row, question: p.faq.question[locale], answer: richText(p.faq.answer[locale]) },
+        ],
+      },
+    });
+    // The same question in every language, not one more per language.
+    row = saved.questions?.[0]?.id;
+    await payload.update({
+      collection: "pages",
+      id: glossary.id,
+      locale,
+      data: { name: p.glossary.name[locale], slug: p.glossary.slug[locale] },
+    });
+  }
+  await payload.update({
+    collection: "ingredients",
+    id: ingredient.id,
+    data: { status: "published" },
+  });
+  for (const { id } of [about, faq, glossary]) {
+    await payload.update({ collection: "pages", id, data: { status: "published" } });
+  }
+  payload.logger.info("Seed: sample content pages ready");
+}
+
+/** F-051: the blog's topics and a sample article about the sample product, published. */
+async function seedBlogPosts(payload: Payload) {
+  const b = seedBlog;
+  const existing = await payload.find({
+    collection: "posts",
+    locale: "es",
+    where: { slug: { equals: b.post.slug.es } },
+    limit: 1,
+    depth: 0,
+  });
+  if (existing.totalDocs > 0) return;
+
+  const [product, image] = await Promise.all([
+    payload.find({
+      collection: "products",
+      locale: "es",
+      where: { slug: { equals: seedProduct.slug.es } },
+      limit: 1,
+      depth: 0,
+    }),
+    payload.find({
+      collection: "media",
+      locale: "es",
+      where: { alt: { equals: seedProduct.alt.es } },
+      limit: 1,
+      depth: 0,
+    }),
+  ]);
+  const topics: number[] = [];
+  for (const topic of b.topics) {
+    const doc = await payload.create({
+      collection: "post-topics",
+      locale: "es",
+      data: { name: topic.name.es, slug: topic.slug.es, status: "draft", position: topics.length },
+    });
+    for (const locale of contentLocales) {
+      await payload.update({
+        collection: "post-topics",
+        id: doc.id,
+        locale,
+        data: { name: topic.name[locale], slug: topic.slug[locale] },
+      });
+    }
+    await payload.update({ collection: "post-topics", id: doc.id, data: { status: "published" } });
+    topics.push(doc.id);
+  }
+  const post = await payload.create({
+    collection: "posts",
+    locale: "es",
+    data: {
+      name: b.post.name.es,
+      slug: b.post.slug.es,
+      status: "draft",
+      topics: topics.slice(1, 2),
+      image: image.docs[0]?.id,
+      products: product.docs.map((doc) => doc.id),
+    },
+  });
+  for (const locale of contentLocales) {
+    await payload.update({
+      collection: "posts",
+      id: post.id,
+      locale,
+      data: {
+        name: b.post.name[locale],
+        slug: b.post.slug[locale],
+        excerpt: b.post.excerpt[locale],
+        content: richText(b.post.text[locale]),
+      },
+    });
+  }
+  await payload.update({
+    collection: "posts",
+    id: post.id,
+    data: { status: "published", publishedAt: "2026-12-01T08:00:00.000Z" },
+  });
+  payload.logger.info("Seed: blog topics and sample article ready");
+}
+
+/** F-053: sample legal pages (impressum, terms, privacy), published with a version. */
+async function seedLegalPages(payload: Payload) {
+  const l = seedLegal;
+  for (const page of l.pages) {
+    const existing = await payload.find({
+      collection: "pages",
+      locale: "es",
+      where: { slug: { equals: page.slug.es } },
+      limit: 1,
+      depth: 0,
+    });
+    if (existing.totalDocs > 0) continue;
+    const doc = await payload.create({
+      collection: "pages",
+      locale: "es",
+      data: {
+        kind: "legal",
+        legal: page.legal,
+        legalVersion: l.version,
+        legalDate: l.date,
+        name: page.name.es,
+        slug: page.slug.es,
+        status: "draft",
+        position: 0,
+        showInFooter: false,
+      },
+    });
+    for (const locale of contentLocales) {
+      await payload.update({
+        collection: "pages",
+        id: doc.id,
+        locale,
+        data: {
+          name: page.name[locale],
+          slug: page.slug[locale],
+          content: richText(l.text[locale]),
+        },
+      });
+    }
+    await payload.update({ collection: "pages", id: doc.id, data: { status: "published" } });
+  }
+  payload.logger.info("Seed: sample legal pages ready");
 }

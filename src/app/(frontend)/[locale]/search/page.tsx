@@ -129,7 +129,9 @@ export default async function SearchPage({ params, searchParams }: PageProps<"/[
       <main
         id="main"
         tabIndex={-1}
-        className="page-gutter mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 py-10"
+        // A screenful tall: the results stream in below the form, and the footer must not be
+        // painted first and then pushed down (CLS budget, as on collection pages).
+        className="page-gutter mx-auto flex min-h-dvh w-full max-w-6xl flex-1 flex-col gap-6 py-10"
       >
         <h1 className="type-title text-brand">{t("title")}</h1>
         <Suspense fallback={<SearchForm id="search-page" locale={locale} />}>

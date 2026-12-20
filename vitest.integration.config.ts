@@ -10,6 +10,9 @@ export default defineConfig({
     },
   },
   test: {
+    // next-intl imports `next/navigation` without an extension, which only a bundler resolves.
+    // Better Auth's Next.js plugin imports `next/headers.js`: inlined, the tests' mock reaches it.
+    server: { deps: { inline: ["next-intl", "better-auth"] } },
     include: ["src/**/*.integration.test.ts"],
     environment: "node",
     testTimeout: 30_000,

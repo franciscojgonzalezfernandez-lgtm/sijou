@@ -33,7 +33,40 @@ export const routing = defineRouting({
     // F-020 D-4: placeholders until F-023 (search), F-007/F-034 (account) and F-030 (cart).
     "/search": { en: "/search", de: "/suche", es: "/buscar" },
     "/account": { en: "/account", de: "/konto", es: "/cuenta" },
+    // F-007: customer accounts.
+    "/account/register": {
+      en: "/account/register",
+      de: "/konto/registrieren",
+      es: "/cuenta/registro",
+    },
+    "/account/verify": { en: "/account/verify", de: "/konto/bestaetigen", es: "/cuenta/verificar" },
+    "/account/forgot": {
+      en: "/account/forgot",
+      de: "/konto/passwort-vergessen",
+      es: "/cuenta/recuperar",
+    },
+    "/account/reset": {
+      en: "/account/reset",
+      de: "/konto/neues-passwort",
+      es: "/cuenta/nueva-contrasena",
+    },
     "/cart": { en: "/cart", de: "/warenkorb", es: "/carrito" },
+    // F-052
+    "/contact": { en: "/contact", de: "/kontakt", es: "/contacto" },
+    // F-032: the payment page and where a finished payment lands.
+    "/checkout": { en: "/checkout", de: "/kasse", es: "/pago" },
+    "/checkout/confirmation": {
+      en: "/checkout/confirmation",
+      de: "/kasse/bestaetigung",
+      es: "/pago/confirmacion",
+    },
+    // F-041 CA-3: «Mis pedidos», reached with an order's secret link (the segments are also in
+    // `MY_ORDERS_SEGMENT`, which the emails use without next-intl).
+    "/my-orders/[token]": {
+      en: "/my-orders/[token]",
+      de: "/meine-bestellungen/[token]",
+      es: "/mis-pedidos/[token]",
+    },
     // F-010 D-3: translated segment, translated slug from the database.
     "/products/[slug]": {
       en: "/products/[slug]",
@@ -63,6 +96,26 @@ export const routing = defineRouting({
       de: "/kollektionen/[slug]/seite/[page]",
       es: "/colecciones/[slug]/pagina/[page]",
     },
+    // F-050 D-1: content pages, translated slug from the database.
+    "/pages/[slug]": { en: "/pages/[slug]", de: "/seiten/[slug]", es: "/paginas/[slug]" },
+    // F-051: the blog, its topics and its articles.
+    "/blog": "/blog",
+    "/blog/page/[page]": {
+      en: "/blog/page/[page]",
+      de: "/blog/seite/[page]",
+      es: "/blog/pagina/[page]",
+    },
+    "/blog/topic/[slug]": {
+      en: "/blog/topic/[slug]",
+      de: "/blog/thema/[slug]",
+      es: "/blog/tema/[slug]",
+    },
+    "/blog/topic/[slug]/page/[page]": {
+      en: "/blog/topic/[slug]/page/[page]",
+      de: "/blog/thema/[slug]/seite/[page]",
+      es: "/blog/tema/[slug]/pagina/[page]",
+    },
+    "/blog/[slug]": "/blog/[slug]",
     // F-012/F-021 CA-1: category paths are the slugs of each level ("/es/rostro/cremas").
     "/[...path]": "/[...path]",
   },

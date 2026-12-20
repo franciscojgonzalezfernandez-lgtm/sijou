@@ -6,6 +6,7 @@ import {
   type PayloadRequest,
 } from "payload";
 
+import { resolveSettings } from "@/domain/settings/settings";
 import { CODE_MAX_LENGTH } from "@/domain/stock/movements";
 import { adjustLot, lotsOf, receiveLot, StockError } from "@/lib/stock";
 
@@ -93,7 +94,7 @@ export const Lots: CollectionConfig = {
     useAsTitle: "code",
     defaultColumns: ["code", "variant", "expiresAt", "quantityAvailable", "quantityInitial"],
     description:
-      "Busca aquí un código de lote. Los lotes se registran y se ajustan desde la ficha de la variante.",
+      "Busca aquí un código de lote. El stock se añade y se quita desde la ficha de la variante, en «Mover stock».",
   },
   defaultSort: "expiresAt",
   endpoints: [
@@ -149,14 +150,26 @@ export const Lots: CollectionConfig = {
       },
     },
     {
-      // CA-7: a variant's lots in FEFO order, for the Stock block.
+      // CA-7: a variant's lots in FEFO order, for the Stock block, with the thresholds its
+      // colours use (F-019 CA-7).
       path: "/of/:variant",
       method: "get",
       handler: async (req) => {
         if (!req.user) return Response.json({ error: "Unauthorized" }, { status: 401 });
         const variantId = idOf(req.routeParams?.variant);
         if (variantId === undefined) return Response.json({ error: "Not found" }, { status: 404 });
-        return Response.json({ lots: await lotsOf(req.payload, variantId) });
+        const [lots, raw] = await Promise.all([
+          lotsOf(req.payload, variantId),
+          req.payload.findGlobal({ slug: "settings", depth: 0, req }),
+        ]);
+        const settings = resolveSettings(raw);
+        return Response.json({
+          lots,
+          thresholds: {
+            lowStock: settings.lowStockThreshold,
+            expiryWarningDays: settings.expiryWarningDays,
+          },
+        });
       },
     },
   ],
@@ -241,6 +254,17 @@ export const Lots: CollectionConfig = {
           },
         },
       ],
+    },
+    {
+      // F-014 D-2: set by the daily job (or at entry), never by hand.
+      name: "offerSince",
+      type: "date",
+      label: "En Ofertas desde",
+      access: { create: never, update: never },
+      admin: {
+        description: "Vacío: stock normal. Con fecha: sus unidades solo se venden en Ofertas.",
+        components: { Field: "/components/admin/ReadOnlyDate#ReadOnlyDate" },
+      },
     },
   ],
   hooks: {

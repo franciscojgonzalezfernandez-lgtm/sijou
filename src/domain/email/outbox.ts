@@ -4,7 +4,25 @@
  */
 
 /** Templates the outbox can send. Later features add theirs here. */
-export const TEMPLATE_IDS = ["test", "admin-password-reset"] as const;
+export const TEMPLATE_IDS = [
+  "test",
+  "admin-password-reset",
+  "contact-message",
+  "contact-received",
+  "order-confirmation",
+  "order-new-admin",
+  // F-041: a parcel left, and the whole order arrived.
+  "order-shipped",
+  "order-delivered",
+  // F-007: customer accounts (verify the email, reset the password, a sign-up for a known email).
+  "account-verify",
+  "account-reset",
+  "account-exists",
+  // F-063: a variant the customer asked about is back.
+  "restock",
+  // F-014 CA-5: the daily stock digest to the shop.
+  "stock-digest",
+] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
 export function isTemplateId(value: unknown): value is TemplateId {
@@ -34,7 +52,30 @@ export const STATUS_LABELS: Record<EmailStatus, string> = {
 export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   test: "Email de prueba",
   "admin-password-reset": "Restablecer contraseña del panel",
+  "contact-message": "Consulta desde la web",
+  "contact-received": "Acuse de una consulta",
+  "order-confirmation": "Confirmación de pedido",
+  "order-new-admin": "Pedido nuevo (aviso a la tienda)",
+  "order-shipped": "Pedido en camino",
+  "order-delivered": "Pedido entregado (petición de opinión)",
+  "account-verify": "Verificar el email de una cuenta",
+  "account-reset": "Restablecer la contraseña de una cuenta",
+  "account-exists": "Aviso: ya tienes cuenta",
+  restock: "Aviso: vuelve un producto",
+  "stock-digest": "Resumen diario de stock (aviso a la tienda)",
 };
+
+/** F-052 D-7: a contact message is answered to the customer; every other email, to the shop. */
+export function replyToFor(
+  template: string,
+  data: Record<string, unknown> | null,
+  contactEmail: string | null,
+): string | null {
+  if (template === "contact-message" && typeof data?.email === "string" && data.email) {
+    return data.email;
+  }
+  return contactEmail;
+}
 
 const MINUTE = 60_000;
 

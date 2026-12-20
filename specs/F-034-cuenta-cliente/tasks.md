@@ -1,0 +1,20 @@
+# F-034 — Tareas
+
+## Fase 1
+- [x] Consulta común de pedidos por email (`ordersByEmail`) para «Mis pedidos» y la cuenta; el enlace secreto sigue sin precios
+- [x] Componente del pedido compartido (`OrderDetails`)
+- [x] Dominio: repetir pedido, anonimizar, confirmar borrado, documento de exportación (100 %)
+- [x] «Mi cuenta»: historial con total y seguimiento, repetir pedido, ayuda con el envío, idioma de los emails, exportar, borrar
+- [x] `GET /api/account/export` con sesión, sin caché
+- [x] Borrado en una transacción: pedidos anonimizados con token nuevo, emails sin datos, usuario y sesiones borrados
+- [x] El cliente de prueba del seed paga el pedido de ejemplo (historial en E2E)
+- [x] Unitarias, integración y E2E con axe
+
+## Fase 2
+- [ ] CA-2 direcciones (y rellenarlas en el checkout)
+- [x] CA-3 lista de deseos (fase 2a: tabla, corazón en ficha y listados, sección en «Mi cuenta», exportación y borrado)
+
+## Cuando existan
+- [ ] CA-6 reservas y avisos (F-060, F-063)
+- [ ] CA-12 pagos pendientes (F-042)
+- [ ] CA-13 saldo a favor (F-045)

@@ -1,5 +1,18 @@
 /** Sample catalog for previews and local runs (F-010). Shared by the seed, E2E and Lighthouse. */
+/**
+ * F-007: the test customer the E2E tests sign in as (never in production). F-034: the sample
+ * order is paid with this email, so the account shows a history.
+ */
+export const SEED_CUSTOMER_EMAIL = "sample-customer@example.com";
+
 export const SEED_SKU = "SEED-LAV-50";
+
+/**
+ * F-041 D-8: the sample order of previews, CI and local runs, and the secret of its «Mis pedidos»
+ * link. Known on purpose (Lighthouse and E2E open that page) and never seeded in production.
+ */
+export const SEED_ORDER_NUMBER = "SJ-0000-000001";
+export const SEED_ORDER_TOKEN = "sample-order-token-only-for-test-data-0001";
 
 export const seedProduct = {
   slug: { es: "crema-facial-de-lavanda", en: "lavender-face-cream", de: "lavendel-gesichtscreme" },
@@ -57,6 +70,113 @@ export const seedTaxonomy = {
       es: "Los productos que más nos piden.",
       en: "The products people ask for most.",
       de: "Die Produkte, nach denen am meisten gefragt wird.",
+    },
+  },
+} as const;
+
+/** F-050: one published page of each kind, and an ingredient for the glossary. */
+export const seedPages = {
+  about: {
+    name: { es: "Sobre nosotros (muestra)", en: "About us (sample)", de: "Über uns (Muster)" },
+    slug: { es: "muestra-nosotros", en: "sample-about", de: "muster-ueber-uns" },
+    text: {
+      es: "Cosmética natural hecha a mano en pequeños lotes.",
+      en: "Natural cosmetics made by hand in small batches.",
+      de: "Naturkosmetik, von Hand in kleinen Chargen hergestellt.",
+    },
+  },
+  faq: {
+    name: { es: "Preguntas (muestra)", en: "Questions (sample)", de: "Fragen (Muster)" },
+    slug: { es: "muestra-preguntas", en: "sample-questions", de: "muster-fragen" },
+    question: {
+      es: "¿Cómo se conserva una crema?",
+      en: "How should a cream be stored?",
+      de: "Wie bewahre ich eine Creme auf?",
+    },
+    answer: {
+      es: "Bien cerrada, en un lugar fresco y sin luz directa.",
+      en: "Tightly closed, in a cool place away from direct light.",
+      de: "Gut verschlossen, kühl und ohne direktes Licht.",
+    },
+  },
+  glossary: {
+    name: { es: "Glosario (muestra)", en: "Glossary (sample)", de: "Glossar (Muster)" },
+    slug: { es: "muestra-glosario", en: "sample-glossary", de: "muster-glossar" },
+  },
+  ingredient: {
+    inci: "Lavandula Angustifolia Oil",
+    name: { es: "Aceite de lavanda", en: "Lavender oil", de: "Lavendelöl" },
+    properties: {
+      es: "Aporta un aroma floral y fresco.",
+      en: "Gives a fresh, floral scent.",
+      de: "Verleiht einen frischen, blumigen Duft.",
+    },
+  },
+} as const;
+
+/**
+ * F-053: sample legal pages for tests and Lighthouse only. They say «muestra» and hold no legal
+ * text: the real ones come from the legal advisers (N-06) and are never seeded.
+ */
+export const seedLegal = {
+  version: "muestra-1",
+  date: "2026-12-01T00:00:00.000Z",
+  pages: [
+    {
+      legal: "impressum",
+      name: { es: "Aviso legal (muestra)", en: "Legal notice (sample)", de: "Impressum (Muster)" },
+      slug: { es: "muestra-aviso-legal", en: "sample-legal-notice", de: "muster-impressum" },
+    },
+    {
+      legal: "terms",
+      name: { es: "Condiciones (muestra)", en: "Terms (sample)", de: "AGB (Muster)" },
+      slug: { es: "muestra-condiciones", en: "sample-terms", de: "muster-agb" },
+    },
+    {
+      legal: "privacy",
+      name: { es: "Privacidad (muestra)", en: "Privacy (sample)", de: "Datenschutz (Muster)" },
+      slug: { es: "muestra-privacidad", en: "sample-privacy", de: "muster-datenschutz" },
+    },
+  ],
+  text: {
+    es: "Texto de muestra para las pruebas. El texto real lo redacta la asesoría legal.",
+    en: "Sample text for tests. The real text is written by the legal advisers.",
+    de: "Mustertext für Tests. Der echte Text kommt von der Rechtsberatung.",
+  },
+} as const;
+
+/** F-051: the three topics of the blog (plan D-4) and one sample article. */
+export const seedBlog = {
+  topics: [
+    {
+      name: { es: "Ingredientes", en: "Ingredients", de: "Inhaltsstoffe" },
+      slug: { es: "ingredientes", en: "ingredients", de: "inhaltsstoffe" },
+    },
+    {
+      name: { es: "Uso", en: "How to use", de: "Anwendung" },
+      slug: { es: "uso", en: "how-to-use", de: "anwendung" },
+    },
+    {
+      name: { es: "Rituales", en: "Rituals", de: "Rituale" },
+      slug: { es: "rituales", en: "rituals", de: "rituale" },
+    },
+  ],
+  post: {
+    name: {
+      es: "Cómo aplicar una crema (muestra)",
+      en: "How to apply a cream (sample)",
+      de: "Wie man eine Creme aufträgt (Muster)",
+    },
+    slug: { es: "muestra-aplicar-crema", en: "sample-apply-cream", de: "muster-creme-auftragen" },
+    excerpt: {
+      es: "Unos gestos sencillos para aprovecharla mejor.",
+      en: "A few simple steps to make the most of it.",
+      de: "Ein paar einfache Handgriffe, um sie besser zu nutzen.",
+    },
+    text: {
+      es: "Aplica una pequeña cantidad sobre la piel limpia con movimientos suaves.",
+      en: "Apply a small amount to clean skin with gentle movements.",
+      de: "Trage eine kleine Menge mit sanften Bewegungen auf die gereinigte Haut auf.",
     },
   },
 } as const;

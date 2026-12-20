@@ -22,7 +22,7 @@
     "generate": "payload generate:types && payload generate:importmap",
     "seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
     "demo": "tsx --env-file-if-exists=.env.local scripts/demo.ts",
-    "media:og": "tsx --env-file-if-exists=.env.local scripts/media-og.ts",
+    "media:sizes": "tsx --env-file-if-exists=.env.local scripts/media-sizes.ts",
     "vercel-build": "sh scripts/vercel-build.sh"
   },
   "dependencies": {
@@ -37,6 +37,7 @@
     "@sentry/nextjs": "^11.16.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.0",
+    "better-auth": "1.7.29",
     "graphql": "^16.15.0",
     "next": "16.4.6",
     "next-intl": "4.15.1",
@@ -45,6 +46,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "^0.35.5",
+    "stripe": "^23.2.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

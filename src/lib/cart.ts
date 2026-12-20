@@ -1,5 +1,6 @@
 import "server-only";
 
+import { currentCustomer, saveAccountCart, SESSION_COOKIES } from "@/lib/auth/customer";
 import config from "@payload-config";
 import { cookies } from "next/headers";
 import { getPayload, type Payload } from "payload";
@@ -40,7 +41,12 @@ import { CART_COUNT_COOKIE } from "./cart-count";
 import { offeredPackaging, type PackagingOption } from "./packaging";
 import { availabilityOf } from "./packs";
 import { pricesFor } from "./promotions";
-import { getShippingRules, shippingCountries, type ShippingCountry } from "./shipping";
+import {
+  getShippingRules,
+  readShippingRules,
+  shippingCountries,
+  type ShippingCountry,
+} from "./shipping";
 
 /** D-1: the guest cart. `httpOnly`: the browser only ever reads `cart_count`. */
 export const CART_COOKIE = "cart";
@@ -73,6 +79,11 @@ export async function writeCart(cart: Cart): Promise<number> {
     jar.set(CART_COOKIE, serializeCart(cart), { ...options, httpOnly: true });
   }
   jar.set(CART_COUNT_COOKIE, String(count), { ...options, httpOnly: false });
+  // F-007 D-9: a signed-in customer's cart is kept in the account too.
+  if (SESSION_COOKIES.some((name) => jar.get(name))) {
+    const customer = await currentCustomer();
+    if (customer) await saveAccountCart(customer.id, cart);
+  }
   return count;
 }
 
@@ -87,6 +98,8 @@ export interface LineDetails {
   /** CHF struck through and percent off (F-017 CA-5), as on the product page. */
   compareAt: number | null;
   discountPercent: number | null;
+  /** The promotion behind the price, for the order line (F-032, F-033). */
+  promotionId: number | null;
 }
 
 export interface CartCatalog {
@@ -164,6 +177,7 @@ export async function readCartCatalog(
       image: image && media ? { ...image, alt: media.alt ?? "" } : null,
       compareAt: price.compareAtPrice,
       discountPercent: price.discountPercent,
+      promotionId: price.promotion?.id ?? null,
     });
   }
   return { entries, details };
@@ -193,6 +207,8 @@ export interface CartView {
     choice: CountryChoice;
     quote: ShippingQuote | null;
   };
+  /** The cookie corrected against the catalogue (D-4), for the actions that save it. */
+  corrected: Cart;
   packaging: {
     options: PackagingOption[];
     choice: PackagingChoice<PackagingOption>;
@@ -201,14 +217,15 @@ export interface CartView {
 
 /**
  * The cart page (CA-2…CA-6): everything read again, in parallel and without cache, except the
- * shipping rules (cached until the panel saves them, F-031).
+ * shipping rules (cached until the panel saves them, F-031). `fresh` reads those from the database
+ * too: the checkout prices with what is saved right now (F-032 CA-1).
  */
-export async function cartView(locale: Locale): Promise<CartView> {
+export async function cartView(locale: Locale, options?: { fresh?: boolean }): Promise<CartView> {
   const cart = await readCart();
   const payload = await getPayload({ config });
   const [reconciled, rules, countries, offered] = await Promise.all([
     reconcileCart(payload, cart, locale),
-    getShippingRules(),
+    options?.fresh ? readShippingRules(payload) : getShippingRules(),
     shippingCountries(locale),
     offeredPackaging(payload, locale),
   ]);
@@ -246,5 +263,6 @@ export async function cartView(locale: Locale): Promise<CartView> {
       quote,
     },
     packaging: { options: offered.options, choice: packaging },
+    corrected: reconciled.cart,
   };
 }
