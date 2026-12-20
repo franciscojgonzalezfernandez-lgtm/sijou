@@ -407,7 +407,11 @@
   "Offers": {
     "title": "Ofertas",
     "empty": "Ahora no hay ofertas. Vuelve pronto.",
-    "browse": "Ver todos los productos"
+    "browse": "Ver todos los productos",
+    "intro": "Productos cuyo lote caduca pronto, a mejor precio. Cada uno muestra su fecha de caducidad.",
+    "listLabel": "Productos en oferta",
+    "bestBefore": "Caduca el {date}",
+    "units": "Unidades en oferta: {count}"
   },
   "Error": {
     "title": "Algo ha fallado",

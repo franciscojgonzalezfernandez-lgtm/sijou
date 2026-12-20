@@ -116,8 +116,11 @@ test.describe("F-013 + F-019 stock by lots in the admin, one form", () => {
     await test.step("F-019 CA-2, F-013 CA-1/1b: two new lots; a repeated code is refused", async () => {
       await register(page, late, 9, day(300));
       await expect(status(page)).toHaveText(`Lote ${late} registrado con 9 unidades.`);
+      // F-014 D-6: a lot within the offer window goes straight to «Ofertas».
       await register(page, soon, 3, day(10));
-      await expect(status(page)).toHaveText(`Lote ${soon} registrado con 3 unidades.`);
+      await expect(status(page)).toHaveText(
+        `Lote ${soon} registrado con 3 unidades. Caduca pronto: entra directamente en Ofertas.`,
+      );
       await register(page, late, 1);
       await expect(
         form(page).getByText("Esta variante ya tiene un lote con este código."),
@@ -127,13 +130,16 @@ test.describe("F-013 + F-019 stock by lots in the admin, one form", () => {
 
     await test.step("F-019 CA-7, F-013 CA-3: coloured totals and lots in FEFO order", async () => {
       const items = kpis(page).getByRole("listitem");
-      await expect(available(page)).toHaveText("12");
+      // F-014 D-3: the units on offer are not normal stock.
+      await expect(available(page)).toHaveText("9");
+      await expect(items.filter({ hasText: "En Ofertas" })).toContainText("3");
       await expect(items.first()).toHaveClass(/stock-kpi--(ok|warn)/);
       await expect(kpis(page).getByText(/^Caduca en \d+ días o menos$/)).toBeVisible();
       await expect(items.filter({ hasText: "Caduca en" })).toContainText("3");
       await expect(items.last()).toHaveText("2Lotes con unidades");
       await expect(lotRows(page).getByRole("rowheader")).toHaveText([soon, late]);
       await expect(lotRows(page).first()).toContainText("Caduca pronto");
+      await expect(lotRows(page).first()).toContainText("En Ofertas");
     });
 
     await test.step("edge case: an expired lot needs confirming and is not counted", async () => {
@@ -143,7 +149,7 @@ test.describe("F-013 + F-019 stock by lots in the admin, one form", () => {
       await expect(status(page)).toHaveText(
         `Lote ${old} registrado con 4 unidades, caducado: no se venderá.`,
       );
-      await expect(available(page)).toHaveText("12");
+      await expect(available(page)).toHaveText("9");
       await expect(kpis(page).getByText("Caducado, no se vende")).toBeVisible();
       await expect(lotRows(page).filter({ hasText: old })).toContainText("Caducado");
     });
@@ -162,7 +168,7 @@ test.describe("F-013 + F-019 stock by lots in the admin, one form", () => {
       await f.getByLabel("Motivo").selectOption({ label: "Rotura" });
       await f.getByRole("button", { name: "Quitar del stock" }).click();
       await expect(status(page)).toHaveText(`Quitadas 1 unidad del lote ${soon}.`);
-      await expect(available(page)).toHaveText("11");
+      await expect(available(page)).toHaveText("9");
     });
 
     await test.step("F-019 CA-6: + on a lot row prepares Añadir on that lot", async () => {
@@ -179,7 +185,7 @@ test.describe("F-013 + F-019 stock by lots in the admin, one form", () => {
       await f.getByLabel("Cantidad").fill("2");
       await f.getByRole("button", { name: "Añadir al stock" }).click();
       await expect(status(page)).toHaveText(`Añadidas 2 unidades al lote ${late}.`);
-      await expect(available(page)).toHaveText("13");
+      await expect(available(page)).toHaveText("11");
     });
 
     await test.step("F-013 CA-4: «Otro» needs a comment", async () => {
@@ -203,11 +209,12 @@ test.describe("F-013 + F-019 stock by lots in the admin, one form", () => {
       await f.getByRole("button", { name: "Quitar del stock" }).click();
       await expect(f.getByText("El lote solo tiene 2 unidades.")).toBeVisible();
       await expect(f.getByLabel("Cantidad")).toBeFocused();
-      await expect(available(page)).toHaveText("13");
+      await expect(available(page)).toHaveText("11");
     });
 
     await test.step("F-013 CA-7: the history, filterable by reason and lot", async () => {
-      await expect(historyRows(page)).toHaveCount(5);
+      // Plus F-014's «Paso a Ofertas» of the soon lot.
+      await expect(historyRows(page)).toHaveCount(6);
       await expect(historyRows(page).first()).toContainText("Entrada de mercancía");
       await expect(historyRows(page).first()).toContainText(email ?? "");
       const filters = stock(page).getByRole("group", { name: "Filtrar el historial" });
@@ -226,7 +233,7 @@ test.describe("F-013 + F-019 stock by lots in the admin, one form", () => {
         "get",
         `/api/stock-movements?where[variantId][equals]=${variant.id}&depth=0`,
       );
-      expect(docs).toHaveLength(5);
+      expect(docs).toHaveLength(6);
       const movement = docs[0]?.id;
       expect(
         (await call(request, "patch", `/api/stock-movements/${movement}`, { delta: 99 })).status(),
@@ -281,9 +288,10 @@ test.describe("F-013 + F-019 stock by lots in the admin, one form", () => {
 
     await test.step("axe on the Stock block with lots, colours and history", async () => {
       await visit(page, `/admin/collections/variants/${variant.id}`, {
-        ready: (p) => kpis(p).getByText("13"),
+        ready: (p) => kpis(p).getByText("11"),
       });
-      await expect(historyRows(page)).toHaveCount(5);
+      // Plus F-014's «Paso a Ofertas» of the soon lot.
+      await expect(historyRows(page)).toHaveCount(6);
     });
 
     await test.step("F-019 CA-10: the variants list shows the stock as a coloured badge", async () => {
@@ -291,7 +299,7 @@ test.describe("F-013 + F-019 stock by lots in the admin, one form", () => {
         ready: (p) => p.locator(".cell-stockAvailable .stock-chip").first(),
       });
       const chip = page.locator(".cell-stockAvailable .stock-chip").first();
-      await expect(chip).toHaveText(/^13(En stock|Stock bajo)$/);
+      await expect(chip).toHaveText(/^11(En stock|Stock bajo)$/);
       await expect(chip).toHaveClass(/stock-chip--(ok|warn)/);
     });
   });

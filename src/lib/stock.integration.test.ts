@@ -235,13 +235,15 @@ describe.runIf(url)("stock in Postgres (F-013)", () => {
     vi.mocked(revalidateTag).mockClear();
     const { lot } = await receiveLot(payload, admin, { variantId, code: "TAG", quantity: 4 });
     expect(revalidateTag).toHaveBeenLastCalledWith(tag, { expire: 0 });
+    // F-014 D-9: «Ofertas» too, before the product's tag.
+    expect(revalidateTag).toHaveBeenCalledWith("offers", { expire: 0 });
     await adjustLot(payload, admin, { lotId: lot.id, delta: -1, reason: "breakage" });
     await consume(payload, { variantId, quantity: 1, reason: "sale", refType: "order" });
-    expect(revalidateTag).toHaveBeenCalledTimes(3);
+    expect(revalidateTag).toHaveBeenCalledTimes(6);
     await consume(payload, { variantId, quantity: 99, reason: "sale", refType: "order" });
     await expect(
       receiveLot(payload, admin, { variantId, code: "TAG", quantity: 1 }),
     ).rejects.toBeInstanceOf(StockError);
-    expect(revalidateTag).toHaveBeenCalledTimes(3);
+    expect(revalidateTag).toHaveBeenCalledTimes(6);
   });
 });

@@ -187,6 +187,10 @@ export interface Product {
    */
   publishedAt?: string | null;
   restockType?: ('replenishable' | 'limited') | null;
+  /**
+   * Cuando a un lote le quedan pocos días para caducar, se vende en Ofertas con este descuento.
+   */
+  offerDiscount?: number | null;
   categories?: (number | Category)[] | null;
   name: string;
   /**
@@ -476,6 +480,10 @@ export interface Lot {
    * Opcional. Se vende hasta ese día incluido.
    */
   expiresAt?: string | null;
+  /**
+   * Vacío: stock normal. Con fecha: sus unidades solo se venden en Ofertas.
+   */
+  offerSince?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -494,7 +502,7 @@ export interface StockMovement {
   lotCode?: string | null;
   delta: number;
   quantityAfter: number;
-  reason: 'receipt' | 'breakage' | 'gift' | 'correction' | 'other' | 'sale' | 'expiry';
+  reason: 'receipt' | 'breakage' | 'gift' | 'correction' | 'other' | 'sale' | 'expiry' | 'offer';
   refType: 'lot' | 'adjustment' | 'order' | 'expiry';
   refId?: string | null;
   comment?: string | null;
@@ -741,7 +749,8 @@ export interface Email {
     | 'account-verify'
     | 'account-reset'
     | 'account-exists'
-    | 'restock';
+    | 'restock'
+    | 'stock-digest';
   locale: 'es' | 'en' | 'de';
   attempts: number;
   nextAttemptAt?: string | null;
@@ -1249,6 +1258,7 @@ export interface ProductsSelect<T extends boolean = true> {
   status?: T;
   publishedAt?: T;
   restockType?: T;
+  offerDiscount?: T;
   categories?: T;
   name?: T;
   slug?: T;
@@ -1330,6 +1340,7 @@ export interface LotsSelect<T extends boolean = true> {
   quantityAvailable?: T;
   receivedAt?: T;
   expiresAt?: T;
+  offerSince?: T;
   updatedAt?: T;
   createdAt?: T;
 }
