@@ -6,13 +6,16 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { PaidSession } from "@/domain/orders/orders";
 import type { StripeRefund } from "@/domain/orders/refunds";
+import { payUrl } from "@/domain/orders/lifecycle-emails";
 import { quoteShipping } from "@/domain/shipping/shipping";
 import config from "@/payload.config";
 
-import { siteOrigin } from "./checkout";
-import { creditBalance } from "./credit";
+import { siteKey, siteOrigin } from "./checkout";
+import { addMovement, creditBalance } from "./credit";
 import { applyEdit, previewEdit } from "./order-edits";
-import { OrderError } from "./order-management";
+import { addShipment, OrderError } from "./order-management";
+import { closePayment, openPaymentSession, revertExpiredPayments } from "./order-payments";
+import { paymentBlocks } from "./payment-blocks";
 import { handleStripeEvent, type CheckoutEvent, type StripeApi } from "./orders";
 import { refundOrder } from "./refunds";
 import { readShippingRules } from "./shipping";
@@ -101,9 +104,22 @@ function fakeStripe() {
 
 type Fake = ReturnType<typeof fakeStripe>;
 const SHIPPING = 790;
+const BERN = {
+  shippingName: "Ana Muster",
+  addressLine1: "Bahnhofweg 9",
+  postalCode: "3000",
+  city: "Bern",
+  country: "CH",
+};
+/** A customer of their own, whose balance no other test touches. */
+const someone = () => `${tag}-${n++}@example.com`;
 
 /** An order created the way the webhook creates it (F-033), shipped to Bern. */
-async function order(stripe: Fake, lines: { variant: number; unit: number; quantity: number }[]) {
+async function order(
+  stripe: Fake,
+  lines: { variant: number; unit: number; quantity: number }[],
+  buyer = email,
+) {
   const id = `cs_test_${tag}_${n++}`;
   const total = lines.reduce((sum, line) => sum + line.unit * line.quantity, SHIPPING);
   stripe.sessions.set(id, {
@@ -114,7 +130,7 @@ async function order(stripe: Fake, lines: { variant: number; unit: number; quant
       amount_total: total,
       currency: "chf",
       metadata: { cart: "c".repeat(32), site: siteOrigin(), locale: "es", zone: "Schweiz" },
-      customer_details: { email, name: "Ana Muster" },
+      customer_details: { email: buyer, name: "Ana Muster" },
       collected_information: {
         shipping_details: {
           name: "Ana Muster",
@@ -203,6 +219,57 @@ async function count(table: "orders_edits" | "audit_log" | "emails", id: number)
   const { rows } = await payload.db.drizzle.execute<{ n: string }>(query);
   return Number(rows[0]?.n ?? 0);
 }
+
+async function paymentOf(orderId: number) {
+  const { rows } = await payload.db.drizzle.execute<{
+    id: number;
+    status: string;
+    amount: string;
+    token: string;
+  }>(sql`SELECT id, status, amount, token FROM order_payments WHERE order_id = ${orderId}`);
+  const row = rows[0];
+  return row && { ...row, id: Number(row.id), amount: Number(row.amount) };
+}
+
+async function lastEditEmail(orderId: number) {
+  const { rows } = await payload.db.drizzle.execute<{
+    sensitive: boolean;
+    data: Record<string, unknown>;
+  }>(sql`
+    SELECT sensitive, data FROM emails WHERE template = 'order-edited' AND order_id = ${orderId}
+    ORDER BY id DESC LIMIT 1`);
+  return rows[0]!;
+}
+
+/** The paid session of a payment link, as Stripe would send it (plan D-13). */
+function paymentEvent(
+  stripe: Fake,
+  paymentId: number,
+  amount: number,
+  session = "1",
+): CheckoutEvent {
+  const id = `cs_test_${tag}_pay_${paymentId}_${session}`;
+  const metadata = { kind: "orderEdit", payment: String(paymentId), site: siteOrigin() };
+  stripe.sessions.set(id, {
+    session: {
+      id,
+      payment_status: "paid",
+      payment_intent: `pi_${id}`,
+      amount_total: amount,
+      currency: "chf",
+      metadata,
+    } as PaidSession,
+    items: [],
+  });
+  return {
+    id: `evt_${tag}_pay_${paymentId}_${session}`,
+    type: "checkout.session.completed",
+    data: { object: { id, payment_status: "paid", metadata } },
+  };
+}
+
+type Sessions = NonNullable<Parameters<typeof revertExpiredPayments>[2]>;
+const sessionsDouble = (): Sessions => ({ retrieve: () => Promise.reject(new Error("unused")) });
 
 async function refused(promise: Promise<unknown>): Promise<OrderError> {
   const error = await promise.then(
@@ -393,23 +460,316 @@ describe.runIf(url)("order edits in Postgres (F-042)", () => {
     expect(await count("orders_edits", placed.id)).toBe(0);
   });
 
-  it("plan D-6: refuses an edit that makes the order dearer, for now", async () => {
+  it("CA-4, D-10, D-11, D-13: a dearer edit takes the credit first and asks for the rest", async () => {
     const stripe = fakeStripe();
-    const soap = await stocked(5);
+    const soap = await stocked(5, 30);
     const tea = await stocked(4, 5, true);
-    const placed = await order(stripe, [{ variant: soap.id, unit: 3000, quantity: 1 }]);
-    const error = await refused(
+    const buyer = someone();
+    const placed = await order(stripe, [{ variant: soap.id, unit: 3000, quantity: 1 }], buyer);
+    await payload.db.drizzle.transaction((tx) =>
+      addMovement(tx, { email: buyer, amount: 1000, reason: "manual", author: "test" }),
+    );
+
+    const result = await applyEdit(
+      payload,
+      admin,
+      placed.id,
+      { requestId: randomUUID(), add: [{ sku: tea.sku, quantity: 4 }], expectedDifference: 2000 },
+      stripe.api,
+    );
+    expect(result).toMatchObject({ difference: 2000, settlement: "payment" });
+    expect(result.payment?.amount).toBe(1000);
+    expect(await creditBalance(payload, buyer)).toBe(0);
+    expect(await stockOf(tea.id)).toBe(0);
+    const payment = (await paymentOf(placed.id))!;
+    expect(payment).toMatchObject({ status: "pending", amount: 1000 });
+    const mail = await lastEditEmail(placed.id);
+    expect(mail.sensitive).toBe(true);
+    expect(mail.data.payUrl).toBe(payUrl(siteOrigin(), "es", payment.token));
+
+    // D-11: nothing else happens to the order until it is paid.
+    const blocked = /pago pendiente de una edición/;
+    const shipping = await refused(
+      addShipment(payload, admin, placed.id, { carrier: "Post", lineIds: placed.lineIds }),
+    );
+    expect(shipping.message).toMatch(blocked);
+    const refund = await refused(
+      refundOrder(
+        payload,
+        admin,
+        placed.id,
+        { requestId: randomUUID(), lines: [], shipping: true, amount: "1" },
+        stripe.api,
+      ),
+    );
+    expect(refund.message).toMatch(blocked);
+    const again = await refused(
       applyEdit(
         payload,
         admin,
         placed.id,
-        { requestId: randomUUID(), add: [{ sku: tea.sku, quantity: 1 }] },
+        {
+          requestId: randomUUID(),
+          toCard: false,
+          remove: [{ lineId: placed.lineIds[0], quantity: 1 }],
+        },
         stripe.api,
       ),
     );
-    expect(error.status).toBe(409);
-    expect(error.message).toMatch(/encarece el pedido/);
-    expect(await stockOf(tea.id)).toBe(4);
+    expect(again.message).toMatch(blocked);
+
+    // D-13: the webhook marks it paid, once.
+    const event = paymentEvent(stripe, payment.id, Number(payment.amount));
+    expect(await handleStripeEvent(payload, event, stripe.api)).toEqual({
+      result: "edit-paid",
+      paymentId: payment.id,
+    });
+    expect(await handleStripeEvent(payload, event, stripe.api)).toEqual({ result: "duplicate" });
+    expect((await paymentOf(placed.id))?.status).toBe("paid");
+    expect(await paymentBlocks(payload.db.drizzle, placed.id)).toBe(false);
+  });
+
+  it("D-10: credit that covers the whole difference leaves nothing to pay", async () => {
+    const stripe = fakeStripe();
+    const soap = await stocked(5, 30);
+    const tea = await stocked(4, 5, true);
+    const buyer = someone();
+    const placed = await order(stripe, [{ variant: soap.id, unit: 3000, quantity: 1 }], buyer);
+    await payload.db.drizzle.transaction((tx) =>
+      addMovement(tx, { email: buyer, amount: 5000, reason: "manual", author: "test" }),
+    );
+    const result = await applyEdit(
+      payload,
+      admin,
+      placed.id,
+      { requestId: randomUUID(), add: [{ sku: tea.sku, quantity: 1 }] },
+      stripe.api,
+    );
+    expect(result).toMatchObject({ difference: 500, settlement: "paidWithCredit" });
+    expect(result.payment).toBeUndefined();
+    expect(await creditBalance(payload, buyer)).toBe(4500);
+    expect(await paymentOf(placed.id)).toBeUndefined();
+  });
+
+  it("D-14: after 7 days an unpaid edit is undone, stock, lines, address and credit; paying late refunds", async () => {
+    const stripe = fakeStripe();
+    const soap = await stocked(5, 30);
+    const cream = await stocked(6, 20, true);
+    const placed = await order(stripe, [{ variant: soap.id, unit: 3000, quantity: 2 }], someone());
+    const shipped = await totals(placed.id);
+    const lines = await linesOf(placed.id);
+    const now = new Date();
+    const result = await applyEdit(
+      payload,
+      admin,
+      placed.id,
+      {
+        requestId: randomUUID(),
+        address: { ...BERN, city: "Thun", postalCode: "3600" },
+        remove: [{ lineId: placed.lineIds[0], quantity: 1 }],
+        add: [{ sku: cream.sku, quantity: 3 }],
+      },
+      stripe.api,
+      now,
+    );
+    expect(result.settlement).toBe("payment");
+    expect(await stockOf(soap.id)).toBe(4);
+    expect(await stockOf(cream.id)).toBe(3);
+    const payment = (await paymentOf(placed.id))!;
+
+    // Not yet: the link lasts 7 days.
+    expect(
+      await revertExpiredPayments(
+        payload,
+        new Date(now.getTime() + 6 * 86_400_000),
+        sessionsDouble(),
+      ),
+    ).toEqual({ reverted: 0, stuck: 0 });
+    const expire = vi.fn(() => Promise.resolve({}));
+    const later = new Date(now.getTime() + 7 * 86_400_000 + 60_000);
+    expect(await revertExpiredPayments(payload, later, { ...sessionsDouble(), expire })).toEqual({
+      reverted: 1,
+      stuck: 0,
+    });
+    expect(await totals(placed.id)).toEqual(shipped);
+    expect(await linesOf(placed.id)).toEqual(lines);
+    expect(await stockOf(soap.id)).toBe(3);
+    expect(await stockOf(cream.id)).toBe(6);
+    expect((await paymentOf(placed.id))?.status).toBe("expired");
+    expect(await paymentBlocks(payload.db.drizzle, placed.id)).toBe(false);
+    const { rows } = await payload.db.drizzle.execute<{ n: string }>(
+      sql`SELECT count(*) AS n FROM emails WHERE template = 'order-payment-expired' AND order_id = ${placed.id}`,
+    );
+    expect(Number(rows[0]?.n)).toBe(1);
+
+    // D-13: a payment that arrives after the revert goes back whole.
+    const outcome = await handleStripeEvent(
+      payload,
+      paymentEvent(stripe, payment.id, Number(payment.amount)),
+      stripe.api,
+    );
+    expect(outcome).toEqual({ result: "refused", reason: "late" });
+    expect(stripe.made.at(-1)).toMatchObject({ amount: Number(payment.amount) });
+  });
+
+  it("D-14: an edit whose removed units were sold meanwhile is not undone; the panel closes it", async () => {
+    const stripe = fakeStripe();
+    const soap = await stocked(1, 30);
+    const cheap = await stocked(5, 10);
+    const cream = await stocked(6, 20, true);
+    const placed = await order(
+      stripe,
+      [
+        { variant: soap.id, unit: 3000, quantity: 1 },
+        { variant: cheap.id, unit: 1000, quantity: 1 },
+      ],
+      someone(),
+    );
+    const now = new Date();
+    await applyEdit(
+      payload,
+      admin,
+      placed.id,
+      {
+        requestId: randomUUID(),
+        remove: [{ lineId: placed.lineIds[0], quantity: 1 }],
+        add: [{ sku: cream.sku, quantity: 3 }],
+      },
+      stripe.api,
+      now,
+    );
+    const edited = await linesOf(placed.id);
+    // The soap that came back is sold to someone else.
+    await order(stripe, [{ variant: soap.id, unit: 3000, quantity: 1 }], someone());
+    const later = new Date(now.getTime() + 8 * 86_400_000);
+    expect(await revertExpiredPayments(payload, later, sessionsDouble())).toEqual({
+      reverted: 0,
+      stuck: 1,
+    });
+    expect(await linesOf(placed.id)).toEqual(edited);
+    const payment = (await paymentOf(placed.id))!;
+    expect(payment.status).toBe("stuck");
+    expect(await paymentBlocks(payload.db.drizzle, placed.id)).toBe(true);
+
+    expect(await closePayment(payload, admin, placed.id, payment.id)).toEqual({ ok: true });
+    expect((await paymentOf(placed.id))?.status).toBe("closed");
+    expect(await paymentBlocks(payload.db.drizzle, placed.id)).toBe(false);
+    expect((await closePayment(payload, admin, placed.id, payment.id)).ok).toBe(false);
+  });
+
+  /** An order with an edit that left CHF 10 to pay by link. */
+  async function pendingEdit(stripe: Fake, now = new Date()) {
+    const soap = await stocked(5, 30);
+    const tea = await stocked(4, 5, true);
+    const placed = await order(stripe, [{ variant: soap.id, unit: 3000, quantity: 1 }], someone());
+    const result = await applyEdit(
+      payload,
+      admin,
+      placed.id,
+      { requestId: randomUUID(), add: [{ sku: tea.sku, quantity: 2 }] },
+      stripe.api,
+      now,
+    );
+    expect(result.settlement).toBe("payment");
+    return { placed, payment: (await paymentOf(placed.id))! };
+  }
+
+  it("F-070 CA-3: a second paid session of the same link is refunded, once", async () => {
+    const stripe = fakeStripe();
+    const { placed, payment } = await pendingEdit(stripe);
+    const first = paymentEvent(stripe, payment.id, payment.amount);
+    expect(await handleStripeEvent(payload, first, stripe.api)).toMatchObject({
+      result: "edit-paid",
+    });
+    const second = paymentEvent(stripe, payment.id, payment.amount, "2");
+    const secondSession = `cs_test_${tag}_pay_${payment.id}_2`;
+    const refunds = stripe.made.length;
+    expect(await handleStripeEvent(payload, second, stripe.api)).toEqual({
+      result: "refused",
+      reason: "twice",
+    });
+    expect(stripe.made).toHaveLength(refunds + 1);
+    expect(stripe.made.at(-1)).toMatchObject({
+      amount: payment.amount,
+      paymentIntent: `pi_${secondSession}`,
+      key: siteKey(`order-payment-${payment.id}-${secondSession}-refund`),
+    });
+    // Told again: neither the first nor the second changes anything.
+    expect(await handleStripeEvent(payload, second, stripe.api)).toEqual({ result: "duplicate" });
+    expect(
+      await handleStripeEvent(payload, { ...first, id: `${first.id}_async` }, stripe.api),
+    ).toEqual({ result: "duplicate" });
+    expect(stripe.made).toHaveLength(refunds + 1);
+    expect((await paymentOf(placed.id))?.status).toBe("paid");
+  });
+
+  it("F-070 CA-3: a late payment whose refund failed is refunded on Stripe's next delivery", async () => {
+    const stripe = fakeStripe();
+    const now = new Date();
+    const { payment } = await pendingEdit(stripe, now);
+    const later = new Date(now.getTime() + 8 * 86_400_000);
+    const expire = vi.fn(() => Promise.resolve({}));
+    expect(await revertExpiredPayments(payload, later, { ...sessionsDouble(), expire })).toEqual({
+      reverted: 1,
+      stuck: 0,
+    });
+    const event = paymentEvent(stripe, payment.id, payment.amount);
+    const refund = vi
+      .fn<StripeApi["refund"]>()
+      .mockRejectedValueOnce(new Error("Stripe is down"))
+      .mockRejectedValueOnce(
+        Object.assign(new Error("refunded"), { code: "charge_already_refunded" }),
+      );
+    const flaky: StripeApi = { ...stripe.api, refund };
+    await expect(handleStripeEvent(payload, event, flaky)).rejects.toThrow("Stripe is down");
+    // Retried: Stripe says it is refunded already (the first call went through after all).
+    expect(await handleStripeEvent(payload, event, flaky)).toEqual({
+      result: "refused",
+      reason: "late",
+    });
+    expect(await handleStripeEvent(payload, event, flaky)).toEqual({ result: "duplicate" });
+    expect(refund).toHaveBeenCalledTimes(2);
+  });
+
+  it("F-070 CA-3: a link whose session was paid shows it is on its way instead of a new session", async () => {
+    const stripe = fakeStripe();
+    const { payment } = await pendingEdit(stripe);
+    await payload.db.drizzle.execute(
+      sql`UPDATE order_payments SET stripe_session_id = 'cs_test_paid' WHERE id = ${payment.id}`,
+    );
+    const create = vi.fn();
+    const sessions = (status: string) =>
+      ({
+        retrieve: () => Promise.resolve({ status, client_secret: "secret" }),
+        create,
+      }) as unknown as Parameters<typeof openPaymentSession>[4];
+    const labels = { line: "Pedido" };
+    expect(
+      await openPaymentSession(payload, payment.token, "es", labels, sessions("complete")),
+    ).toBe("processing");
+    expect(
+      await openPaymentSession(payload, payment.token, "es", labels, sessions("open")),
+    ).toEqual({ clientSecret: "secret" });
+    expect(create).not.toHaveBeenCalled();
+    // Out of the way of the reverts of the tests below.
+    await payload.db.drizzle.execute(
+      sql`UPDATE order_payments SET status = 'closed' WHERE id = ${payment.id}`,
+    );
+  });
+
+  it("F-070 CA-3: an edit refunded from Stripe's dashboard since is not undone over the refund", async () => {
+    const stripe = fakeStripe();
+    const now = new Date();
+    const { placed } = await pendingEdit(stripe, now);
+    await payload.db.drizzle.execute(sql`UPDATE orders SET refunded = 500 WHERE id = ${placed.id}`);
+    const edited = await linesOf(placed.id);
+    const later = new Date(now.getTime() + 8 * 86_400_000);
+    expect(await revertExpiredPayments(payload, later, sessionsDouble())).toEqual({
+      reverted: 0,
+      stuck: 1,
+    });
+    expect(await linesOf(placed.id)).toEqual(edited);
+    expect((await paymentOf(placed.id))?.status).toBe("stuck");
   });
 
   it("refuses a stale preview: the difference changed since it was shown", async () => {

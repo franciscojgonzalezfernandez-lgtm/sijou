@@ -10,6 +10,7 @@ import {
   isAccessToken,
   myOrdersPath,
   myOrdersUrl,
+  payUrl,
   safeTrackingUrl,
   shippedEmail,
   type LifecycleOrder,
@@ -39,6 +40,9 @@ describe("«Mis pedidos» link (CA-3)", () => {
   it("has its own words in each language, the same ones the router knows", () => {
     expect(myOrdersPath("es", TOKEN)).toBe(`/es/mis-pedidos/${TOKEN}`);
     expect(myOrdersPath("en", TOKEN)).toBe(`/en/my-orders/${TOKEN}`);
+    // F-042 plan D-12: the page that pays an edit's difference.
+    expect(payUrl("https://sijou.ch/", "de", TOKEN)).toBe(`https://sijou.ch/de/bezahlen/${TOKEN}`);
+    expect(payUrl("https://sijou.ch", "es", TOKEN)).toBe(`https://sijou.ch/es/pagar/${TOKEN}`);
     expect(myOrdersPath("de", TOKEN)).toBe(`/de/meine-bestellungen/${TOKEN}`);
     const routed = routing.pathnames["/my-orders/[token]"];
     for (const locale of ["es", "en", "de"] as const) {

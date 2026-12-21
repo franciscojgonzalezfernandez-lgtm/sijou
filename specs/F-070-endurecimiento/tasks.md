@@ -15,8 +15,8 @@
 - [ ] CA-1 aplicar la CSP de orígenes cuando Sentry no muestre informes legítimos (D-6)
 - [ ] CA-1 CSP con nonces: solo si el responsable acepta la caída de rendimiento (D-5)
 - [x] CA-2 sesiones de checkout (D-7)
-- [ ] CA-3 revisión ASVS nivel 1 del checkout y los pagos
+- [x] CA-3 revisión ASVS nivel 1 del checkout y los pagos ([asvs.md](./asvs.md), P-1 a P-6)
 - [ ] CA-6 restauración en una rama de Neon, documentada
 - [ ] CA-8 webhooks de pagos
-- [ ] CA-9 análisis de seguridad asistido por IA
+- [x] CA-9 análisis de seguridad asistido por IA (pagos incluidos)
 - [ ] `pnpm audit` antes del lanzamiento (F-071)

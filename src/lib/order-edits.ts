@@ -7,7 +7,6 @@ import { expireProductStock } from "@/collections/shared";
 import { describeActor } from "@/domain/audit/diff";
 import {
   type CatalogVariant,
-  dearerMessage,
   type EditAddress,
   type EditInput,
   type EditPlan,
@@ -18,15 +17,17 @@ import {
   type Settlement,
 } from "@/domain/orders/edits";
 import { isOpen } from "@/domain/orders/exchanges";
-import { myOrdersUrl } from "@/domain/orders/lifecycle-emails";
+import { myOrdersUrl, payUrl } from "@/domain/orders/lifecycle-emails";
 import type { LineStatus, OrderStatus } from "@/domain/orders/management";
 import { normalizeSku } from "@/domain/products/sku";
 
 import { readCartCatalog } from "./cart";
-import { addMovement } from "./credit";
+import { addMovement, availableCredit, lockedAvailableCredit } from "./credit";
 import { enqueueEmail } from "./email/outbox";
 import { type Actor, OrderError, lifecycleOrder, siteOrigin } from "./order-management";
 import { liveStripe, type StripeApi } from "./orders";
+import { createPayment, snapshotOrder, type Snapshot } from "./order-payments";
+import { paymentBlocks } from "./payment-blocks";
 import { packParts, sell } from "./packs";
 import { readShippingRules } from "./shipping";
 import { returnToLots, type Tx } from "./stock";
@@ -74,6 +75,9 @@ interface Locked extends OrderForEdit {
   /** What earlier edits gave back as credit and to the card. */
   editCredit: number;
   editCard: number;
+  /** Plan D-16: what dearer edits still in force added, and the credit they took. */
+  editCharged: number;
+  editCreditUsed: number;
   lines: LockedLine[];
   edits: RecordedEdit[];
 }
@@ -135,9 +139,16 @@ async function lock(tx: Tx, orderId: number, forUpdate: boolean): Promise<Locked
     settlement: string;
     credit: string | number | null;
     card: string | number | null;
+    credit_used: string | number | null;
+    due: string | number | null;
+    waived: string | number | null;
+    reverted_at: string | null;
   }>(sql`
-    SELECT request_id, difference, total_after, settlement, credit, card
+    SELECT request_id, difference, total_after, settlement, credit, card, credit_used, due,
+           waived, reverted_at
     FROM orders_edits WHERE _parent_id = ${orderId} ORDER BY _order`);
+  const inForce = edits.rows.filter((edit) => edit.reverted_at === null);
+  const pendingPayment = await paymentBlocks(tx, orderId);
   const back = await tx.execute<{ amount: string | number | null }>(sql`
     SELECT coalesce(sum(amount), 0) AS amount FROM credit_movements
     WHERE order_id = ${orderId} AND reason = 'purchaseReturn'`);
@@ -155,6 +166,7 @@ async function lock(tx: Tx, orderId: number, forUpdate: boolean): Promise<Locked
     refunded: Number(order.refunded),
     paymentIntentId: order.stripe_payment_intent_id,
     openExchange: exchanges.rows.some((exchange) => isOpen({ status: exchange.status as never })),
+    pendingPayment,
     address: {
       shippingName: order.shipping_name,
       addressLine1: order.address_line1,
@@ -180,6 +192,12 @@ async function lock(tx: Tx, orderId: number, forUpdate: boolean): Promise<Locked
     })),
     editCredit: edits.rows.reduce((sum, edit) => sum + Number(edit.credit ?? 0), 0),
     editCard: edits.rows.reduce((sum, edit) => sum + Number(edit.card ?? 0), 0),
+    editCharged: inForce.reduce(
+      (sum, edit) =>
+        sum + Number(edit.credit_used ?? 0) + Number(edit.due ?? 0) + Number(edit.waived ?? 0),
+      0,
+    ),
+    editCreditUsed: inForce.reduce((sum, edit) => sum + Number(edit.credit_used ?? 0), 0),
     edits: edits.rows.map((edit) => ({
       requestId: edit.request_id,
       difference: Number(edit.difference),
@@ -199,12 +217,17 @@ export function cardLeft(order: {
   creditBack: number;
   refunded: number;
   editCredit: number;
+  editCharged: number;
   paymentIntentId: string | null;
 }): number {
   if (!order.paymentIntentId) return 0;
   return Math.max(
     0,
-    order.total + order.editCredit - order.credit - (order.refunded - order.creditBack),
+    order.total +
+      order.editCredit -
+      order.editCharged -
+      order.credit -
+      (order.refunded - order.creditBack),
   );
 }
 
@@ -266,6 +289,7 @@ function planned(
   input: EditInput,
   catalog: ReadonlyMap<string, CatalogVariant>,
   rules: Awaited<ReturnType<typeof readShippingRules>>,
+  available: number,
 ): EditPreview {
   const result = planEdit(order, input, catalog, rules);
   if (!result.ok) {
@@ -274,7 +298,7 @@ function planned(
   }
   return {
     plan: result.plan,
-    settlement: settle(result.plan.difference, input.toCard, cardLeft(order)),
+    settlement: settle(result.plan.difference, input.toCard, cardLeft(order), available),
   };
 }
 
@@ -296,7 +320,7 @@ export async function previewEdit(
   ]);
   const order = await lock(payload.db.drizzle as unknown as Tx, orderId, false);
   if (!order) throw refuse("id", "El pedido no existe.", 404);
-  return planned(order, form, catalog, rules);
+  return planned(order, form, catalog, rules, await availableCredit(payload, order.email));
 }
 
 export interface EditResult {
@@ -304,6 +328,8 @@ export interface EditResult {
   difference: number;
   total: number;
   settlement: string;
+  /** Plan D-10: what is left to pay through the link, and until when. */
+  payment?: { amount: number; expiresAt: string };
 }
 
 /** Plan D-7: the address, lines, shipping and total before and after, for the audit log. */
@@ -378,8 +404,8 @@ export async function applyEdit(
       };
     }
 
-    const { plan, settlement } = planned(order, form, catalog, rules);
-    if (settlement.kind === "charge") throw refuse("status", dearerMessage(settlement.amount), 409);
+    const available = await lockedAvailableCredit(tx, order.email, now);
+    const { plan, settlement } = planned(order, form, catalog, rules, available);
     if (expected !== null && expected !== plan.difference) {
       throw refuse(
         "status",
@@ -387,6 +413,17 @@ export async function applyEdit(
         409,
       );
     }
+
+    // Plan D-14: a dearer edit that leaves something to pay keeps the order as it was, to undo it.
+    const charge = settlement.kind === "charge" ? settlement : null;
+    const before =
+      charge && charge.due > 0
+        ? await snapshotOrder(
+            tx,
+            orderId,
+            plan.removed.map((line) => line.lineId),
+          )
+        : null;
 
     // CA-3, plan D-4: what is removed goes back to its lots first, then what is added is sold
     // FEFO, each in variant order so two edits never wait on each other's rows.
@@ -438,14 +475,17 @@ export async function applyEdit(
         );
       }
     }
+    const addedIds: string[] = [];
     for (const line of plan.added) {
+      const lineId = randomUUID();
+      addedIds.push(lineId);
       await tx.execute(sql`
         INSERT INTO orders_lines
           (_order, _parent_id, id, name, sku, kind, quantity, unit_price, original_price, status,
            refunded_amount, refunded_quantity, variant_id, image_id, offer)
         VALUES (
           (SELECT coalesce(max(_order), 0) + 1 FROM orders_lines WHERE _parent_id = ${orderId}),
-          ${orderId}, ${randomUUID()}, ${line.name}, ${line.sku}, 'product', ${line.quantity},
+          ${orderId}, ${lineId}, ${line.name}, ${line.sku}, 'product', ${line.quantity},
           ${line.unitPrice}, ${line.originalPrice}, 'allocated', 0, 0, ${line.variantId},
           ${await photoOf(tx, line.variantId)}, false)`);
     }
@@ -495,21 +535,72 @@ export async function applyEdit(
         throw refuse("stripe", `Stripe no ha hecho el reembolso: ${message}`, 502);
       }
     }
-    const kind = card > 0 ? "card" : credit > 0 ? "credit" : "none";
+    // CA-4, plan D-10: a dearer order takes the customer's credit first and asks for the rest.
+    const creditUsed = charge?.creditUsed ?? 0;
+    if (creditUsed > 0) {
+      await addMovement(tx, {
+        email: order.email,
+        amount: -creditUsed,
+        reason: "orderEdit",
+        orderId,
+        comment: `Edición del pedido ${order.number}`,
+        author: actor.email,
+        at: now,
+      });
+    }
+    const due = charge?.due ?? 0;
+    const payment =
+      before && due > 0
+        ? await createPayment(
+            tx,
+            {
+              orderId,
+              edit: form.requestId,
+              email: order.email,
+              amount: due,
+              creditUsed,
+              snapshot: {
+                ...before,
+                added: addedIds,
+                removed: plan.removed.flatMap((line) =>
+                  line.variantId === null
+                    ? []
+                    : [{ variantId: line.variantId, quantity: line.quantity }],
+                ),
+                sold: plan.added.map((line) => ({
+                  variantId: line.variantId,
+                  quantity: line.quantity,
+                })),
+              } satisfies Snapshot,
+            },
+            now,
+          )
+        : null;
+    const kind =
+      card > 0
+        ? "card"
+        : credit > 0
+          ? "credit"
+          : payment
+            ? "payment"
+            : creditUsed > 0
+              ? "paidWithCredit"
+              : "none";
 
     // CA-6, plan D-7: the edit in the order, in the audit log and in the customer's email.
     await tx.execute(sql`
       INSERT INTO orders_edits
         (_order, _parent_id, id, request_id, address, removed, added, shipping_before,
          shipping_after, total_before, total_after, difference, settlement, credit, card,
-         stripe_refund_id, created_at, created_by)
+         credit_used, due, waived, stripe_refund_id, created_at, created_by)
       VALUES (
         (SELECT coalesce(max(_order), 0) + 1 FROM orders_edits WHERE _parent_id = ${orderId}),
         ${orderId}, ${randomUUID()}, ${form.requestId},
         ${plan.address ? JSON.stringify(plan.address) : null}::jsonb,
         ${JSON.stringify(plan.removed)}::jsonb, ${JSON.stringify(plan.added)}::jsonb,
         ${plan.shippingBefore}, ${plan.shippingAfter}, ${plan.totalBefore}, ${plan.totalAfter},
-        ${plan.difference}, ${kind}, ${credit}, ${card}, ${stripeRefundId}, ${now.toISOString()},
+        ${plan.difference}, ${kind}, ${credit}, ${card}, ${creditUsed}, ${due},
+        ${charge?.waived ?? 0}, ${stripeRefundId}, ${now.toISOString()},
         ${actor.email})`);
     await tx.execute(sql`
       INSERT INTO audit_log
@@ -535,6 +626,8 @@ export async function applyEdit(
           locale: customer.locale,
           to: customer.email,
           orderId,
+          // Plan D-12: the payment link is a secret, dropped from the outbox once sent (H-6).
+          sensitive: payment !== null,
           data: {
             number: order.number,
             addressChanged: plan.address !== null,
@@ -549,6 +642,14 @@ export async function applyEdit(
             total: plan.totalAfter,
             credit,
             card,
+            creditUsed,
+            due: payment ? due : 0,
+            ...(payment
+              ? {
+                  payUrl: payUrl(siteOrigin(), customer.locale, payment.token),
+                  expiresAt: payment.expiresAt.toISOString(),
+                }
+              : {}),
             myOrdersUrl: myOrdersUrl(siteOrigin(), customer.locale, customer.accessToken),
           },
         },
@@ -560,6 +661,7 @@ export async function applyEdit(
       difference: plan.difference,
       total: plan.totalAfter,
       settlement: kind,
+      ...(payment ? { payment: { amount: due, expiresAt: payment.expiresAt.toISOString() } } : {}),
     };
   });
   for (const id of productIds) expireProductStock(id);

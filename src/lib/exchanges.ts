@@ -22,6 +22,7 @@ import { shippedEmail, type EmailLine } from "@/domain/orders/lifecycle-emails";
 import { type LineStatus, type OrderStatus, parseShipment } from "@/domain/orders/management";
 import { emailImage } from "@/domain/products/images";
 import { zurichToday } from "@/domain/stock/lots";
+import { PENDING_PAYMENT_MESSAGE } from "@/domain/orders/edits";
 
 import { enqueueEmail } from "./email/outbox";
 import {
@@ -32,6 +33,7 @@ import {
   siteOrigin,
 } from "./order-management";
 import { packParts, sell } from "./packs";
+import { paymentBlocks } from "./payment-blocks";
 import { returnToLots, type Tx } from "./stock";
 
 /**
@@ -161,6 +163,10 @@ export async function openExchange(
   const exchange = parsed.exchange;
   return payload.db.drizzle.transaction(async (tx) => {
     const order = await lock(tx, orderId);
+    // F-042 plan D-11.
+    if (await paymentBlocks(tx, orderId)) {
+      throw new OrderError([{ path: "status", message: PENDING_PAYMENT_MESSAGE }], 409);
+    }
     const plan = planExchange(order, exchange, zurichToday(now));
     if (!plan.ok) throw new OrderError(plan.errors);
     const id = randomUUID();
