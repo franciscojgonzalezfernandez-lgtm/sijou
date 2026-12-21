@@ -71,7 +71,10 @@ export function safeNext(value: unknown, fallback: string): string {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) {
     return fallback;
   }
-  if (value.includes("\\") || /^\/(admin|api)(\/|$|\?)/.test(value)) return fallback;
+  // F-070: browsers drop tabs and line breaks from a URL, so «/\t/evil.example» would become
+  // «//evil.example», another host.
+  if (value.includes("\\") || /[\u0000-\u001f\u007f]/.test(value)) return fallback;
+  if (/^\/(admin|api)(\/|$|\?)/.test(value)) return fallback;
   return value;
 }
 

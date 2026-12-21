@@ -265,6 +265,28 @@ describe("customer accounts (F-007)", () => {
     });
   });
 
+  it("F-070 CA-2: sign-ups and emails to one address are limited, whatever the IP", async () => {
+    for (let attempt = 0; attempt < ATTEMPT_LIMIT; attempt += 1) {
+      request.ip = `${tag}-flood-${attempt}`;
+      expect(
+        await signUp(idle, form({ name: "Eve", email: email("flooded"), password: "p" })),
+      ).toEqual({ status: "sent" });
+    }
+    request.ip = `${tag}-flood-fresh`;
+    expect(
+      await signUp(idle, form({ name: "Eve", email: email("flooded"), password: "p" })),
+    ).toEqual({ status: "limited" });
+    expect(await requestReset(idle, form({ email: email("flooded") }))).toEqual({
+      status: "limited",
+    });
+    // One verification email, then «you already have an account» for each repeat.
+    expect(await emailsTo(email("flooded"))).toHaveLength(ATTEMPT_LIMIT);
+    // Another address from that IP still works: the limit is per address and per IP.
+    expect(await signUp(idle, form({ name: "Ana", email: email("other"), password: "p" }))).toEqual(
+      { status: "sent" },
+    );
+  });
+
   it("CA-3, D-5: a reset link works once, for an hour, and closes every session", async () => {
     await verifiedAccount("reset", "old");
     expect(await requestReset(idle, form({ email: email("reset") }))).toEqual({ status: "sent" });

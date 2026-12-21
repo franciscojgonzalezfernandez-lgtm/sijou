@@ -43,11 +43,17 @@ const text = (form: FormData, name: string) => {
  * The IP's key for one kind of attempt: sign-ins and sign-ups count apart from the requests
  * that send an email, so asking for a link does not lock anyone out of signing in.
  */
-async function ipKey(kind: "sign-in" | "email"): Promise<string> {
+async function ipKey(kind: "sign-in" | "sign-up" | "email"): Promise<string> {
   const request = await headers();
   const ip = clientIp(request.get("x-forwarded-for"), request.get("x-real-ip"));
   return attemptKey("ip", `${kind}:${ip}`);
 }
+
+/**
+ * F-070 CA-2: emails sent to one address, whoever asks (a key apart from the sign-in failures, so
+ * nobody locks a customer out by asking for emails in their name).
+ */
+const mailKey = (email: string) => attemptKey("email", `mail:${email}`);
 
 const accountPath = (locale: Locale) => getPathname({ locale, href: "/account" });
 
@@ -97,9 +103,12 @@ export async function signUp(_: AccountState, form: FormData): Promise<AccountSt
   const check = checkSignUp((field) => form.get(field));
   if (!check.ok) return { status: "invalid", errors: check.errors };
   const now = new Date();
-  const keys = [await ipKey("sign-in")];
-  if (await tooManyFailures(keys, now)) return { status: "limited" };
   const { email, password, name } = check.value;
+  // F-070 CA-2: every attempt counts (a new or a known address both send an email), so nobody
+  // can create accounts or flood an inbox in a loop.
+  const keys = [await ipKey("sign-up"), mailKey(email)];
+  if (await tooManyFailures(keys, now)) return { status: "limited" };
+  await recordFailure(keys, now);
   const auth = await getAuth();
   try {
     await auth.api.signUpEmail({
@@ -108,8 +117,6 @@ export async function signUp(_: AccountState, form: FormData): Promise<AccountSt
     });
   } catch (error) {
     if (!(error instanceof APIError)) throw error;
-    // Counted like a failed sign-in, so nobody can create accounts in a loop.
-    await recordFailure(keys, now);
     return { status: "failed" };
   }
   return { status: "sent" };
@@ -120,7 +127,7 @@ export async function resendVerification(_: AccountState, form: FormData): Promi
   const check = checkEmailOnly((field) => form.get(field));
   if (!check.ok) return { status: "invalid", errors: check.errors };
   const now = new Date();
-  const keys = [await ipKey("email")];
+  const keys = [await ipKey("email"), mailKey(check.value.email)];
   if (await tooManyFailures(keys, now)) return { status: "limited" };
   await recordFailure(keys, now);
   const auth = await getAuth();
@@ -152,7 +159,7 @@ export async function requestReset(_: AccountState, form: FormData): Promise<Acc
   const check = checkEmailOnly((field) => form.get(field));
   if (!check.ok) return { status: "invalid", errors: check.errors };
   const now = new Date();
-  const keys = [await ipKey("email")];
+  const keys = [await ipKey("email"), mailKey(check.value.email)];
   if (await tooManyFailures(keys, now)) return { status: "limited" };
   await recordFailure(keys, now);
   const auth = await getAuth();

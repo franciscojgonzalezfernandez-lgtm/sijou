@@ -1,4 +1,3 @@
-import { RichText } from "@payloadcms/richtext-lexical/react";
 import type { SerializedEditorState } from "@payloadcms/richtext-lexical/lexical";
 import { getTranslations } from "next-intl/server";
 import type { ComponentProps, ReactNode } from "react";
@@ -6,6 +5,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Link } from "@/components/ui/link";
 import { Pagination } from "@/components/ui/pagination";
 import type { ResponsiveImage } from "@/domain/products/images";
+import { SafeRichText } from "@/components/ui/safe-rich-text";
 import type { Locale } from "@/i18n/locales";
 import type { Listing } from "@/lib/listing";
 
@@ -78,7 +78,7 @@ export async function ListingPage({
       )}
       {first && description && (
         <div className="type-body measure flex flex-col gap-4">
-          <RichText data={description} />
+          <SafeRichText data={description} />
         </div>
       )}
       {children}
