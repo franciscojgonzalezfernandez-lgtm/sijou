@@ -1,11 +1,15 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { CHECKOUT_SESSION_LIMIT } from "@/domain/auth/auth";
+import { clientIp } from "@/domain/contact/spam";
 import { resolvePackaging } from "@/domain/packaging/packaging";
 import { setCountry, setPackaging, type Cart } from "@/domain/cart/cart";
 import { defaultLocale, isLocale } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
+import { attemptKey, recordFailure, tooManyFailures } from "@/lib/auth/attempts";
 import { captureError } from "@/lib/observability";
 
 import { writeCart, type CartView } from "./cart";
@@ -18,6 +22,13 @@ import {
   writeCheckoutCookie,
 } from "./checkout";
 import { paymentsEnabled } from "./stripe";
+
+/** F-070 CA-2: new checkout sessions are counted per IP, kept as a keyed hash (F-007 D-7). */
+async function checkoutKey(): Promise<string> {
+  const request = await headers();
+  const ip = clientIp(request.get("x-forwarded-for"), request.get("x-real-ip"));
+  return attemptKey("ip", `checkout:${ip}`);
+}
 
 /** D-4 of F-030: the cart with the corrections its page shows (what `acknowledgeCart` saves). */
 function corrected(view: CartView): Cart {
@@ -61,23 +72,33 @@ export async function startCheckout(formData: FormData): Promise<void> {
     redirect(problems.includes("empty") ? cartPath : `${cartPath}?changed=1`);
   }
 
-  let sessionId: string;
+  let sessionId: string | null = null;
   try {
-    const open =
-      (await reusableSession(
-        opened,
-        input.fingerprint,
-        undefined,
-        undefined,
-        input.credit?.amount ?? 0,
-      )) ?? (await createCheckoutSession(input));
-    sessionId = open.id;
+    const reused = await reusableSession(
+      opened,
+      input.fingerprint,
+      undefined,
+      undefined,
+      input.credit?.amount ?? 0,
+    );
+    if (reused) {
+      sessionId = reused.id;
+    } else {
+      // F-070 CA-2: past the limit, the customer sees the same «try again in a few minutes».
+      const now = new Date();
+      const key = await checkoutKey();
+      if (!(await tooManyFailures([key], now, CHECKOUT_SESSION_LIMIT))) {
+        sessionId = (await createCheckoutSession(input)).id;
+        await recordFailure([key], now);
+      }
+    }
     // F-045 D-8: the session this browser leaves gives back the credit it held.
-    await abandonSession(opened, sessionId);
+    if (sessionId) await abandonSession(opened, sessionId);
   } catch (error) {
     captureError(error, { feature: "checkout" });
-    redirect(`${cartPath}?payment=unavailable`);
+    sessionId = null;
   }
+  if (!sessionId) redirect(`${cartPath}?payment=unavailable`);
   await writeCheckoutCookie(sessionId);
   redirect(getPathname({ locale, href: "/checkout" }));
 }
