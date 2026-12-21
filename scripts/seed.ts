@@ -8,9 +8,12 @@ import { sql } from "@payloadcms/db-postgres";
 import { getPayload, type Payload } from "payload";
 
 import { contentLocales } from "../src/domain/products/readiness";
+import { recordHistory } from "../src/lib/order-management";
+import { sell } from "../src/lib/packs";
 import { lotsOf, receiveLot } from "../src/lib/stock";
 import config from "../src/payload.config";
 import {
+  SEED_EXCHANGE_ORDER_NUMBER,
   SEED_ORDER_NUMBER,
   SEED_ORDER_TOKEN,
   SEED_CUSTOMER_EMAIL,
@@ -52,6 +55,7 @@ await seedCatalog(payload);
 await seedCategoriesAndCollections(payload);
 await seedLots(payload);
 await seedOrder(payload);
+await seedExchangeOrder(payload);
 await seedContentPages(payload);
 await seedBlogPosts(payload);
 await seedLegalPages(payload);
@@ -380,6 +384,65 @@ async function seedOrder(payload: Payload) {
 }
 
 /** F-050: a page of each kind, published and without links in the menu or the footer. */
+/**
+ * F-044: a delivered order to Germany for the exchanges E2E test. Unlike the sample order, its
+ * sale takes 2 units of the sample variant (FEFO, with their `sale` movements), so a returned
+ * unit can go back to its lot. Skipped when it already exists.
+ */
+async function seedExchangeOrder(payload: Payload) {
+  const db = payload.db.drizzle;
+  const existing = await db.execute(
+    sql`SELECT id FROM orders WHERE number = ${SEED_EXCHANGE_ORDER_NUMBER}`,
+  );
+  if (existing.rows.length > 0) return;
+  const found = await db.execute<{ id: number }>(
+    sql`SELECT id FROM variants WHERE sku = ${SEED_SKU}`,
+  );
+  const variant = found.rows[0];
+  if (!variant) return;
+  const price = Math.round(seedProduct.price * 100);
+  const lineId = "seed-exchange-line-1";
+  await db.transaction(async (tx) => {
+    const { rows } = await tx.execute<{ id: number }>(sql`
+      INSERT INTO orders
+        (number, status, email, locale, subtotal, discount, packaging_amount, shipping, total,
+         refunded, refund_status, currency, shipping_name, address_line1, postal_code, city,
+         country, stripe_session_id, access_token, updated_at, created_at)
+      VALUES
+        (${SEED_EXCHANGE_ORDER_NUMBER}, 'delivered', 'sample-exchange@example.com', 'de', ${price * 2},
+         0, 0, 990, ${price * 2 + 990}, 0, 'none', 'CHF', 'Sample Customer', 'Hauptstrasse 1',
+         '10115', 'Berlin', 'DE', 'cs_test_seed_exchange_order',
+         'sample-exchange-token-only-for-test-data-02', now(), now())
+      RETURNING id`);
+    const orderId = Number(rows[0]!.id);
+    await tx.execute(sql`
+      INSERT INTO orders_lines
+        (_order, _parent_id, id, name, sku, kind, quantity, unit_price, original_price, status,
+         refunded_amount, variant_id)
+      VALUES
+        (1, ${orderId}, ${lineId}, ${seedProduct.name.de}, ${SEED_SKU}, 'product', 2, ${price},
+         ${price}, 'shipped', 0, ${Number(variant.id)})`);
+    const sold = await sell(
+      payload,
+      { variantId: Number(variant.id), quantity: 2, refId: String(orderId) },
+      tx,
+    );
+    if (!sold.ok) throw new Error("Seed: no stock for the exchange order");
+    await tx.execute(sql`
+      INSERT INTO orders_shipments
+        (_order, _parent_id, id, carrier, tracking_number, paid_by_shop, line_ids, shipped_at,
+         delivered_at, created_by)
+      VALUES
+        (1, ${orderId}, 'seed-exchange-parcel-1', 'DHL', '00340434000000000001', false,
+         ${JSON.stringify([lineId])}::jsonb, now(), now(), 'seed')`);
+    const now = new Date();
+    await recordHistory(tx, orderId, null, "paid", null, now);
+    await recordHistory(tx, orderId, "paid", "shipped", "seed", now);
+    await recordHistory(tx, orderId, "shipped", "delivered", "seed", now);
+  });
+  payload.logger.info(`Seed: delivered order ${SEED_EXCHANGE_ORDER_NUMBER} for exchanges`);
+}
+
 async function seedContentPages(payload: Payload) {
   const p = seedPages;
   const existing = await payload.find({

@@ -6,6 +6,7 @@ import config from "@payload-config";
 import { getPayload } from "payload";
 
 import { AccountForm } from "@/components/account/account-form";
+import { AddressForm, type AddressTexts } from "@/components/account/address-form";
 import {
   DeleteAccountForm,
   LocaleForm,
@@ -18,19 +19,26 @@ import { OrderDetails, STATUS_TEXT } from "@/components/orders/order-details";
 import { PageShell } from "@/components/shell/page-shell";
 import { SimpleMain } from "@/components/shell/simple-main";
 import { Button } from "@/components/ui/button";
+import { pageHref } from "@/components/shell/hrefs";
 import { Link } from "@/components/ui/link";
+import { ADDRESS_FIELDS, addressLines } from "@/domain/account/address";
 import { safeNext } from "@/domain/auth/auth";
+import { countryName } from "@/domain/shipping/countries";
 import { formatDate, formatPrice } from "@/i18n/formats";
 import { isLocale, type Locale, locales } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
 import { fixedPaths, localeOf } from "@/i18n/paths";
 import { accountOrders } from "@/lib/account-data";
+import { defaultAddressAction, deleteAddressAction } from "@/lib/address-actions";
+import { addressesOf } from "@/lib/addresses";
 import { cancelNoticeAction, removeWishAction } from "@/lib/account-data-actions";
 import { noticesOf } from "@/lib/restock-notices";
 import { wishlist } from "@/lib/wishlist";
 import { signOut } from "@/lib/account-actions";
 import { type Customer, currentCustomer } from "@/lib/auth/customer";
+import { getLegalLinks } from "@/lib/pages";
 import { getSettings } from "@/lib/settings";
+import { shippingCountries } from "@/lib/shipping";
 
 // The page depends on the session: rendered on each request, without a streamed boundary, so
 // its forms work without JavaScript.
@@ -100,15 +108,48 @@ export default async function AccountPage({
 /** F-034: the account of a signed-in customer (CA-1, CA-4, CA-5, CA-7, CA-8, CA-11). */
 async function SignedIn({ locale, customer }: { locale: Locale; customer: Customer }) {
   const payload = await getPayload({ config });
-  const [t, o, names, orders, settings, wishes, notices] = await Promise.all([
-    getTranslations({ locale, namespace: "Account" }),
-    getTranslations({ locale, namespace: "MyOrders" }),
-    getTranslations({ locale, namespace: "LocaleSwitcher" }),
-    accountOrders(payload, customer),
-    getSettings(),
-    wishlist(payload, customer.id, locale),
-    noticesOf(payload, customer.id, locale),
-  ]);
+  const [t, o, names, orders, settings, wishes, notices, addresses, shipping, legal] =
+    await Promise.all([
+      getTranslations({ locale, namespace: "Account" }),
+      getTranslations({ locale, namespace: "MyOrders" }),
+      getTranslations({ locale, namespace: "LocaleSwitcher" }),
+      accountOrders(payload, customer),
+      getSettings(),
+      wishlist(payload, customer.id, locale),
+      noticesOf(payload, customer.id, locale),
+      addressesOf(payload, customer.id),
+      shippingCountries(locale),
+      getLegalLinks(locale),
+    ]);
+  // F-044 CA-6: the exchanges policy, once its legal page is published (F-053).
+  const returns = legal.find((page) => page.legal === "returns");
+  // CA-2: the countries the shop sends to, plus any a saved address still has.
+  const countries = [
+    ...shipping,
+    ...[...new Set(addresses.map((address) => address.country))]
+      .filter((code) => !shipping.some((country) => country.code === code))
+      .map((code) => ({ code, name: countryName(code, locale) })),
+  ];
+  const addressTexts: AddressTexts = {
+    labels: Object.fromEntries(
+      ADDRESS_FIELDS.map((field) => [field, t(`addressFields.${field}`)]),
+    ) as AddressTexts["labels"],
+    chooseCountry: t("addressChooseCountry"),
+    makeDefault: t("addressMakeDefault"),
+    submit: t("addressSave"),
+    pending: t("addressSaving"),
+    saved: t("addressSaved"),
+    full: t("addressFull"),
+    gone: t("addressGone"),
+    errorSummary: Object.fromEntries(
+      ADDRESS_FIELDS.map((_, index) => [index + 1, t("errorSummary", { count: index + 1 })]),
+    ),
+    errors: {
+      required: t("errors.required"),
+      invalid: t("addressInvalid"),
+      tooLong: t("errors.tooLong"),
+    },
+  };
   const repeat: RepeatTexts = {
     submit: t("repeat"),
     pending: t("repeating"),
@@ -145,6 +186,11 @@ async function SignedIn({ locale, customer }: { locale: Locale; customer: Custom
               {t("helpForm")}
             </a>
           </li>
+          {returns && (
+            <li>
+              <Link href={pageHref(returns.slug)}>{t("helpReturns")}</Link>
+            </li>
+          )}
         </ul>
       </div>
     </div>
@@ -191,6 +237,91 @@ async function SignedIn({ locale, customer }: { locale: Locale; customer: Custom
             </div>
           </details>
         ))}
+      </section>
+
+      <section aria-labelledby="account-addresses" className="flex flex-col gap-4">
+        <h2 id="account-addresses" className="type-heading text-brand">
+          {t("addressesTitle")}
+        </h2>
+        {addresses.length === 0 ? (
+          <p className="type-body measure">{t("addressesEmpty")}</p>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {addresses.map((address) => (
+              <li
+                key={address.id}
+                data-address={address.id}
+                className="border-line flex flex-col gap-3 border-b pb-4"
+              >
+                <address className="type-body flex flex-col not-italic">
+                  {address.isDefault && (
+                    <span className="type-body-sm font-semibold">{t("addressDefault")}</span>
+                  )}
+                  {addressLines(address, countryName(address.country, locale)).map(
+                    (line, index) => (
+                      <span key={index}>{line}</span>
+                    ),
+                  )}
+                </address>
+                <div className="flex flex-wrap gap-2">
+                  {!address.isDefault && (
+                    <form action={defaultAddressAction}>
+                      <input type="hidden" name="locale" value={locale} />
+                      <input type="hidden" name="id" value={address.id} />
+                      <Button
+                        type="submit"
+                        variant="ghost"
+                        aria-label={t("addressMakeDefaultLabel", { name: address.name })}
+                      >
+                        {t("addressMakeDefault")}
+                      </Button>
+                    </form>
+                  )}
+                  <form action={deleteAddressAction}>
+                    <input type="hidden" name="locale" value={locale} />
+                    <input type="hidden" name="id" value={address.id} />
+                    <Button
+                      type="submit"
+                      variant="ghost"
+                      aria-label={t("addressDeleteLabel", { name: address.name })}
+                    >
+                      {t("addressDelete")}
+                    </Button>
+                  </form>
+                </div>
+                <details>
+                  <summary
+                    className="type-body cursor-pointer"
+                    aria-label={t("addressEditLabel", { name: address.name })}
+                  >
+                    {t("addressEdit")}
+                  </summary>
+                  <div className="pt-4">
+                    <AddressForm
+                      locale={locale}
+                      prefix={`address-${address.id}`}
+                      address={address}
+                      isDefault={address.isDefault}
+                      countries={countries}
+                      texts={addressTexts}
+                    />
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
+        <section aria-labelledby="address-add" className="flex flex-col gap-4">
+          <h3 id="address-add" className="type-subtitle text-brand">
+            {t("addressAdd")}
+          </h3>
+          <AddressForm
+            locale={locale}
+            prefix="address-new"
+            countries={countries}
+            texts={addressTexts}
+          />
+        </section>
       </section>
 
       <section aria-labelledby="account-wishlist" className="flex flex-col gap-4">

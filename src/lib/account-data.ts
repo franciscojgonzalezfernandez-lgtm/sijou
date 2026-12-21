@@ -14,6 +14,7 @@ import {
 } from "@/domain/account/account";
 import type { Cart } from "@/domain/cart/cart";
 import { defaultLocale, isLocale, type Locale } from "@/i18n/locales";
+import { addressesOf } from "@/lib/addresses";
 import { readCartCatalog } from "@/lib/cart";
 import { type MyOrder, ordersByEmail } from "@/lib/my-orders";
 import { noticesOf } from "@/lib/restock-notices";
@@ -187,6 +188,7 @@ export async function exportAccount(payload: Payload, customer: Customer, at: Da
       createdAt: notice.createdAt,
       notifiedAt: notice.notifiedAt,
     })),
+    (await addressesOf(payload, customer.id)).map(({ id: _, ...address }) => address),
   );
 }
 

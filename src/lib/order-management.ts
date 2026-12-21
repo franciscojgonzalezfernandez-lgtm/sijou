@@ -122,10 +122,10 @@ async function setStatus(
 /* F-041: the customer's emails, queued in the transaction of the change they tell               */
 /* -------------------------------------------------------------------------------------------- */
 
-const siteOrigin = (): string => serverEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+export const siteOrigin = (): string => serverEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
 
 /** What the emails need of the order; null when it cannot be written to (no valid language). */
-async function lifecycleOrder(tx: Tx, orderId: number): Promise<LifecycleOrder | null> {
+export async function lifecycleOrder(tx: Tx, orderId: number): Promise<LifecycleOrder | null> {
   const { rows } = await tx.execute<{
     number: string;
     locale: string;

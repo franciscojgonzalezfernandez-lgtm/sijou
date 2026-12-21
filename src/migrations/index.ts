@@ -28,6 +28,8 @@ import * as migration_20261216_060012_wishlist from './20261216_060012_wishlist'
 import * as migration_20261216_070534_restock_notices from './20261216_070534_restock_notices';
 import * as migration_20261216_070740_restock_email from './20261216_070740_restock_email';
 import * as migration_20261217_082414_stock_offers from './20261217_082414_stock_offers';
+import * as migration_20261220_232727_customer_addresses from './20261220_232727_customer_addresses';
+import * as migration_20261220_234524_order_exchanges from './20261220_234524_order_exchanges';
 
 export const migrations = [
   {
@@ -178,6 +180,16 @@ export const migrations = [
   {
     up: migration_20261217_082414_stock_offers.up,
     down: migration_20261217_082414_stock_offers.down,
-    name: '20261217_082414_stock_offers'
+    name: '20261217_082414_stock_offers',
+  },
+  {
+    up: migration_20261220_232727_customer_addresses.up,
+    down: migration_20261220_232727_customer_addresses.down,
+    name: '20261220_232727_customer_addresses',
+  },
+  {
+    up: migration_20261220_234524_order_exchanges.up,
+    down: migration_20261220_234524_order_exchanges.down,
+    name: '20261220_234524_order_exchanges'
   },
 ];

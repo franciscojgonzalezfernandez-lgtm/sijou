@@ -4,6 +4,7 @@ import { sql } from "@payloadcms/db-postgres";
 import { getPayload, type Payload } from "payload";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { type Address, MAX_ADDRESSES } from "@/domain/account/address";
 import { EMPTY_CART } from "@/domain/cart/cart";
 import config from "@/payload.config";
 
@@ -15,6 +16,7 @@ import {
   saveAccountLocale,
 } from "./account-data";
 import type { Customer } from "./auth/customer";
+import { addressesOf, deleteAddress, makeDefaultAddress, saveAddress } from "./addresses";
 import { myOrders } from "./my-orders";
 import { receiveLot } from "./stock";
 import { toggleWish, wishedIds, wishlist } from "./wishlist";
@@ -159,7 +161,7 @@ describe("customer account (F-034)", () => {
     const own = await order(ana.email, [seedVariant]);
     const document = await exportAccount(payload, ana, new Date("2026-12-16T10:00:00Z"));
     expect(document).toMatchObject({
-      version: 1,
+      version: 2,
       exportedAt: "2026-12-16T10:00:00.000Z",
       profile: { name: "Ana", email: ana.email, locale: "de" },
       orders: [
@@ -262,5 +264,83 @@ describe("customer account (F-034)", () => {
       sql`SELECT count(*)::int AS count FROM wishlist WHERE user_id = ${ana.id}`,
     );
     expect(rows[0]?.count).toBe(0);
+  });
+
+  it("CA-2: saves, edits, chooses the default and deletes addresses, only the account's own", async () => {
+    const ana = await customer("addr");
+    const bob = await customer("addr-other");
+    const home: Address = {
+      name: "Ana Muster",
+      company: null,
+      line1: "Bahnhofweg 9",
+      line2: null,
+      postalCode: "3000",
+      city: "Bern",
+      country: "CH",
+      phone: null,
+    };
+    const work: Address = { ...home, company: "Sijou GmbH", line1: "Marktgasse 1" };
+    const add = (address: Address, makeDefault = false) =>
+      saveAddress(payload, ana.id, address, { id: null, makeDefault });
+
+    // The first one is the default even when the box was not ticked.
+    expect(await add(home)).toBe("saved");
+    expect(await add(work)).toBe("saved");
+    let saved = await addressesOf(payload, ana.id);
+    expect(saved.map((a) => [a.line1, a.isDefault])).toEqual([
+      ["Bahnhofweg 9", true],
+      ["Marktgasse 1", false],
+    ]);
+    const [first, second] = saved as [(typeof saved)[0], (typeof saved)[0]];
+
+    // Editing; another account can neither edit nor see it.
+    expect(
+      await saveAddress(
+        payload,
+        ana.id,
+        { ...work, city: "Thun" },
+        {
+          id: second.id,
+          makeDefault: false,
+        },
+      ),
+    ).toBe("saved");
+    expect(await saveAddress(payload, bob.id, home, { id: second.id, makeDefault: false })).toBe(
+      "gone",
+    );
+    expect(await addressesOf(payload, bob.id)).toEqual([]);
+    await makeDefaultAddress(payload, bob.id, second.id);
+    await deleteAddress(payload, bob.id, second.id);
+
+    // Choosing another default takes the mark from the first.
+    await makeDefaultAddress(payload, ana.id, second.id);
+    saved = await addressesOf(payload, ana.id);
+    expect(saved.map((a) => [a.id, a.city, a.isDefault])).toEqual([
+      [second.id, "Thun", true],
+      [first.id, "Bern", false],
+    ]);
+
+    // Deleting the default hands the mark to the one left.
+    await deleteAddress(payload, ana.id, second.id);
+    saved = await addressesOf(payload, ana.id);
+    expect(saved.map((a) => [a.id, a.isDefault])).toEqual([[first.id, true]]);
+
+    // A new address asked as default takes the mark at once.
+    await add(work, true);
+    saved = await addressesOf(payload, ana.id);
+    expect(saved.filter((a) => a.isDefault).map((a) => a.line1)).toEqual(["Marktgasse 1"]);
+
+    // At most MAX_ADDRESSES.
+    for (let i = saved.length; i < MAX_ADDRESSES; i++) expect(await add(home)).toBe("saved");
+    expect(await add(home)).toBe("full");
+
+    // CA-7: in the export, without ids; CA-8: gone with the account.
+    const exported = await exportAccount(payload, ana, new Date());
+    expect(exported.addresses).toHaveLength(MAX_ADDRESSES);
+    expect(exported.addresses[0]).toMatchObject({ line1: "Marktgasse 1", isDefault: true });
+    expect(exported.addresses[0]).not.toHaveProperty("id");
+    await deleteAccount(payload, ana);
+    expect(await addressesOf(payload, ana.id)).toEqual([]);
+    await deleteAccount(payload, bob);
   });
 });
