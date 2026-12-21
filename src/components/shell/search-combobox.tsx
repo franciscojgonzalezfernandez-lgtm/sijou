@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type KeyboardEvent, useEffect, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { isSearchable } from "@/domain/search/search";
 import type { Locale } from "@/i18n/locales";
@@ -36,6 +36,16 @@ export function SearchCombobox({ id, locale, defaultValue = "", className }: Pro
   // What was typed: suggestions follow typing, never the value the page was loaded with.
   const [query, setQuery] = useState("");
   const listId = `${id}-suggestions`;
+  const field = useRef<HTMLInputElement>(null);
+
+  // Text typed into the server-rendered field before this island hydrated never fired onChange
+  // (React does not replay input events): pick it up, so it shows suggestions like any typing.
+  useEffect(() => {
+    const typed = field.current?.value ?? "";
+    if (typed === defaultValue) return;
+    setValue(typed);
+    setQuery(typed);
+  }, [defaultValue]);
 
   useEffect(() => {
     if (!isSearchable(query)) return;
@@ -111,6 +121,7 @@ export function SearchCombobox({ id, locale, defaultValue = "", className }: Pro
   return (
     <div className="relative">
       <input
+        ref={field}
         id={id}
         name="q"
         type="search"
