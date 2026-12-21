@@ -7,6 +7,7 @@ import {
   checkNewPassword,
   checkSignIn,
   checkSignUp,
+  CHECKOUT_SESSION_LIMIT,
   isLimited,
   safeNext,
 } from "./auth";
@@ -104,6 +105,11 @@ describe("limits and roles", () => {
   it("CA-5: the fifth failure closes the window", () => {
     expect(isLimited(ATTEMPT_LIMIT - 1)).toBe(false);
     expect(isLimited(ATTEMPT_LIMIT)).toBe(true);
+  });
+
+  it("F-070 CA-2: checkout sessions have a wider limit of their own", () => {
+    expect(isLimited(ATTEMPT_LIMIT, CHECKOUT_SESSION_LIMIT)).toBe(false);
+    expect(isLimited(CHECKOUT_SESSION_LIMIT, CHECKOUT_SESSION_LIMIT)).toBe(true);
   });
 
   it("CA-6: only admins open the panel", () => {
