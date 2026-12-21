@@ -23,6 +23,8 @@ El paso a producción del 1 de febrero de 2027.
 - **CA-7** Hay un plan de vuelta atrás documentado (volver al deploy anterior y restaurar la base de datos).
 - **CA-8** Hay una guía breve en español para la administradora: alta de producto, lotes, pedidos, envíos, reembolsos y contenido.
 - **Viene de F-025 (D-4):** con el dominio definitivo (N-01), poner `NEXT_PUBLIC_SITE_URL` al dominio, activar `SITE_INDEXABLE=on` en producción, redirigir `sijou-nu.vercel.app` al dominio con 301 y enviar `/sitemap.xml` a Google Search Console.
+  - **Hace falta un despliegue nuevo** después de cambiar las variables: `SITE_INDEXABLE` se lee en el build. Sin él, la tienda sigue oculta para Google y no aparece ningún error.
+  - **Comprobación final en el dominio:** `/robots.txt` ya no contiene `Disallow: /` a secas y enlaza el sitemap; el inicio, una categoría y una ficha no envían `X-Robots-Tag: noindex`; las URLs de `/sitemap.xml` usan el dominio definitivo.
 
 ## Estrategia de pruebas
 - Prueba de humo en producción después del despliegue (lectura y una compra de prueba con reembolso).
