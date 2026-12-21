@@ -213,9 +213,31 @@ async function refused(promise: Promise<unknown>): Promise<OrderError> {
   return error as OrderError;
 }
 
+const saveShipping = (data: Record<string, unknown>) =>
+  payload.updateGlobal({
+    slug: "shipping",
+    data,
+    depth: 0,
+    overrideAccess: true,
+    user: admin,
+  });
+
 describe.runIf(url)("order edits in Postgres (F-042)", () => {
+  /** The shipping rules saved before this file ran; `null` on a fresh database. */
+  let original: Record<string, unknown> | null;
+
   beforeAll(async () => {
     payload = await getPayload({ config });
+    const { rows } = await payload.db.drizzle.execute(sql`SELECT id FROM shipping LIMIT 1`);
+    original = rows.length
+      ? ((await payload.findGlobal({ slug: "shipping", depth: 0 })) as never)
+      : null;
+    // Plan D-3: edits quote the shipping again, so Switzerland has to be in a zone.
+    await saveShipping({
+      zones: [{ name: "Schweiz", countries: ["CH"], rate: 7.9, freeShippingThreshold: 100 }],
+      freeShippingThreshold: null,
+      blockedCountries: [],
+    });
   });
 
   afterAll(async () => {
@@ -228,6 +250,13 @@ describe.runIf(url)("order edits in Postgres (F-042)", () => {
         overrideAccess: true,
         context: { skipPublishCheck: true },
       });
+    }
+    // A single row shared with the demo: put back what was there.
+    if (original) {
+      const { id: _id, createdAt: _c, updatedAt: _u, globalType: _g, ...rest } = original;
+      await payload.db.updateGlobal({ slug: "shipping", data: rest });
+    } else {
+      await payload.db.drizzle.execute(sql`DELETE FROM shipping`);
     }
     await payload.db.drizzle.execute(
       sql`DELETE FROM emails WHERE status = 'pending'
