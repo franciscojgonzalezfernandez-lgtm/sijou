@@ -11,7 +11,8 @@
 - [x] Unitarias, integración y E2E con axe
 
 ## Fase 2
-- [ ] CA-2 direcciones (y rellenarlas en el checkout)
+- [x] CA-2 direcciones en «Mi cuenta» (fase 2b: tabla, crear, editar, borrar, predeterminada, exportación y borrado)
+- [ ] CA-2 rellenar la dirección en el checkout (D-13, sesión de pagos)
 - [x] CA-3 lista de deseos (fase 2a: tabla, corazón en ficha y listados, sección en «Mi cuenta», exportación y borrado)
 
 ## Cuando existan

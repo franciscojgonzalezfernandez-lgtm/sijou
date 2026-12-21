@@ -9,7 +9,7 @@
 ## Alcance por fases
 - **Fase 1 (esta PR):** CA-1 historial con seguimiento y total, CA-4 repetir pedido, CA-5 idioma preferido, CA-7 exportar, CA-8 borrar cuenta, CA-9 pedidos de invitado, CA-10, CA-11.
 - **Fase 2a (lista de deseos):** CA-3.
-- **Fase 2b:** CA-2 direcciones (y rellenarlas en el checkout, coordinado con la sesión de pagos).
+- **Fase 2b:** CA-2 direcciones en «Mi cuenta» (D-12). Rellenarlas en el checkout queda para la sesión de pagos (D-13).
 - **Cuando existan sus features:** CA-6 (F-060, F-063), CA-12 (F-042), CA-13 (F-045). La sesión de pagos lleva F-042 a F-045; esta feature no toca el checkout ni Stripe.
 
 ## Decisiones
@@ -29,14 +29,18 @@
 - **D-10. Lista de deseos en su tabla (CA-3, fase 2a).** Tabla `wishlist (user_id, product_id, created_at)` fuera del esquema de Payload, como las `auth_*` (F-007 D-1): clave primaria compuesta, borrado en cascada con la cuenta y con el producto. Como mucho 200 productos por cuenta. Solo se añade un producto que la tienda muestra; quitar siempre se puede. «Mi cuenta» lista lo guardado (lo más nuevo primero), marca «Agotado» si no queda stock y «Ya no está disponible» si la tienda ya no lo muestra (sin enlace), con un botón «Quitar». La exportación (CA-7) incluye la lista; borrar la cuenta la borra.
 - **D-11. El corazón sin romper la caché (CA-3).** La ficha y los listados son iguales para todos y se sirven de la caché (constitución I): el corazón es una isla cliente que, **solo si el navegador ha entrado alguna vez** (cookie `account_hint`, legible por el script y sin valor de credencial; la sesión sigue `HttpOnly`), pide una vez por página `GET /api/account/wishlist` (`private, no-store`) con los ids guardados. Los visitantes anónimos no hacen ninguna petición. El clic llama a una Server Action que guarda o quita; sin sesión lleva al formulario de entrar y, tras entrar, de vuelta a la página. Sin JavaScript el formulario también funciona (vuelve a «Mi cuenta» tras entrar). El botón usa `aria-pressed` y un nombre fijo («Guardar X en tu lista de deseos»).
 
+- **D-12. Direcciones en su tabla (CA-2, fase 2b).** Tabla `customer_address` fuera del esquema de Payload, como `wishlist`: nombre, empresa, calle, línea 2, código postal, ciudad, país (ISO de 2 letras), teléfono y `is_default`, con borrado en cascada con la cuenta. Como mucho 10 por cuenta. Un índice único parcial garantiza **una sola predeterminada por cuenta**. Reglas de dominio (`src/domain/account/address.ts`): la primera dirección es la predeterminada aunque no se marque; al borrar la predeterminada, pasa a serlo la más reciente de las que quedan. Cada escritura bloquea la fila de la cuenta (`FOR UPDATE`) para que el límite y la predeterminada no se crucen entre dos pestañas. Una dirección de otra cuenta se trata como inexistente. El selector de país ofrece los países a los que la tienda envía (F-031) más el de cualquier dirección guardada; el servidor acepta cualquier código ISO válido, porque las zonas pueden cambiar. «Mi cuenta» las lista (la predeterminada primero) con «Usar como predeterminada», «Borrar» y «Editar» (formulario plegado con `<details>`), y debajo el formulario «Añadir una dirección». Todo funciona sin JavaScript. La exportación (CA-7) pasa a la versión 2 con `addresses` (sin ids); borrar la cuenta las borra.
+- **D-13. Prellenar el checkout (CA-2, pendiente de la sesión de pagos).** Stripe Checkout solo rellena la dirección si la sesión lleva un `customer` de Stripe con su dirección de envío; eso es crear clientes en Stripe y cambiar `sessionParams`, que pertenece a la parte de pagos (fuera de la delegación). Queda anotado para F-042…F-045.
+
 ## Datos
-Fase 1 sin migraciones: `auth_user.locale` y `orders` ya tienen lo necesario. Fase 2a: migración `wishlist` (D-10).
+Fase 1 sin migraciones: `auth_user.locale` y `orders` ya tienen lo necesario. Fase 2a: migración `wishlist` (D-10). Fase 2b: migración `customer_address` (D-12).
 
 ## Lógica de dominio (`src/domain/account/`)
 - `repeatLines(cart, lines, catalog)` → `{ cart, added, missing }`.
 - `anonymizeOrder(order, id)` → los campos que cambian.
 - `exportDocument(profile, orders, wishlist)` → el JSON exportado (forma fija y versionada).
 - `wishStatus(visible, disponibles)` → disponible, agotado o no disponible (CA-3).
+- `checkAddress(campos)`, `isNewDefault`, `nextDefault`, `addressLines` (CA-2).
 Cobertura 100 %.
 
 ## Interfaz
@@ -54,6 +58,7 @@ Cobertura 100 %.
 - Unitarias: `repeatLines` (disponible, menos stock, agotado, retirado, carrito lleno, packaging), `anonymizeOrder`, `exportDocument`.
 - Integración: historial por email (incluidos pedidos de invitado, CA-9), otro email no ve nada, repetir un pedido ajeno no hace nada, exportar, borrar (pedidos anonimizados, token cambiado, usuario y sesiones borrados), cambio de idioma.
 - Fase 2a: unitaria de `wishStatus`; integración (guardar, no añadir un producto oculto, marcar lo que se oculta, quitar, exportar, borrar con la cuenta); E2E (sin sesión el corazón lleva a entrar y vuelve; guardar en la ficha, verlo en «Mi cuenta», quitarlo; axe).
+- Fase 2b: unitarias de `checkAddress`, `isNewDefault`, `nextDefault`, `addressLines`; integración (añadir, la primera es predeterminada, editar, otra cuenta no ve ni toca, cambiar la predeterminada, borrar la predeterminada, límite de 10, exportación sin ids, borrado con la cuenta); E2E (errores con resumen y foco, añadir dos, cambiar la predeterminada, editar, exportar, borrar; axe).
 - E2E: entrar con el cliente de prueba → ver el pedido de ejemplo con su seguimiento → repetir pedido → cambiar idioma → exportar; borrar una cuenta creada para la prueba (con un pedido sembrado para ella). axe en cada estado.
 
 ## Riesgos
