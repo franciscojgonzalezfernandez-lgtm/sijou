@@ -32,6 +32,7 @@ import { accountOrders } from "@/lib/account-data";
 import { defaultAddressAction, deleteAddressAction } from "@/lib/address-actions";
 import { addressesOf } from "@/lib/addresses";
 import { cancelNoticeAction, removeWishAction } from "@/lib/account-data-actions";
+import { creditOf } from "@/lib/credit";
 import { noticesOf } from "@/lib/restock-notices";
 import { wishlist } from "@/lib/wishlist";
 import { signOut } from "@/lib/account-actions";
@@ -108,7 +109,7 @@ export default async function AccountPage({
 /** F-034: the account of a signed-in customer (CA-1, CA-4, CA-5, CA-7, CA-8, CA-11). */
 async function SignedIn({ locale, customer }: { locale: Locale; customer: Customer }) {
   const payload = await getPayload({ config });
-  const [t, o, names, orders, settings, wishes, notices, addresses, shipping, legal] =
+  const [t, o, names, orders, settings, wishes, notices, addresses, shipping, legal, credit] =
     await Promise.all([
       getTranslations({ locale, namespace: "Account" }),
       getTranslations({ locale, namespace: "MyOrders" }),
@@ -120,6 +121,8 @@ async function SignedIn({ locale, customer }: { locale: Locale; customer: Custom
       addressesOf(payload, customer.id),
       shippingCountries(locale),
       getLegalLinks(locale),
+      // F-045 CA-8 (plan D-2): the credit of the account's verified email.
+      creditOf(payload, customer.email),
     ]);
   // F-044 CA-6: the exchanges policy, once its legal page is published (F-053).
   const returns = legal.find((page) => page.legal === "returns");
@@ -369,6 +372,34 @@ async function SignedIn({ locale, customer }: { locale: Locale; customer: Custom
         )}
       </section>
 
+      {credit.movements.length > 0 && (
+        <section aria-labelledby="account-credit" className="flex flex-col gap-4">
+          <h2 id="account-credit" className="type-heading text-brand">
+            {t("creditTitle")}
+          </h2>
+          <p className="type-subtitle" data-credit-balance={credit.balance}>
+            {t("creditBalance", { amount: formatPrice(credit.balance / 100, locale) })}
+          </p>
+          <p className="type-body measure">{t("creditIntro")}</p>
+          <h3 className="type-subtitle text-brand">{t("creditHistory")}</h3>
+          <ul className="flex flex-col gap-2">
+            {credit.movements.map((movement) => (
+              <li key={movement.id} className="type-body flex flex-wrap gap-x-3">
+                <span>{formatDate(new Date(movement.createdAt), locale, "short")}</span>
+                <span>{t(`creditReasons.${movement.reason}`)}</span>
+                {movement.orderNumber && (
+                  <span>{t("creditOrder", { number: movement.orderNumber })}</span>
+                )}
+                <span className="font-semibold">
+                  {movement.amount > 0 ? "+" : "−"}
+                  {formatPrice(Math.abs(movement.amount) / 100, locale)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section aria-labelledby="account-notices" className="flex flex-col gap-4">
         <h2 id="account-notices" className="type-heading text-brand">
           {t("noticesTitle")}
@@ -463,6 +494,11 @@ async function SignedIn({ locale, customer }: { locale: Locale; customer: Custom
         </p>
         <h3 className="type-subtitle text-brand">{t("deleteTitle")}</h3>
         <p className="type-body measure">{t("deleteIntro")}</p>
+        {credit.balance > 0 && (
+          <p className="type-body measure font-semibold" data-delete-credit>
+            {t("deleteCredit", { amount: formatPrice(credit.balance / 100, locale) })}
+          </p>
+        )}
         <DeleteAccountForm
           locale={locale}
           texts={{

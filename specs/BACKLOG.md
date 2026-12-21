@@ -94,7 +94,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | [F-042](./F-042-editar-pedido/spec.md) | **Edición del pedido antes del envío**: dirección, añadir, quitar o sustituir líneas; recálculo del stock; diferencia cobrada por Stripe o abonada como saldo (TA-05) | RF-PED-04 | F-040, F-045 | P0 | 📝 |
 | [F-043](./F-043-reembolsos/spec.md) | **Reembolsos** totales y parciales vía Stripe, con devolución opcional al stock | RF-PED-05 | F-040 | P0 | 📝 |
 | [F-044](./F-044-cambios-devoluciones/spec.md) | **Cambios y devoluciones**: registro, envío de sustitución, envío de vuelta a cargo de la tienda | RF-PED-06 | F-040, F-013 | P0 | 🔨 |
-| [F-045](./F-045-saldo-a-favor/spec.md) | **Saldo a favor**: abono por ediciones que abaratan un pedido, aplicado en la siguiente compra, con movimientos auditados | RF-CHK-09, TA-05 | F-034, F-032 | P0 | 📝 |
+| [F-045](./F-045-saldo-a-favor/spec.md) | **Saldo a favor**: abono por ediciones que abaratan un pedido, aplicado en la siguiente compra, con movimientos auditados | RF-CHK-09, TA-05 | F-034, F-032 | P0 | 🔨 |
 
 ## Fase 5 — Contenido
 
