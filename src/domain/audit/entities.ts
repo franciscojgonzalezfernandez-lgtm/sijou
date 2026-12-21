@@ -15,9 +15,14 @@ export const AUDITED_ENTITIES = {
   ingredients: "Ingrediente",
   posts: "Artículo",
   "post-topics": "Tema del blog",
+  // F-042 plan D-7: order edits, written by the server (orders have no Payload hooks).
+  orders: "Pedido",
 } as const;
 
 export type AuditedEntity = keyof typeof AUDITED_ENTITIES;
+
+/** Entities whose rows the server writes itself, in SQL, without Payload's hooks (F-042 D-7). */
+export const SERVER_AUDITED: readonly AuditedEntity[] = ["orders"];
 
 export const AUDIT_ACTIONS = {
   create: "Creación",

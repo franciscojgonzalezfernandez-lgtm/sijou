@@ -8,6 +8,13 @@ import { normalizeCountry } from "@/domain/shipping/countries";
 import { quoteShipping, type ShippingRules } from "@/domain/shipping/shipping";
 import type { FieldError, LineStatus, OrderStatus } from "./management";
 
+/** Plan D-5: how an edit's difference was settled; the panel's labels. */
+export const EDIT_SETTLEMENTS = {
+  none: "Sin diferencia",
+  credit: "Saldo a favor",
+  card: "Devuelto a la tarjeta",
+} as const;
+
 /** CA-1: the statuses an order can be edited in. */
 export const EDITABLE_STATUSES = [
   "paid",

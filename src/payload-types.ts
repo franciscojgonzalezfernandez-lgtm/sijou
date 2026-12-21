@@ -708,6 +708,50 @@ export interface Order {
         id?: string | null;
       }[]
     | null;
+  edits?:
+    | {
+        requestId: string;
+        address?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        removed?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        added?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        shippingBefore: number;
+        shippingAfter: number;
+        totalBefore: number;
+        totalAfter: number;
+        difference: number;
+        settlement: 'none' | 'credit' | 'card';
+        credit?: number | null;
+        card?: number | null;
+        stripeRefundId?: string | null;
+        createdAt: string;
+        createdBy?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   notes?:
     | {
         text: string;
@@ -914,7 +958,8 @@ export interface AuditLog {
     | 'pages'
     | 'ingredients'
     | 'posts'
-    | 'post-topics';
+    | 'post-topics'
+    | 'orders';
   entityId?: string | null;
   entityLabel?: string | null;
   action: 'create' | 'update' | 'delete' | 'status';
@@ -967,7 +1012,8 @@ export interface Email {
     | 'account-exists'
     | 'restock'
     | 'stock-digest'
-    | 'refund';
+    | 'refund'
+    | 'order-edited';
   locale: 'es' | 'en' | 'de';
   attempts: number;
   nextAttemptAt?: string | null;
@@ -1813,6 +1859,26 @@ export interface OrdersSelect<T extends boolean = true> {
         source?: T;
         exchangeId?: T;
         requestId?: T;
+        createdAt?: T;
+        createdBy?: T;
+        id?: T;
+      };
+  edits?:
+    | T
+    | {
+        requestId?: T;
+        address?: T;
+        removed?: T;
+        added?: T;
+        shippingBefore?: T;
+        shippingAfter?: T;
+        totalBefore?: T;
+        totalAfter?: T;
+        difference?: T;
+        settlement?: T;
+        credit?: T;
+        card?: T;
+        stripeRefundId?: T;
         createdAt?: T;
         createdBy?: T;
         id?: T;
