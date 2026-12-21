@@ -69,6 +69,8 @@ export interface DraftLine {
   /** Rappen per unit before the promotion. */
   originalPrice: number;
   promotionId: number | null;
+  /** F-014 D-13: sold only from the lots on offer. */
+  offer: boolean;
 }
 
 export interface OrderDraft {
@@ -235,6 +237,7 @@ export function orderDraft(session: PaidSession, site: string): DraftResult {
       unitPrice,
       originalPrice: amount(itemMeta?.original) ?? unitPrice,
       promotionId: positiveInt(itemMeta?.promotion),
+      offer: kind === "product" && itemMeta?.pool === "offer",
     });
   }
   if (discounts !== credit) return fail("a line with a Stripe discount");
@@ -249,6 +252,7 @@ export function orderDraft(session: PaidSession, site: string): DraftResult {
       unitPrice: 0,
       originalPrice: 0,
       promotionId: null,
+      offer: false,
     });
   }
   const products = lines.filter((line) => line.kind === "product");

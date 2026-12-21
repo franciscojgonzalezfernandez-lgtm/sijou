@@ -88,6 +88,21 @@ test.describe("F-014 «Ofertas»", () => {
     // CA-3, CA-8: the normal catalogue does not count the offer units.
     await visit(page, `/es/productos/${t.slug.es}`);
     await expect(page.locator("#product").getByText("Agotado").first()).toBeVisible();
+
+    // Phase 2, D-10…D-14: bought from «Ofertas», at the offer price, marked in the cart.
+    await visit(page, "/es/ofertas");
+    await offer.getByRole("button", { name: `Añadir al carrito: ${t.name.es}` }).click();
+    await expect(page).toHaveURL(/\/es\/carrito$/);
+    const line = page.locator("[data-offer-line]").filter({
+      has: page.getByRole("heading", { name: t.name.es }),
+    });
+    await expect(line).toBeVisible();
+    await expect(line).toContainText("Oferta · caduca el");
+    await expect(line).toContainText("6,00 CHF");
+    await expect(line).toContainText("10,00 CHF");
+    await expectAccessible(page);
+    await line.getByRole("button", { name: "Eliminar" }).click();
+    await expect(line).toHaveCount(0);
   });
 
   test("CA-4, CA-5, CA-7: the daily pass retires an expired lot once and queues the digest", async ({

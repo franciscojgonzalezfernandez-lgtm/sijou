@@ -3,7 +3,7 @@ import "server-only";
 import config from "@payload-config";
 import { sql } from "@payloadcms/db-postgres";
 import { cacheLife, cacheTag } from "next/cache";
-import { getPayload } from "payload";
+import { getPayload, type Payload } from "payload";
 
 import { CATALOG_TAG, OFFERS_TAG, shopProductWhere } from "@/collections/shared";
 import { serverEnv } from "@/env";
@@ -39,6 +39,40 @@ interface OfferRow extends Record<string, unknown> {
 
 const dayText = (value: string | Date) =>
   value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+
+/** F-014 D-11: what a variant has on offer right now. */
+export interface OfferStock {
+  units: number;
+  /** `YYYY-MM-DD`: the earliest expiry among its offer lots (D-12). */
+  expiresAt: string;
+}
+
+/**
+ * F-014 D-11: units on offer (not expired) of these variants, read now without cache for the cart
+ * and the checkout (constitution IV). A pack has no lots of its own, so it is never on offer.
+ */
+export async function offerStock(
+  payload: Payload,
+  variantIds: readonly number[],
+): Promise<Map<number, OfferStock>> {
+  const stock = new Map<number, OfferStock>();
+  if (variantIds.length === 0) return stock;
+  const { rows } = await payload.db.drizzle.execute<OfferRow>(sql`
+    SELECT l.variant_id, sum(l.quantity_available) AS units,
+      min((l.expires_at AT TIME ZONE 'Europe/Zurich')::date) AS day
+    FROM lots l
+    WHERE l.variant_id IN (${sql.join(
+      variantIds.map((id) => sql`${id}`),
+      sql`, `,
+    )})
+      AND l.offer_since IS NOT NULL AND l.quantity_available > 0 AND l.expires_at IS NOT NULL
+      AND (l.expires_at AT TIME ZONE 'Europe/Zurich')::date >= ${zurichToday()}::date
+    GROUP BY l.variant_id`);
+  for (const row of rows) {
+    stock.set(Number(row.variant_id), { units: Number(row.units), expiresAt: dayText(row.day) });
+  }
+  return stock;
+}
 
 /**
  * F-014 CA-2, D-9: the variants with units on offer (not expired), of products the shop shows,

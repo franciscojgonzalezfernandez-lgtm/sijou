@@ -6,10 +6,13 @@ import { CART_MAX_AGE, parseCart } from "@/domain/cart/cart";
 import config from "@/payload.config";
 
 import { CART_COOKIE, cartView } from "./cart";
-import { acknowledgeCart, addToCart, changeCart } from "./cart-actions";
+import { acknowledgeCart, addOfferToCart, addToCart, changeCart } from "./cart-actions";
 import { CART_COUNT_COOKIE } from "./cart-count";
 import { sell } from "./packs";
 import { linePrice, linePrices } from "./promotions";
+import { addDays } from "@/domain/stock/move";
+import { zurichToday } from "@/domain/stock/lots";
+
 import { receiveLot } from "./stock";
 
 /** The request's cookies, in memory: what `cookies()` reads and the actions write. */
@@ -248,5 +251,60 @@ describe.runIf(url)("cart in Postgres (F-030)", () => {
     expect(prices.size).toBe(2);
     for (const id of ids) expect(prices.get(id)).toEqual(await linePrice(id));
     expect(await linePrices([])).toEqual(new Map());
+  });
+  it("F-014 D-10, D-11, D-14: an offer line, priced and limited by the lots on offer", async () => {
+    const item = await stocked(10, 4);
+    await payload.update({
+      collection: "products",
+      id: item.productId,
+      data: { offerDiscount: 35 } as never,
+      overrideAccess: true,
+      context: { skipPublishCheck: true },
+    });
+    const offer = (variant: number | string) => addOfferToCart(form({ variant }));
+    // Nothing on offer yet: refused, even with normal stock.
+    expect(await offer(item.variantId)).toEqual({ ok: false, message: "unavailable" });
+    const expiresAt = addDays(zurichToday(), 3);
+    await receiveLot(payload, admin, {
+      variantId: item.variantId,
+      code: "OF",
+      quantity: 2,
+      expiresAt,
+    });
+
+    expect(await offer(item.variantId)).toMatchObject({ ok: true, count: 1 });
+    expect(await offer(item.variantId)).toMatchObject({ ok: true, count: 2 });
+    expect(await offer(item.variantId)).toEqual({ ok: false, message: "allInCart" });
+    expect(await offer("x")).toEqual({ ok: false, message: "unavailable" });
+    await add(item.productId, 1);
+    expect(cart().lines).toEqual([
+      { variantId: item.variantId, quantity: 2, seenPrice: 650, offer: true },
+      { variantId: item.variantId, quantity: 1, seenPrice: 1000 },
+    ]);
+
+    const view = await cartView("es");
+    expect(view.lines.map((l) => [l.offer, l.quantity, l.price, l.original, l.limit])).toEqual([
+      [true, 2, 650, 1000, 2],
+      [false, 1, 1000, 1000, 4],
+    ]);
+    expect(view.lines[0]?.offerDetails).toEqual({ compareAt: 10, discountPercent: 35, expiresAt });
+    expect(view.lines[1]?.offerDetails).toBeNull();
+    expect(view.totals).toMatchObject({ subtotal: 3000, discounts: 700 });
+
+    // The offer line is changed and removed on its own; the normal one stays.
+    const line = { variant: item.variantId, offer: 1 };
+    expect(await changeCart(form({ intent: "update", ...line, quantity: 3 }))).toEqual({
+      ok: false,
+      message: "tooMany",
+    });
+    expect(await changeCart(form({ intent: "update", ...line, quantity: 1 }))).toMatchObject({
+      ok: true,
+      count: 2,
+    });
+    expect(await changeCart(form({ intent: "remove", ...line }))).toMatchObject({
+      ok: true,
+      count: 1,
+    });
+    expect(cart().lines).toEqual([{ variantId: item.variantId, quantity: 1, seenPrice: 1000 }]);
   });
 });

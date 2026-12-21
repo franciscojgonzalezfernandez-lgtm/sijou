@@ -405,7 +405,8 @@
     "maxQuantity": "Höchstens {count} Stück.",
     "error": "Der Warenkorb konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
     "changed": "Dein Warenkorb hat sich geändert. Bitte prüfe ihn vor dem Bezahlen.",
-    "paymentUnavailable": "Die Zahlung kann gerade nicht gestartet werden. Bitte versuche es in ein paar Minuten erneut."
+    "paymentUnavailable": "Die Zahlung kann gerade nicht gestartet werden. Bitte versuche es in ein paar Minuten erneut.",
+    "offerLine": "Angebot · mindestens haltbar bis {date}"
   },
   "Checkout": {
     "credit": "Guthaben",
@@ -438,7 +439,8 @@
     "cancelledTitle": "Deine Bestellung ist ausverkauft",
     "cancelledText": "Was du bestellt hast, war während des Bezahlens ausverkauft. Wir haben dir den gesamten Betrag über dasselbe Zahlungsmittel zurückerstattet.",
     "partlyRefunded": "Ein Artikel war während des Bezahlens ausverkauft: Wir haben dir den Betrag zurückerstattet. Die Details stehen in der E-Mail.",
-    "legalNotice": "Mit der Zahlung akzeptierst du unsere <terms>AGB</terms>. So gehen wir mit deinen Daten um: <privacy>Datenschutzerklärung</privacy>."
+    "legalNotice": "Mit der Zahlung akzeptierst du unsere <terms>AGB</terms>. So gehen wir mit deinen Daten um: <privacy>Datenschutzerklärung</privacy>.",
+    "offerLine": "Angebot · mindestens haltbar bis {date}"
   },
   "AllProducts": {
     "title": "Alle Produkte",
@@ -455,7 +457,9 @@
     "intro": "Produkte aus Chargen, die bald ablaufen, zu einem besseren Preis. Bei jedem steht das Ablaufdatum.",
     "listLabel": "Produkte im Angebot",
     "bestBefore": "Mindestens haltbar bis {date}",
-    "units": "Stück im Angebot: {count}"
+    "units": "Stück im Angebot: {count}",
+    "add": "In den Warenkorb",
+    "addLabel": "In den Warenkorb: {name}, im Angebot"
   },
   "Error": {
     "title": "Etwas ist schiefgelaufen",
