@@ -11,7 +11,11 @@ const hasTestAdmin =
   Boolean(process.env.SEED_ADMIN_EMAIL && process.env.SEED_ADMIN_PASSWORD);
 
 test.describe("admin panel", () => {
-  const loginButton = (page: Page) => page.getByRole("button", { name: "Iniciar sesión" });
+  // The server HTML paints the button disabled (grey); hydration enables it, which starts Payload's
+  // colour transition. Ready means enabled: an audit of the visible but still disabled button
+  // could run mid-transition, when WebKit hydrates late, and report a false contrast failure.
+  const loginButton = (page: Page) =>
+    page.getByRole("button", { name: "Iniciar sesión", disabled: false });
 
   test("CA-4: /admin asks to sign in, in Spanish, with no axe violations", async ({ page }) => {
     await visit(page, "/admin", { ready: loginButton });
