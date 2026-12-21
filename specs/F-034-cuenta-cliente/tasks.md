@@ -18,4 +18,4 @@
 ## Cuando existan
 - [ ] CA-6 reservas y avisos (F-060, F-063)
 - [x] CA-12 pagos pendientes (hecho en F-042 fase 2, plan D-15)
-- [ ] CA-13 saldo a favor (F-045)
+- [x] CA-13 saldo a favor (hecho en F-045, «Mi cuenta» muestra el saldo y sus movimientos)
