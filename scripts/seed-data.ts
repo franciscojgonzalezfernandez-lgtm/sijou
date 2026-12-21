@@ -20,6 +20,9 @@ export const SEED_ORDER_TOKEN = "sample-order-token-only-for-test-data-0001";
  */
 export const SEED_EXCHANGE_ORDER_NUMBER = "SJ-0000-000002";
 
+/** F-042: a paid order, not shipped yet, for the order-edit E2E test. Never seeded in production. */
+export const SEED_EDIT_ORDER_NUMBER = "SJ-0000-000003";
+
 export const seedProduct = {
   slug: { es: "crema-facial-de-lavanda", en: "lavender-face-cream", de: "lavendel-gesichtscreme" },
   name: { es: "Crema facial de lavanda", en: "Lavender face cream", de: "Lavendel-Gesichtscreme" },

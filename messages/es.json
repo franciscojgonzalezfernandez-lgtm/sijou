@@ -572,7 +572,18 @@
     "restockOnce": "Este aviso solo se envía una vez. Si se vuelve a agotar, puedes pedir otro aviso en la ficha del producto.",
     "restockFooterWhy": "Recibes este email porque pediste que te avisáramos cuando volviera este producto.",
     "refundCreditIntro": "Hemos devuelto {amount} del pedido {number} a tu saldo a favor. Ya puedes usarlo en tu próxima compra.",
-    "refundCreditPart": "De ello, {credit} vuelve a tu saldo a favor, porque lo pagaste con saldo; ya puedes usarlo en tu próxima compra. El resto vuelve al medio de pago que usaste."
+    "refundCreditPart": "De ello, {credit} vuelve a tu saldo a favor, porque lo pagaste con saldo; ya puedes usarlo en tu próxima compra. El resto vuelve al medio de pago que usaste.",
+    "editSubject": "Hemos actualizado tu pedido {number}",
+    "editHeading": "Tu pedido ha cambiado",
+    "editIntro": "Hemos hecho los cambios en tu pedido {number}. Así queda ahora.",
+    "editAddress": "La dirección de envío ha cambiado.",
+    "editRemoved": "Quitado",
+    "editAdded": "Añadido",
+    "editLines": "Tu pedido ahora",
+    "editShipping": "Envío",
+    "editTotal": "Total",
+    "editCredit": "La diferencia, {amount}, ya está en tu saldo a favor para tu próxima compra.",
+    "editCard": "Te devolvemos {amount} al medio de pago que usaste. Llegará a tu cuenta en 5 a 10 días hábiles, según tu banco."
   },
   "PackingSlip": {
     "title": "Albarán",

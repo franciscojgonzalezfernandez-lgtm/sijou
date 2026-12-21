@@ -24,6 +24,7 @@ import {
 } from "@/domain/orders/management";
 
 import { ExchangePanel, type ExchangeOrder } from "./ExchangePanel";
+import { EditPanel, type EditOrder } from "./EditPanel";
 import { RefundPanel, type RefundOrder } from "./RefundPanel";
 
 interface Line {
@@ -84,6 +85,7 @@ interface Order {
   exchanges?: ExchangeOrder["exchanges"];
   refundStatus?: string | null;
   refunds?: RefundOrder["refunds"];
+  edits?: EditOrder["edits"];
 }
 
 /** F-041 CA-6: an email of this order, as `GET /orders/:id/emails` lists it. */
@@ -604,6 +606,8 @@ export const OrderPanel: UIFieldClientComponent = () => {
           </div>
         </div>
       )}
+
+      <EditPanel order={order} api={api} busy={busy} errors={errors} act={act} />
 
       <ExchangePanel order={order} busy={busy} errors={errors} act={act} />
 
