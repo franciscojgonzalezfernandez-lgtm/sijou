@@ -180,6 +180,33 @@ test.describe("F-023 search", () => {
       await expect(page).toHaveURL(new RegExp(`/es/productos/${lavender.slug.es}$`));
     });
 
+    await test.step("CA-5: text typed before the field hydrates gets suggestions too", async () => {
+      await visit(page, "/es/buscar");
+      // Hold the script of the field itself, so the page and its streamed parts are there but the
+      // field is typed into before React hydrates it, as on a slow phone (and WebKit in CI).
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route("**/_next/static/chunks/**", async (route) => {
+        const response = await route.fetch();
+        const body = await response.text();
+        if (body.includes("/api/search/suggest")) await held;
+        await route.fulfill({ response, body });
+      });
+      const box = page.getByRole("main").getByRole("combobox", { name: "Buscar en la tienda" });
+      await box.fill(`gel ${w}`);
+      await box.press("Enter");
+      await page.waitForURL(/\/es\/buscar\?q=gel/, { waitUntil: "commit" });
+      // The streamed field, filled in with the query, has replaced the shell's empty one.
+      await expect(box).toHaveValue(`gel ${w}`);
+      await box.fill(`lavanda ${w}`);
+      release();
+      await page.waitForLoadState("load");
+      await page.unroute("**/_next/static/chunks/**");
+      await expect(
+        page.getByRole("listbox", { name: "Sugerencias" }).getByRole("option").first(),
+      ).toHaveText(lavender.name.es);
+    });
+
     await test.step("CA-7: suggestions answer in under 300 ms (p95)", async () => {
       const url = `/api/search/suggest?locale=es&q=${encodeURIComponent(`lav ${w}`)}`;
       await request.get(url); // Warm: the first call builds the index.
