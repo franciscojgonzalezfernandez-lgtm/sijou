@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AUDITED_ENTITIES } from "@/domain/audit/entities";
+import { AUDITED_ENTITIES, SERVER_AUDITED } from "@/domain/audit/entities";
 import { Announcement } from "@/globals/Announcement";
 import { Home } from "@/globals/Home";
 import { Settings } from "@/globals/Settings";
@@ -46,7 +46,9 @@ describe("audited entities (F-018 CA-3)", () => {
       "posts",
       "post-topics",
     ]);
-    expect([...auditedEntities].sort()).toEqual(Object.keys(AUDITED_ENTITIES).sort());
+    expect([...auditedEntities, ...SERVER_AUDITED].sort()).toEqual(
+      Object.keys(AUDITED_ENTITIES).sort(),
+    );
     const entity = AuditLog.fields
       .flatMap((field) => ("fields" in field ? field.fields : [field]))
       .find((field) => "name" in field && field.name === "entity");

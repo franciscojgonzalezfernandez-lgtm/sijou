@@ -111,6 +111,15 @@ describe("refundParts (D-14)", () => {
     });
   });
 
+  it("F-042 D-5: counts what edits gave back, which lowered the total", () => {
+    // An edit took 10 off and gave it as credit: the order is worth 40, Stripe still charged 30.
+    const edited = { ...order, total: 4000, editCredit: 1000 };
+    expect(refundParts(edited, 4000)).toEqual({ money: 3000, credit: 1000 });
+    // Given back to the card instead: 20 are left on the card.
+    const toCard = { ...order, total: 4000, editCard: 1000 };
+    expect(refundParts(toCard, 4000)).toEqual({ money: 2000, credit: 2000 });
+  });
+
   it("is all card for an order without credit", () => {
     const plain = { total: 5000, credit: 0, refunded: 1000, creditTaken: 0, creditBack: 0 };
     expect(refundParts(plain, 4000)).toEqual({ money: 4000, credit: 0 });
