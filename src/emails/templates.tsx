@@ -546,8 +546,14 @@ function refundEmail({ locale, settings, data }: TemplateContext): ComposedEmail
       ? [{ name, quantity }]
       : [];
   });
+  // F-045 D-15: what went back as store credit is there at once; the rest goes to the card.
+  const creditPart = typeof data.credit === "number" ? data.credit : 0;
+  const allCredit =
+    creditPart > 0 && creditPart >= (typeof data.amount === "number" ? data.amount : 0);
   const subject = t("refundSubject", { amount, number });
-  const intro = t("refundIntro", { amount, number });
+  const intro = allCredit
+    ? t("refundCreditIntro", { amount, number })
+    : t("refundIntro", { amount, number });
   return {
     subject,
     element: (
@@ -562,6 +568,11 @@ function refundEmail({ locale, settings, data }: TemplateContext): ComposedEmail
           {t("refundHeading")}
         </Heading>
         <Text style={paragraph}>{intro}</Text>
+        {creditPart > 0 && !allCredit && (
+          <Text style={paragraph}>
+            {t("refundCreditPart", { credit: chf(creditPart, locale) })}
+          </Text>
+        )}
         {data.whole === true && <Text style={paragraph}>{t("refundWhole")}</Text>}
         {lines.length > 0 && (
           <>
@@ -573,7 +584,7 @@ function refundEmail({ locale, settings, data }: TemplateContext): ComposedEmail
             ))}
           </>
         )}
-        <Text style={{ ...paragraph, marginTop: "16px" }}>{t("refundTiming")}</Text>
+        {!allCredit && <Text style={{ ...paragraph, marginTop: "16px" }}>{t("refundTiming")}</Text>}
         <Text style={paragraph}>{t("refundQuestions")}</Text>
         <MyOrdersLink
           url={webUrl(data.myOrdersUrl) ?? undefined}
