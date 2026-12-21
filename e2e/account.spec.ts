@@ -308,6 +308,8 @@ test.describe("F-007 customer accounts", () => {
   test("F-034 CA-3: the heart saves a product to the wishlist, which the account lists", async ({
     page,
   }) => {
+    // The seed product only exists on previews and in CI, as the sample article of the blog.
+    test.skip(process.env.DEPLOY_ENV === "Production", "needs the seeded sample product");
     const heart = page.getByRole("button", {
       name: `Save ${seedProduct.name.en} to your wishlist`,
     });
