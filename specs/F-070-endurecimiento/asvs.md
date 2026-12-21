@@ -21,8 +21,8 @@
 | H-8 | La exportación CSV filtraba con el `where` del navegador saltándose los permisos: se podía adivinar el token secreto de «Mis pedidos» carácter a carácter | Baja | 4.1.3 | ✅ La consulta va con los permisos de la administradora: un campo que nadie puede leer no se puede filtrar (`src/lib/order-management.ts`), con prueba de integración |
 | H-9 | Las cachés de la búsqueda se indexaban por el texto tal cual: miles de variantes de una consulta llenaban la caché | Baja | 11.1.4 | ✅ La clave es el conjunto de palabras normalizadas (`searchKey`), con prueba unitaria |
 | H-10 | HSTS dependía de Vercel | Info | 14.4.5 | ✅ `Strict-Transport-Security` en `next.config.ts`, con E2E |
-| H-11 | Contraseña de cliente de 1 carácter (decisión CA-4 de F-007) y sin comprobación de contraseñas filtradas | Baja | 2.1.1, 2.1.7 | ❓ Decisión del responsable: la spec de F-007 lo pidió así. Mitigado por el límite de 5 intentos en 15 minutos por cuenta y por IP |
-| H-12 | Registro previo de una dirección ajena: quien registra `victima@…` con su contraseña y espera a que la víctima pulse «Confirmar» entra en su cuenta y ve sus pedidos como invitada | Baja-media | 2.5.x | ❓ Decisión del responsable (cambia el flujo de CA-2 de F-007). Opciones: pedir la contraseña después de verificar, o borrar la contraseña al verificar y mandar al cambio de contraseña |
+| H-11 | Contraseña de cliente de 1 carácter (decisión CA-4 de F-007) y sin comprobación de contraseñas filtradas | Baja | 2.1.1, 2.1.7 | ✅ Decidido por el responsable (21-12-2026): 12 caracteres como mínimo en toda contraseña nueva (F-007 CA-4 cambiado); las anteriores siguen sirviendo para entrar. La comprobación de contraseñas filtradas (2.1.7) queda fuera: obliga a llamar a un servicio externo en cada registro |
+| H-12 | Registro previo de una dirección ajena: quien registra `victima@…` con su contraseña y espera a que la víctima pulse «Confirmar» entra en su cuenta y ve sus pedidos como invitada | Baja-media | 2.5.x | ✅ Decidido por el responsable (21-12-2026): el registro solo pide nombre y email; la cuenta se crea, verificada, al elegir la contraseña desde el enlace (F-007 CA-2 cambiado, `src/lib/auth/sign-up.ts`). Una cuenta sin confirmar que hubiera en la dirección se sustituye. Con prueba de integración del ataque |
 | H-13 | Cualquiera puede bloquear 15 minutos la entrada de una clienta con 5 contraseñas malas | Baja | 2.2.1 | Aceptado: ASVS lo admite; el bloqueo es corto y no revela nada |
 
 ## Comprobado sin hallazgos
@@ -41,4 +41,3 @@
 
 ## Pendiente para cerrar CA-3 y CA-9
 - CA-1 (H-4) y la revisión del checkout, los webhooks de Stripe, los reembolsos y el saldo a favor con la sesión de pagos.
-- Decisiones H-11 y H-12.

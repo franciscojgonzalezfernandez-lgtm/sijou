@@ -6,15 +6,15 @@ import { ATTEMPT_LIMIT } from "@/domain/auth/auth";
 import { type Cart, parseCart, serializeCart } from "@/domain/cart/cart";
 import config from "@/payload.config";
 
+import { getAuth } from "./auth/server";
 import {
   type AccountState,
+  createAccount,
   requestReset,
-  resendVerification,
   resetPassword,
   signIn,
   signOut,
   signUp,
-  verifyEmail,
 } from "./account-actions";
 
 /** The request: its IP and the cookies the actions read and write. */
@@ -92,14 +92,19 @@ const sessionCookie = () => [...request.jar.keys()].find((name) => name.endsWith
 
 /** A verified account, signed out, ready to sign in with. */
 async function verifiedAccount(name: string, password: string, locale = "es") {
-  expect(await signUp(idle, form({ locale, name: "Ana", email: email(name), password }))).toEqual({
+  expect(await signUp(idle, form({ locale, name: "Ana", email: email(name) }))).toEqual({
     status: "sent",
   });
-  const [verify] = await emailsTo(email(name));
-  await verifyEmail(idle, form({ locale, token: tokenOf(verify?.data?.url) ?? "" }));
+  const verify = (await emailsTo(email(name))).findLast((row) => row.template === "account-verify");
+  await createAccount(idle, form({ locale, token: tokenOf(verify?.data?.url) ?? "", password }));
+  // Creating the account signs in; the tests start signed out.
+  await signOut(form({}));
   request.jar.clear();
   request.redirects.length = 0;
 }
+
+/** Passwords of the tests: 12 characters or more (CA-4, F-070 H-11). */
+const pass = (word: string) => `${word}-password`;
 
 beforeAll(async () => {
   payload = await getPayload({ config });
@@ -118,64 +123,93 @@ afterAll(async () => {
 });
 
 describe("customer accounts (F-007)", () => {
-  it("CA-2, CA-4: a sign-up queues a verification link in the active language and waits for it", async () => {
-    expect(
-      await signUp(idle, form({ locale: "de", name: "", email: email("new"), password: "a" })),
-    ).toEqual({ status: "sent" });
+  it("CA-2 (H-12): signing up sends a link; the account is created from it, with its password", async () => {
+    expect(await signUp(idle, form({ locale: "de", name: "", email: email("new") }))).toEqual({
+      status: "sent",
+    });
     const [verify, ...rest] = await emailsTo(email("new"));
     expect(rest).toEqual([]);
     expect(verify).toMatchObject({ template: "account-verify", locale: "de", sensitive: true });
     expect(verify?.data?.url).toMatch(/\/de\/konto\/bestaetigen\?token=/);
+    // No account until the link is used: nothing for anyone to sign in to.
+    const users = async () =>
+      (
+        await payload.db.drizzle.execute<{ verified: boolean; password: string }>(
+          sql`SELECT u.email_verified AS verified, a.password FROM auth_user u
+              JOIN auth_account a ON a.user_id = u.id WHERE u.email = ${email("new")}`,
+        )
+      ).rows;
+    expect(await users()).toEqual([]);
 
-    const { rows } = await payload.db.drizzle.execute<{ verified: boolean; password: string }>(
-      sql`SELECT u.email_verified AS verified, a.password FROM auth_user u
-          JOIN auth_account a ON a.user_id = u.id WHERE u.email = ${email("new")}`,
-    );
-    expect(rows[0]?.verified).toBe(false);
-    // CA-4: a one-letter password is accepted, and stored as a hash.
-    expect(rows[0]?.password).not.toBe("a");
-    expect(rows[0]?.password.length).toBeGreaterThan(20);
-
-    expect(await signIn(idle, form({ email: email("new"), password: "a" }))).toEqual({
-      status: "unverified",
+    const token = tokenOf(verify?.data?.url) ?? "";
+    // CA-4 (H-11): a short password is refused, and the link still works afterwards.
+    expect(await createAccount(idle, form({ locale: "de", token, password: "short" }))).toEqual({
+      status: "invalid",
+      errors: { password: "tooShort" },
     });
-    expect(sessionCookie()).toBeUndefined();
-
-    await verifyEmail(idle, form({ locale: "de", token: tokenOf(verify?.data?.url) ?? "" }));
+    await createAccount(idle, form({ locale: "de", token, password: pass("new") }));
     expect(request.redirects).toEqual(["/de/konto?verified=1"]);
-    const { rows: after } = await payload.db.drizzle.execute<{ verified: boolean }>(
-      sql`SELECT email_verified AS verified FROM auth_user WHERE email = ${email("new")}`,
-    );
-    expect(after[0]?.verified).toBe(true);
-  });
+    expect(sessionCookie()).toBeDefined();
+    const [created] = await users();
+    expect(created?.verified).toBe(true);
+    // Stored as a hash.
+    expect(created?.password).not.toBe(pass("new"));
+    expect(created?.password.length).toBeGreaterThan(20);
 
-  it("edge case: a broken link is refused and a new one can be asked for", async () => {
-    expect(await verifyEmail(idle, form({ token: "not-a-token" }))).toEqual({
+    // The link works once.
+    expect(await createAccount(idle, form({ token, password: pass("again") }))).toEqual({
       status: "expired",
     });
-    expect(await resendVerification(idle, form({ email: email("nobody") }))).toEqual({
-      status: "sent",
-    });
-    expect(await emailsTo(email("nobody"))).toEqual([]);
-  });
-
-  it("D-6: signing up with a known email answers the same and warns the owner", async () => {
-    await verifiedAccount("known", "first");
-    expect(
-      await signUp(idle, form({ name: "Eve", email: email("known"), password: "other" })),
-    ).toEqual({ status: "sent" });
-    expect((await emailsTo(email("known"))).map((row) => row.template)).toEqual([
-      "account-verify",
-      "account-exists",
-    ]);
-    // The owner's password did not change.
-    expect(await signIn(idle, form({ email: email("known"), password: "other" }))).toEqual({
+    request.jar.clear();
+    expect(await signIn(idle, form({ email: email("new"), password: pass("again") }))).toEqual({
       status: "wrong",
     });
   });
 
+  it("H-12: an account someone else left unconfirmed on the address is replaced", async () => {
+    // The old flow (or a direct call) created it with the attacker's password, unconfirmed.
+    const auth = await getAuth();
+    await auth.api.signUpEmail({
+      body: { email: email("victim"), password: pass("attacker"), name: "Eve" },
+    });
+    await verifiedAccount("victim", pass("owner"));
+    expect(
+      await signIn(idle, form({ email: email("victim"), password: pass("attacker") })),
+    ).toEqual({ status: "wrong" });
+    await signIn(idle, form({ email: email("victim"), password: pass("owner") }));
+    expect(sessionCookie()).toBeDefined();
+    const { rows } = await payload.db.drizzle.execute<{ count: number }>(
+      sql`SELECT count(*)::int AS count FROM auth_user WHERE email = ${email("victim")}`,
+    );
+    expect(rows[0]?.count).toBe(1);
+  });
+
+  it("edge case: a broken or used link is refused and a new one can be asked for", async () => {
+    expect(
+      await createAccount(idle, form({ token: "not-a-token", password: pass("broken-link") })),
+    ).toEqual({
+      status: "expired",
+    });
+    expect(
+      await createAccount(idle, form({ token: "A".repeat(43), password: pass("broken-link") })),
+    ).toEqual({ status: "expired" });
+    expect(await signUp(idle, form({ email: email("again") }))).toEqual({ status: "sent" });
+    expect((await emailsTo(email("again"))).map((row) => row.template)).toEqual(["account-verify"]);
+  });
+
+  it("D-6: signing up with a known email answers the same and warns the owner", async () => {
+    await verifiedAccount("known", pass("first"));
+    expect(await signUp(idle, form({ name: "Eve", email: email("known") }))).toEqual({
+      status: "sent",
+    });
+    expect((await emailsTo(email("known"))).map((row) => row.template)).toEqual([
+      "account-verify",
+      "account-exists",
+    ]);
+  });
+
   it("CA-1, CA-9, D-9: signing in opens a session and joins the guest cart to the account's", async () => {
-    await verifiedAccount("cart", "secret");
+    await verifiedAccount("cart", pass("secret"));
     const { rows } = await payload.db.drizzle.execute<{ id: string }>(
       sql`SELECT id FROM auth_user WHERE email = ${email("cart")}`,
     );
@@ -198,7 +232,10 @@ describe("customer accounts (F-007)", () => {
       ),
     );
 
-    await signIn(idle, form({ email: email("cart"), password: "secret", next: "/es/carrito" }));
+    await signIn(
+      idle,
+      form({ email: email("cart"), password: pass("secret"), next: "/es/carrito" }),
+    );
     expect(request.redirects).toEqual(["/es/carrito"]);
     expect(sessionCookie()).toBeDefined();
     const merged = parseCart(request.jar.get("cart"));
@@ -227,8 +264,8 @@ describe("customer accounts (F-007)", () => {
   });
 
   it("a session keeps no IP address or browser in clear (constitution VI)", async () => {
-    await verifiedAccount("privacy", "secret");
-    await signIn(idle, form({ email: email("privacy"), password: "secret" }));
+    await verifiedAccount("privacy", pass("secret"));
+    await signIn(idle, form({ email: email("privacy"), password: pass("secret") }));
     const { rows } = await payload.db.drizzle.execute<{ ip: string | null; agent: string | null }>(
       sql`SELECT s.ip_address AS ip, s.user_agent AS agent FROM auth_session s
           JOIN auth_user u ON u.id = s.user_id WHERE u.email = ${email("privacy")}`,
@@ -237,7 +274,7 @@ describe("customer accounts (F-007)", () => {
   });
 
   it("CA-5: after 5 failures in 15 minutes the account is locked, whatever the IP", async () => {
-    await verifiedAccount("locked", "right");
+    await verifiedAccount("locked", pass("right"));
     for (let attempt = 0; attempt < ATTEMPT_LIMIT; attempt += 1) {
       request.ip = `${tag}-ip-${attempt}`;
       expect(await signIn(idle, form({ email: email("locked"), password: "wrong" }))).toEqual({
@@ -245,7 +282,7 @@ describe("customer accounts (F-007)", () => {
       });
     }
     request.ip = `${tag}-ip-fresh`;
-    expect(await signIn(idle, form({ email: email("locked"), password: "right" }))).toEqual({
+    expect(await signIn(idle, form({ email: email("locked"), password: pass("right") }))).toEqual({
       status: "limited",
     });
     const { rows } = await payload.db.drizzle.execute<{ count: number }>(
@@ -268,9 +305,9 @@ describe("customer accounts (F-007)", () => {
   it("F-070 CA-2: sign-ups and emails to one address are limited, whatever the IP", async () => {
     for (let attempt = 0; attempt < ATTEMPT_LIMIT; attempt += 1) {
       request.ip = `${tag}-flood-${attempt}`;
-      expect(
-        await signUp(idle, form({ name: "Eve", email: email("flooded"), password: "p" })),
-      ).toEqual({ status: "sent" });
+      expect(await signUp(idle, form({ name: "Eve", email: email("flooded") }))).toEqual({
+        status: "sent",
+      });
     }
     request.ip = `${tag}-flood-fresh`;
     expect(
@@ -279,16 +316,16 @@ describe("customer accounts (F-007)", () => {
     expect(await requestReset(idle, form({ email: email("flooded") }))).toEqual({
       status: "limited",
     });
-    // One verification email, then «you already have an account» for each repeat.
+    // One link per allowed attempt, none past the limit.
     expect(await emailsTo(email("flooded"))).toHaveLength(ATTEMPT_LIMIT);
     // Another address from that IP still works: the limit is per address and per IP.
-    expect(await signUp(idle, form({ name: "Ana", email: email("other"), password: "p" }))).toEqual(
-      { status: "sent" },
-    );
+    expect(await signUp(idle, form({ name: "Ana", email: email("other") }))).toEqual({
+      status: "sent",
+    });
   });
 
   it("CA-3, D-5: a reset link works once, for an hour, and closes every session", async () => {
-    await verifiedAccount("reset", "old");
+    await verifiedAccount("reset", pass("old"));
     expect(await requestReset(idle, form({ email: email("reset") }))).toEqual({ status: "sent" });
     expect(await requestReset(idle, form({ email: email("nobody-reset") }))).toEqual({
       status: "sent",
@@ -299,16 +336,16 @@ describe("customer accounts (F-007)", () => {
     expect(reset?.data?.url).toMatch(/\/es\/cuenta\/nueva-contrasena\?token=/);
     const token = tokenOf(reset?.data?.url) ?? "";
 
-    expect(await resetPassword(idle, form({ token, password: "new" }))).toEqual({
+    expect(await resetPassword(idle, form({ token, password: pass("new") }))).toEqual({
       status: "done",
     });
-    expect(await resetPassword(idle, form({ token, password: "again" }))).toEqual({
+    expect(await resetPassword(idle, form({ token, password: pass("again") }))).toEqual({
       status: "expired",
     });
-    expect(await signIn(idle, form({ email: email("reset"), password: "old" }))).toEqual({
+    expect(await signIn(idle, form({ email: email("reset"), password: pass("old") }))).toEqual({
       status: "wrong",
     });
-    await signIn(idle, form({ email: email("reset"), password: "new" }));
+    await signIn(idle, form({ email: email("reset"), password: pass("new") }));
     expect(sessionCookie()).toBeDefined();
 
     // An hour later the link is dead.
@@ -320,7 +357,7 @@ describe("customer accounts (F-007)", () => {
       sql`UPDATE auth_verification SET expires_at = now() - interval '1 minute'
           WHERE identifier = ${`reset-password:${lateToken}`}`,
     );
-    expect(await resetPassword(idle, form({ token: lateToken, password: "late" }))).toEqual({
+    expect(await resetPassword(idle, form({ token: lateToken, password: pass("late") }))).toEqual({
       status: "expired",
     });
   });

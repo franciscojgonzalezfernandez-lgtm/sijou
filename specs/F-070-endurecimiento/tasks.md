@@ -8,7 +8,7 @@
 - [x] CA-3 y CA-9: revisión ASVS nivel 1 y análisis asistido por IA de todo lo que no son pagos ([asvs.md](./asvs.md))
 - [x] Arreglos H-1 a H-3 y H-5 a H-10, con sus pruebas
 - [x] CA-2 búsqueda (D-3)
-- [ ] Decisiones del responsable: H-11 (contraseña mínima de clientes) y H-12 (registro previo)
+- [x] H-11 (12 caracteres) y H-12 (contraseña después de verificar), decididos por el responsable el 21-12-2026
 
 ## Fase 2 (al cerrar los pagos)
 - [ ] CA-1 CSP con nonces (medir Lighthouse antes)
