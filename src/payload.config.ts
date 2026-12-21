@@ -15,6 +15,7 @@ import { Posts } from "./collections/Posts";
 import { PostTopics } from "./collections/PostTopics";
 import { Lots } from "./collections/Lots";
 import { StockMovements } from "./collections/StockMovements";
+import { CreditMovements } from "./collections/CreditMovements";
 import { DiscountCodes, DiscountCodeUses } from "./collections/DiscountCodes";
 import { Emails } from "./collections/Emails";
 import { Orders } from "./collections/Orders";
@@ -70,6 +71,7 @@ export default buildConfig({
     Variants,
     Lots,
     StockMovements,
+    CreditMovements,
     Categories,
     ProductCollections,
     Promotions,
