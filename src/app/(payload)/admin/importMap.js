@@ -34,6 +34,8 @@ import { VariantValueSelect as VariantValueSelect_905ca4022f8a41e2e8250787b5b1bd
 import { StockPanel as StockPanel_75c753e6ff40ec490beedc39f4ee815a } from '../../../components/admin/StockPanel'
 import { StockCell as StockCell_880f3b00a5215345be06b6fdb1c9b7fe } from '../../../components/admin/StockCell'
 import { ZurichDay as ZurichDay_7e4aeb6908e4c6dea5fd76e92f0a420c } from '../../../components/admin/ZurichDay'
+import { MoneyCell as MoneyCell_3dfc0f7b84281e0b148b7a6aac00bfe2 } from '../../../components/admin/MoneyCell'
+import { CreditAdjust as CreditAdjust_a03e4948b551d0fa4f523ca7c801e35c } from '../../../components/admin/CreditAdjust'
 import { DeleteImpact as DeleteImpact_0ee5050373c51326073e1af284aa9d47 } from '../../../components/admin/DeleteImpact'
 import { ZurichDateTime as ZurichDateTime_3d0a63cd69af695e1558d7d08bb4b75d } from '../../../components/admin/ZurichDateTime'
 import { OrderedRelationship as OrderedRelationship_d89adb9e560369d8202538ba8b7507a7 } from '../../../components/admin/OrderedRelationship'
@@ -43,7 +45,6 @@ import { AuditFilters as AuditFilters_4719d239e8fcc827d06b50e19fe4325a } from '.
 import { EmailPreview as EmailPreview_907a8f7f4d65452e61b9de85ba4d46b0 } from '../../../components/admin/EmailPreview'
 import { TestEmailButton as TestEmailButton_d43a103d2165ff81486e25a24fa1511a } from '../../../components/admin/TestEmailButton'
 import { OrderPanel as OrderPanel_8b28ebe98fbe82a3f57b5b26e67e2be2 } from '../../../components/admin/OrderPanel'
-import { MoneyCell as MoneyCell_3dfc0f7b84281e0b148b7a6aac00bfe2 } from '../../../components/admin/MoneyCell'
 import { OrderFilters as OrderFilters_f95df0484071f85a6ff4df228fc18008 } from '../../../components/admin/OrderFilters'
 import { CountryPicker as CountryPicker_c46acd7d756b5bf739d9138d687a4b29 } from '../../../components/admin/CountryPicker'
 import { ZoneRowLabel as ZoneRowLabel_add39a7e492a2c8b7f097d851b299a3f } from '../../../components/admin/ZoneRowLabel'
@@ -89,6 +90,8 @@ export const importMap = {
   "/components/admin/StockPanel#StockPanel": StockPanel_75c753e6ff40ec490beedc39f4ee815a,
   "/components/admin/StockCell#StockCell": StockCell_880f3b00a5215345be06b6fdb1c9b7fe,
   "/components/admin/ZurichDay#ZurichDay": ZurichDay_7e4aeb6908e4c6dea5fd76e92f0a420c,
+  "/components/admin/MoneyCell#MoneyCell": MoneyCell_3dfc0f7b84281e0b148b7a6aac00bfe2,
+  "/components/admin/CreditAdjust#CreditAdjust": CreditAdjust_a03e4948b551d0fa4f523ca7c801e35c,
   "/components/admin/DeleteImpact#DeleteImpact": DeleteImpact_0ee5050373c51326073e1af284aa9d47,
   "/components/admin/ZurichDateTime#ZurichDateTime": ZurichDateTime_3d0a63cd69af695e1558d7d08bb4b75d,
   "/components/admin/OrderedRelationship#OrderedRelationship": OrderedRelationship_d89adb9e560369d8202538ba8b7507a7,
@@ -98,7 +101,6 @@ export const importMap = {
   "/components/admin/EmailPreview#EmailPreview": EmailPreview_907a8f7f4d65452e61b9de85ba4d46b0,
   "/components/admin/TestEmailButton#TestEmailButton": TestEmailButton_d43a103d2165ff81486e25a24fa1511a,
   "/components/admin/OrderPanel#OrderPanel": OrderPanel_8b28ebe98fbe82a3f57b5b26e67e2be2,
-  "/components/admin/MoneyCell#MoneyCell": MoneyCell_3dfc0f7b84281e0b148b7a6aac00bfe2,
   "/components/admin/OrderFilters#OrderFilters": OrderFilters_f95df0484071f85a6ff4df228fc18008,
   "/components/admin/CountryPicker#CountryPicker": CountryPicker_c46acd7d756b5bf739d9138d687a4b29,
   "/components/admin/ZoneRowLabel#ZoneRowLabel": ZoneRowLabel_add39a7e492a2c8b7f097d851b299a3f,
