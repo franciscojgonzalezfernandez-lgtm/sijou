@@ -52,6 +52,10 @@ test.describe("admin panel", () => {
       expect(headers["x-frame-options"], path).toBe("SAMEORIGIN");
       expect(headers["permissions-policy"], path).toContain("camera=()");
       expect(headers["content-security-policy"], path).toContain("frame-ancestors 'self'");
+      // F-070 CA-1, plan D-5: the list of origins, reported but not enforced yet.
+      expect(headers["content-security-policy-report-only"], path).toContain(
+        "script-src 'self' 'unsafe-inline' https://*.stripe.com",
+      );
     }
   });
 
