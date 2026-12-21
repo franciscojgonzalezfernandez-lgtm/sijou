@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
   SEED_CUSTOMER_EMAIL,
@@ -172,10 +172,10 @@ test.describe("F-007 customer accounts", () => {
 
       // CA-5: the language of the emails.
       await page.getByRole("main").getByLabel("Language", { exact: true }).selectOption("de");
-      await page.getByRole("main").getByRole("button", { name: "Save" }).click();
-      await expect(page.getByText("Saved.")).toBeVisible();
+      await page.getByRole("main").getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
       await page.getByRole("main").getByLabel("Language", { exact: true }).selectOption("en");
-      await page.getByRole("main").getByRole("button", { name: "Save" }).click();
+      await page.getByRole("main").getByRole("button", { name: "Save", exact: true }).click();
 
       // CA-7: the export, only with the session.
       const exported = await page.request.get("/api/account/export");
@@ -198,6 +198,92 @@ test.describe("F-007 customer accounts", () => {
       await page.getByRole("button", { name: "Sign out" }).click();
       await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
       expect((await page.request.get("/api/account/export")).status()).toBe(401);
+    });
+  });
+
+  test("F-034 CA-2: the account adds, edits, chooses the default and deletes addresses", async ({
+    page,
+  }) => {
+    test.skip(!hasTestCustomer, "Needs the seeded test customer (previews and CI only)");
+    await withLock("seed-customer", async () => {
+      await visit(page, "/en/account");
+      await signIn(page, SEED_CUSTOMER_EMAIL, password);
+      const section = page.getByRole("region", { name: "My addresses" });
+      await expect(section).toBeVisible();
+      // Start from no addresses, whatever an earlier run left.
+      const saved = section.locator("[data-address]");
+      for (let left = await saved.count(); left > 0; left -= 1) {
+        await saved
+          .first()
+          .getByRole("button", { name: /^Delete/ })
+          .click();
+        await expect(saved).toHaveCount(left - 1);
+      }
+      await expect(section.getByText("You have not saved any address yet.")).toBeVisible();
+
+      // An incomplete address: every wrong field is named and described.
+      const add = section.getByRole("region", { name: "Add an address" });
+      await add.getByRole("button", { name: "Save address" }).click();
+      await expect(add.getByRole("alert")).toContainText("Please check 5 fields:");
+      await expect(add.getByLabel("Full name")).toBeFocused();
+      await expect(add.getByLabel("Full name")).toHaveAccessibleDescription(
+        "This field is required.",
+      );
+      await expectAccessible(page);
+
+      const fill = async (where: Locator, line1: string) => {
+        await where.getByLabel("Full name").fill("Ana Muster");
+        await where.getByLabel("Street and number").fill(line1);
+        await where.getByLabel("Postcode").fill("3000");
+        await where.getByLabel("City").fill("Bern");
+        await where.getByLabel("Country").selectOption("CH");
+        await where.getByRole("button", { name: "Save address" }).click();
+      };
+      await fill(add, "Bahnhofweg 9");
+      await expect(saved).toHaveCount(1);
+      await expect(saved.first()).toContainText("Default");
+      await expect(saved.first()).toContainText("Switzerland");
+
+      // A second one, then made the default.
+      await expect(add.getByRole("status")).toHaveText("Address saved.");
+      await expect(add.getByLabel("Full name")).toHaveValue("");
+      await fill(add, "Marktgasse 1");
+      await expect(saved).toHaveCount(2);
+      await section.getByRole("button", { name: /^Use as default/ }).click();
+      await expect(saved.first()).toContainText("Marktgasse 1");
+      await expect(saved.first()).toContainText("Default");
+
+      // Edited in place.
+      const first = saved.first();
+      await first.locator("summary").click();
+      await first.getByLabel("City").fill("Thun");
+      await first.getByRole("button", { name: "Save address" }).click();
+      await expect(first.getByRole("status")).toHaveText("Address saved.");
+      await expect(first.locator("address")).toContainText("3000 Thun");
+      await expectAccessible(page);
+
+      // CA-7: in the export.
+      const data = (await (await page.request.get("/api/account/export")).json()) as {
+        addresses: { line1: string; isDefault: boolean }[];
+      };
+      expect(data.addresses).toEqual([
+        expect.objectContaining({ line1: "Marktgasse 1", isDefault: true }),
+        expect.objectContaining({ line1: "Bahnhofweg 9", isDefault: false }),
+      ]);
+
+      // Deleting the default leaves the other as the default.
+      await first.getByRole("button", { name: /^Delete/ }).click();
+      await expect(saved).toHaveCount(1);
+      await expect(saved.first()).toContainText("Bahnhofweg 9");
+      await expect(saved.first()).toContainText("Default");
+      await saved
+        .first()
+        .getByRole("button", { name: /^Delete/ })
+        .click();
+      await expect(saved).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Sign out" }).click();
+      await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     });
   });
 
