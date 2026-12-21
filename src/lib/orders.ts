@@ -62,13 +62,14 @@ export interface StripeApi {
 }
 
 export function liveStripe(): StripeApi {
-  const stripe = stripeClient();
+  // Built on first use: a refused form never needs Stripe, nor its keys (F-043).
+  const lazy = () => stripeClient();
   return {
-    retrieveSession: (id) => stripe.checkout.sessions.retrieve(id),
+    retrieveSession: (id) => lazy().checkout.sessions.retrieve(id),
     // Every line, with the product metadata F-032 wrote (variant, original price, promotion).
     lineItems: async (id) => {
       const items: Stripe.LineItem[] = [];
-      for await (const item of stripe.checkout.sessions.listLineItems(id, {
+      for await (const item of lazy().checkout.sessions.listLineItems(id, {
         limit: 100,
         expand: ["data.price.product"],
       })) {
@@ -76,10 +77,10 @@ export function liveStripe(): StripeApi {
       }
       return items;
     },
-    refund: (params, idempotencyKey) => stripe.refunds.create(params, { idempotencyKey }),
+    refund: (params, idempotencyKey) => lazy().refunds.create(params, { idempotencyKey }),
     refunds: async (id) => {
       const refunds: StripeRefund[] = [];
-      for await (const refund of stripe.refunds.list({ payment_intent: id, limit: 100 })) {
+      for await (const refund of lazy().refunds.list({ payment_intent: id, limit: 100 })) {
         refunds.push({
           id: refund.id,
           amount: refund.amount,
@@ -90,7 +91,7 @@ export function liveStripe(): StripeApi {
       return refunds;
     },
     paymentMethod: async (id) => {
-      const intent = await stripe.paymentIntents.retrieve(id, { expand: ["payment_method"] });
+      const intent = await lazy().paymentIntents.retrieve(id, { expand: ["payment_method"] });
       const method = intent.payment_method;
       return typeof method === "object" && method !== null ? method.type : null;
     },
