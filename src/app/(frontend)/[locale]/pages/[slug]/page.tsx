@@ -20,6 +20,15 @@ import { absoluteUrl, breadcrumbData, pageTitle } from "@/lib/seo";
 // Cache Components needs at least one param; this one never matches a page (404).
 const NO_PAGE = "__none__";
 
+/**
+ * A page published after the build renders its own shell on its first visit (blocking) instead of
+ * resuming the route's shared fallback shell. That shell carries the cached results it was built
+ * with (the menu and footer links among them), and Next does not check those against expired cache
+ * tags: in English, whose URL is the route's own path, a new page stayed out of the footer while
+ * other catalogue saves kept arriving. Spanish and German URLs are rewritten and never used it.
+ */
+export const unstable_paramMatching = { slug: "blocking" };
+
 export async function generateStaticParams({ params }: { params: { locale: string } }) {
   const pages = isLocale(params.locale) ? await getPageLinks(params.locale) : [];
   return pages.length ? pages.map(({ slug }) => ({ slug })) : [{ slug: NO_PAGE }];
