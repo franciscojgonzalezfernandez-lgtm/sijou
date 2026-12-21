@@ -120,6 +120,13 @@ describe("refundParts (D-14)", () => {
     expect(refundParts(toCard, 4000)).toEqual({ money: 2000, credit: 2000 });
   });
 
+  it("F-042 D-16: a dearer edit's charge is not on the order's card payment", () => {
+    // An edit added 10: 4 from the balance, 6 paid through a pending payment (its own intent).
+    const dearer = { ...order, total: 6000, editCharged: 1000, editCreditUsed: 400 };
+    expect(refundParts(dearer, 5400)).toEqual({ money: 3000, credit: 2400 });
+    expect(refundParts(dearer, 6000)).toBeNull();
+  });
+
   it("is all card for an order without credit", () => {
     const plain = { total: 5000, credit: 0, refunded: 1000, creditTaken: 0, creditBack: 0 };
     expect(refundParts(plain, 4000)).toEqual({ money: 4000, credit: 0 });

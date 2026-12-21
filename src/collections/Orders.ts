@@ -456,6 +456,11 @@ export const Orders: CollectionConfig = {
         },
         { name: "credit", type: "number", label: "Abonado como saldo (Rappen)", defaultValue: 0 },
         { name: "card", type: "number", label: "Devuelto a la tarjeta (Rappen)", defaultValue: 0 },
+        // F-042 plan D-10: a dearer edit.
+        { name: "creditUsed", type: "number", label: "Tomado del saldo (Rappen)", defaultValue: 0 },
+        { name: "due", type: "number", label: "Por cobrar (Rappen)", defaultValue: 0 },
+        { name: "waived", type: "number", label: "No cobrado (Rappen)", defaultValue: 0 },
+        { name: "revertedAt", type: "date", label: "Revertida el" },
         { name: "stripeRefundId", type: "text", label: "Reembolso en Stripe" },
         { name: "createdAt", type: "date", label: "Fecha", required: true },
         { name: "createdBy", type: "text", label: "Hecho por" },

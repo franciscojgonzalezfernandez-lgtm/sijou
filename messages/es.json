@@ -583,7 +583,14 @@
     "editShipping": "Envío",
     "editTotal": "Total",
     "editCredit": "La diferencia, {amount}, ya está en tu saldo a favor para tu próxima compra.",
-    "editCard": "Te devolvemos {amount} al medio de pago que usaste. Llegará a tu cuenta en 5 a 10 días hábiles, según tu banco."
+    "editCard": "Te devolvemos {amount} al medio de pago que usaste. Llegará a tu cuenta en 5 a 10 días hábiles, según tu banco.",
+    "editCreditUsed": "Hemos usado {amount} de tu saldo a favor para pagar la diferencia.",
+    "editDue": "Falta por pagar {amount}. Puedes pagarlo hasta el {date}; hasta entonces no enviamos el pedido. Si no se paga a tiempo, deshacemos la modificación y el pedido queda como estaba.",
+    "editPay": "Pagar {amount}",
+    "paymentExpiredSubject": "Tu pedido {number} vuelve a estar como antes",
+    "paymentExpiredHeading": "Hemos deshecho la modificación",
+    "paymentExpiredIntro": "No hemos recibido el pago de {amount} de la modificación del pedido {number}, así que el pedido vuelve a estar como antes, con su dirección y sus productos.",
+    "paymentExpiredCredit": "Te hemos devuelto a tu saldo a favor los {amount} que se habían usado."
   },
   "PackingSlip": {
     "title": "Albarán",

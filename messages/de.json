@@ -583,7 +583,14 @@
     "editShipping": "Versand",
     "editTotal": "Gesamt",
     "editCredit": "Die Differenz von {amount} ist bereits in deinem Guthaben für deinen nächsten Einkauf.",
-    "editCard": "Wir erstatten {amount} auf das Zahlungsmittel, das du verwendet hast. Der Betrag erscheint je nach Bank in 5 bis 10 Werktagen auf deinem Konto."
+    "editCard": "Wir erstatten {amount} auf das Zahlungsmittel, das du verwendet hast. Der Betrag erscheint je nach Bank in 5 bis 10 Werktagen auf deinem Konto.",
+    "editCreditUsed": "Wir haben {amount} von deinem Guthaben für die Differenz verwendet.",
+    "editDue": "Es sind noch {amount} offen. Du kannst bis zum {date} bezahlen; bis dahin versenden wir die Bestellung nicht. Wird nicht rechtzeitig bezahlt, machen wir die Änderung rückgängig und die Bestellung bleibt, wie sie war.",
+    "editPay": "{amount} bezahlen",
+    "paymentExpiredSubject": "Deine Bestellung {number} ist wieder wie vorher",
+    "paymentExpiredHeading": "Wir haben die Änderung rückgängig gemacht",
+    "paymentExpiredIntro": "Wir haben die Zahlung von {amount} für die Änderung der Bestellung {number} nicht erhalten. Deshalb ist die Bestellung wieder wie vorher, mit ihrer Adresse und ihren Produkten.",
+    "paymentExpiredCredit": "Die verwendeten {amount} Guthaben sind wieder auf deinem Konto."
   },
   "PackingSlip": {
     "title": "Lieferschein",

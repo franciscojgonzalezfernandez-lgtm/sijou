@@ -6,6 +6,7 @@ import type { Payload } from "payload";
 import { expireProductStock } from "@/collections/shared";
 import { describeActor } from "@/domain/audit/diff";
 import { refundParts, splitRefund } from "@/domain/credit/credit";
+import { PENDING_PAYMENT_MESSAGE } from "@/domain/orders/edits";
 import { myOrdersUrl } from "@/domain/orders/lifecycle-emails";
 import type { LineStatus, OrderStatus } from "@/domain/orders/management";
 import {
@@ -36,6 +37,7 @@ import {
   type StripeApi,
 } from "./orders";
 import { packParts } from "./packs";
+import { paymentBlocks } from "./payment-blocks";
 import { returnToLots, type Tx } from "./stock";
 
 /**
@@ -71,6 +73,9 @@ interface Locked extends OrderForRefund {
   /** F-042 D-5: what edits gave back, and the Stripe refunds they made. */
   editCredit: number;
   editCard: number;
+  editCharged: number;
+  editCreditUsed: number;
+  editDue: number;
   editRefundIds: string[];
   paymentIntentId: string | null;
   refundStatus: string;
@@ -139,8 +144,16 @@ async function lock(
   const edits = await tx.execute<{
     credit: string | number | null;
     card: string | number | null;
+    credit_used: string | number | null;
+    due: string | number | null;
+    waived: string | number | null;
+    reverted_at: string | null;
     stripe_refund_id: string | null;
-  }>(sql`SELECT credit, card, stripe_refund_id FROM orders_edits WHERE _parent_id = ${id}`);
+  }>(sql`
+    SELECT credit, card, credit_used, due, waived, reverted_at, stripe_refund_id
+    FROM orders_edits WHERE _parent_id = ${id}`);
+  // F-042 plan D-16: what dearer edits still in force added to the total.
+  const inForce = edits.rows.filter((edit) => edit.reverted_at === null);
   const exchanges = await tx.execute<{
     id: string;
     kind: string;
@@ -160,6 +173,13 @@ async function lock(
     creditEmail: ledger.rows.find((row) => row.reason === "purchase")?.email ?? null,
     editCredit: edits.rows.reduce((sum, edit) => sum + Number(edit.credit ?? 0), 0),
     editCard: edits.rows.reduce((sum, edit) => sum + Number(edit.card ?? 0), 0),
+    editCharged: inForce.reduce(
+      (sum, edit) =>
+        sum + Number(edit.credit_used ?? 0) + Number(edit.due ?? 0) + Number(edit.waived ?? 0),
+      0,
+    ),
+    editCreditUsed: inForce.reduce((sum, edit) => sum + Number(edit.credit_used ?? 0), 0),
+    editDue: inForce.reduce((sum, edit) => sum + Number(edit.due ?? 0), 0),
     editRefundIds: edits.rows.flatMap((edit) =>
       edit.stripe_refund_id ? [edit.stripe_refund_id] : [],
     ),
@@ -321,6 +341,8 @@ export async function refundOrder(
     const again = order.refunds.find((refund) => refund.requestId === form.requestId);
     if (again)
       return { refundId: again.stripeRefundId, amount: again.amount, status: order.status };
+    // F-042 plan D-11.
+    if (await paymentBlocks(tx, orderId)) throw refuse("status", PENDING_PAYMENT_MESSAGE, 409);
     if (form.exchangeId) {
       const withdrawal = order.exchanges.find((exchange) => exchange.id === form.exchangeId);
       if (!withdrawal || withdrawal.kind !== "withdrawal" || withdrawal.refundDue === null) {
@@ -338,6 +360,12 @@ export async function refundOrder(
     const plan = planned.plan;
     // F-045 D-14: the card gets back at most what Stripe charged; the rest goes back as credit.
     const parts = refundParts(order, plan.amount);
+    if (!parts && order.editDue > 0) {
+      throw refuse(
+        "amount",
+        "Parte de este importe se pagó en la diferencia de una edición, con un pago aparte: ese pago todavía no se puede reembolsar desde el panel. Reembolsa menos o hazlo desde Stripe.",
+      );
+    }
     if (!parts) {
       throw refuse(
         "amount",

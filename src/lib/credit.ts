@@ -158,6 +158,16 @@ export async function availableCredit(
   return Math.max(0, balance - held);
 }
 
+/**
+ * F-042 plan D-10: the same, inside a transaction that is about to spend it: the balance is locked
+ * until the transaction ends, so two payments never spend the same credit.
+ */
+export async function lockedAvailableCredit(tx: Tx, email: string, now: Date): Promise<number> {
+  const key = creditEmail(email);
+  const balance = await lockedBalance(tx, key);
+  return Math.max(0, balance - (await heldBy(tx, key, now)));
+}
+
 export interface Hold {
   sessionId: string;
   email: string;

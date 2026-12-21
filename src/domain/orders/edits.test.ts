@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { resolveShippingRules } from "@/domain/shipping/shipping";
 import {
-  dearerMessage,
   editableLine,
   editBlocker,
   type CatalogVariant,
@@ -12,7 +11,12 @@ import {
   type OrderForEdit,
   parseEdit,
   planEdit,
+  paymentExpiry,
+  paymentView,
+  blocksOrder,
+  PENDING_PAYMENT_MESSAGE,
   settle,
+  STRIPE_MINIMUM,
 } from "./edits";
 
 const REQUEST = "123e4567-e89b-42d3-a456-426614174000";
@@ -118,6 +122,15 @@ describe("F-042 CA-1: what can be edited", () => {
     expect(editBlocker(order({ status: "preparing" }))).toBeNull();
     expect(editBlocker(order({ status: "reserved" }))).toBeNull();
     expect(editBlocker(order({ status: "shipped" }))).toMatch(/pagados/);
+  });
+
+  it("D-11: refuses an order with a payment of an earlier edit still open", () => {
+    expect(editBlocker(order({ pendingPayment: true }))).toBe(PENDING_PAYMENT_MESSAGE);
+    expect(blocksOrder("pending")).toBe(true);
+    expect(blocksOrder("stuck")).toBe(true);
+    expect(blocksOrder("paid")).toBe(false);
+    expect(blocksOrder("expired")).toBe(false);
+    expect(blocksOrder("closed")).toBe(false);
   });
 
   it("refuses an order with an open exchange (plan D-1)", () => {
@@ -410,11 +423,42 @@ describe("F-042 CA-5, plan D-5, D-6: the difference", () => {
     expect(settle(0, true, 1000)).toEqual({ kind: "none" });
   });
 
-  it("charges a dearer order", () => {
-    expect(settle(500, false, 0)).toEqual({ kind: "charge", amount: 500 });
-    expect(dearerMessage(1250)).toBe(
-      "Esta edición encarece el pedido en 12.50 CHF. Cobrar la diferencia llega con los pagos pendientes.",
-    );
+  it("CA-4, D-10: charges a dearer order, taking the customer's credit first", () => {
+    expect(settle(500, false, 0)).toEqual({ kind: "charge", creditUsed: 0, due: 500, waived: 0 });
+    expect(settle(500, false, 0, 200)).toEqual({
+      kind: "charge",
+      creditUsed: 200,
+      due: 300,
+      waived: 0,
+    });
+    expect(settle(500, false, 0, 900)).toEqual({
+      kind: "charge",
+      creditUsed: 500,
+      due: 0,
+      waived: 0,
+    });
+    expect(settle(500, true, 0, -5)).toEqual({
+      kind: "charge",
+      creditUsed: 0,
+      due: 500,
+      waived: 0,
+    });
+  });
+
+  it("D-10: a rest under Stripe's minimum is not charged", () => {
+    expect(settle(STRIPE_MINIMUM - 1, false, 0)).toEqual({
+      kind: "charge",
+      creditUsed: 0,
+      due: 0,
+      waived: STRIPE_MINIMUM - 1,
+    });
+    expect(settle(500, false, 0, 470)).toEqual({
+      kind: "charge",
+      creditUsed: 470,
+      due: 0,
+      waived: 30,
+    });
+    expect(settle(STRIPE_MINIMUM, false, 0).kind).toBe("charge");
   });
 
   it("gives a cheaper order's difference back as credit by default", () => {
@@ -425,5 +469,23 @@ describe("F-042 CA-5, plan D-5, D-6: the difference", () => {
     expect(settle(-900, true, 5000)).toEqual({ kind: "refund", card: 900, credit: 0 });
     expect(settle(-900, true, 400)).toEqual({ kind: "refund", card: 400, credit: 500 });
     expect(settle(-900, true, -10)).toEqual({ kind: "refund", card: 0, credit: 900 });
+  });
+});
+
+describe("F-042 CA-4, plan D-12, D-14: the payment link", () => {
+  const now = new Date("2026-12-21T10:00:00Z");
+
+  it("lasts 7 days", () => {
+    expect(paymentExpiry(now).toISOString()).toBe("2026-12-28T10:00:00.000Z");
+  });
+
+  it("is payable while pending and not expired", () => {
+    const expiresAt = paymentExpiry(now);
+    expect(paymentView(null, now)).toBe("missing");
+    expect(paymentView({ status: "pending", expiresAt }, now)).toBe("payable");
+    expect(paymentView({ status: "pending", expiresAt }, expiresAt)).toBe("expired");
+    expect(paymentView({ status: "paid", expiresAt }, expiresAt)).toBe("paid");
+    expect(paymentView({ status: "expired", expiresAt }, now)).toBe("expired");
+    expect(paymentView({ status: "closed", expiresAt }, now)).toBe("expired");
   });
 });

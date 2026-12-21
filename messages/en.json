@@ -583,7 +583,14 @@
     "editShipping": "Shipping",
     "editTotal": "Total",
     "editCredit": "The difference, {amount}, is already in your store credit for your next purchase.",
-    "editCard": "We're refunding {amount} to the payment method you used. It will reach your account in 5 to 10 business days, depending on your bank."
+    "editCard": "We're refunding {amount} to the payment method you used. It will reach your account in 5 to 10 business days, depending on your bank.",
+    "editCreditUsed": "We used {amount} of your store credit towards the difference.",
+    "editDue": "{amount} is still to be paid. You can pay it until {date}; until then we will not ship the order. If it is not paid in time, we will undo the change and the order will stay as it was.",
+    "editPay": "Pay {amount}",
+    "paymentExpiredSubject": "Your order {number} is back as it was",
+    "paymentExpiredHeading": "We have undone the change",
+    "paymentExpiredIntro": "We did not receive the payment of {amount} for the change to order {number}, so the order is back as it was, with its address and its products.",
+    "paymentExpiredCredit": "The {amount} of store credit that had been used is back in your balance."
   },
   "PackingSlip": {
     "title": "Packing slip",

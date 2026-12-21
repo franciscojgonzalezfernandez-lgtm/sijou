@@ -28,6 +28,7 @@ import type { OrderEmailData } from "@/emails/templates";
 import { splitRefund } from "@/domain/credit/credit";
 
 import { siteOrigin } from "./checkout";
+import { editPaymentEvent } from "./order-payments";
 import { addMovement, consumeCredit, extendHold, releaseHold } from "./credit";
 import { currentTermsVersion } from "./pages";
 import { enqueueEmail } from "./email/outbox";
@@ -112,7 +113,9 @@ export type EventOutcome =
   | { result: "refused"; reason: string }
   | { result: "created"; orderId: number; number: string; status: "paid" | "cancelled" }
   /** F-043 CA-7: refunds made in Stripe's dashboard, now on the order. */
-  | { result: "refunds"; recorded: number };
+  | { result: "refunds"; recorded: number }
+  /** F-042 plan D-13: the payment of an edit's difference, now paid. */
+  | { result: "edit-paid"; paymentId: number };
 
 /** What the webhook needs of a verified event. */
 export interface CheckoutEvent {
@@ -491,6 +494,10 @@ export async function handleStripeEvent(
   if (!isSessionRef(ref)) return { result: "ignored" };
   // One Stripe account may serve several environments: each only handles its own sessions.
   if (ref.metadata?.site !== siteOrigin()) return { result: "ignored" };
+  // F-042 plan D-13: the payment of an edit's difference is not an order.
+  if (ref.metadata?.kind === "orderEdit") {
+    return editPaymentEvent(payload, event, ref, stripe, now);
+  }
   const action = eventAction({ type: event.type, paymentStatus: ref.payment_status });
   if (action === "ignore") {
     // F-045 D-8: a delayed payment method keeps its credit held while the money is on its way.

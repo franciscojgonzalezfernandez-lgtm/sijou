@@ -83,6 +83,7 @@ export interface Config {
     'slug-history': SlugHistory;
     emails: Email;
     orders: Order;
+    'order-payments': OrderPayment;
     pages: Page;
     ingredients: Ingredient;
     posts: Post;
@@ -114,6 +115,7 @@ export interface Config {
     'slug-history': SlugHistorySelect<false> | SlugHistorySelect<true>;
     emails: EmailsSelect<false> | EmailsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
+    'order-payments': OrderPaymentsSelect<false> | OrderPaymentsSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
     ingredients: IngredientsSelect<false> | IngredientsSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
@@ -743,9 +745,13 @@ export interface Order {
         totalBefore: number;
         totalAfter: number;
         difference: number;
-        settlement: 'none' | 'credit' | 'card';
+        settlement: 'none' | 'credit' | 'card' | 'payment' | 'paidWithCredit';
         credit?: number | null;
         card?: number | null;
+        creditUsed?: number | null;
+        due?: number | null;
+        waived?: number | null;
+        revertedAt?: string | null;
         stripeRefundId?: string | null;
         createdAt: string;
         createdBy?: string | null;
@@ -1013,7 +1019,8 @@ export interface Email {
     | 'restock'
     | 'stock-digest'
     | 'refund'
-    | 'order-edited';
+    | 'order-edited'
+    | 'order-payment-expired';
   locale: 'es' | 'en' | 'de';
   attempts: number;
   nextAttemptAt?: string | null;
@@ -1038,6 +1045,38 @@ export interface Email {
     | null;
   lockedUntil?: string | null;
   sensitive?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Diferencias de pedidos editados que la clienta aún tiene que pagar. Hasta que se pagan, el pedido no se puede enviar; a los 7 días sin pagar, la edición se deshace.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "order-payments".
+ */
+export interface OrderPayment {
+  id: number;
+  order: number | Order;
+  email: string;
+  amount: number;
+  creditUsed?: number | null;
+  status: 'pending' | 'paid' | 'expired' | 'stuck' | 'closed';
+  expiresAt: string;
+  paidAt?: string | null;
+  revertedAt?: string | null;
+  edit: string;
+  stripeSessionId?: string | null;
+  stripePaymentIntentId?: string | null;
+  token: string;
+  snapshot?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1878,6 +1917,10 @@ export interface OrdersSelect<T extends boolean = true> {
         settlement?: T;
         credit?: T;
         card?: T;
+        creditUsed?: T;
+        due?: T;
+        waived?: T;
+        revertedAt?: T;
         stripeRefundId?: T;
         createdAt?: T;
         createdBy?: T;
@@ -1900,6 +1943,27 @@ export interface OrdersSelect<T extends boolean = true> {
         at?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "order-payments_select".
+ */
+export interface OrderPaymentsSelect<T extends boolean = true> {
+  order?: T;
+  email?: T;
+  amount?: T;
+  creditUsed?: T;
+  status?: T;
+  expiresAt?: T;
+  paidAt?: T;
+  revertedAt?: T;
+  edit?: T;
+  stripeSessionId?: T;
+  stripePaymentIntentId?: T;
+  token?: T;
+  snapshot?: T;
   updatedAt?: T;
   createdAt?: T;
 }
