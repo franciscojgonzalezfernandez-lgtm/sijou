@@ -207,7 +207,8 @@ export async function openPaymentSession(
       ],
       metadata: { kind: "orderEdit", payment: String(row.id), site: origin, locale },
       payment_intent_data: { metadata: { kind: "orderEdit", order: row.number } },
-      return_url: `${origin}/api/pay/return?locale=${locale}&token=${encodeURIComponent(token)}`,
+      // Back to the same page, which says the payment is on its way (plan D-12).
+      return_url: `${payUrl(origin, locale, token)}?done=1`,
       expires_at: Math.floor(ends / 1000),
     },
     { idempotencyKey: `order-payment-${row.id}-${Math.floor(now.getTime() / 60_000)}` },
@@ -495,12 +496,15 @@ export async function revertExpiredPayments(
 export async function closePayment(
   payload: Payload,
   actor: Actor,
+  orderId: number,
   paymentId: number,
   now = new Date(),
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   return payload.db.drizzle.transaction(async (tx) => {
     const row = await readRow(tx, { id: paymentId }, true);
-    if (!row) return { ok: false as const, message: "El pago no existe." };
+    if (!row || Number(row.order_id) !== orderId) {
+      return { ok: false as const, message: "El pago no existe." };
+    }
     if (row.status !== "stuck") {
       return { ok: false as const, message: "Solo se puede cerrar un pago caducado sin revertir." };
     }
@@ -517,6 +521,28 @@ export async function closePayment(
         ${JSON.stringify({ payment: { from: "stuck", to: "closed" } })}::jsonb)`);
     return { ok: true as const };
   });
+}
+
+/** The panel: an order's payments, without their links. */
+export async function paymentsOfOrder(payload: Payload, orderId: number) {
+  const { rows } = await payload.db.drizzle.execute<{
+    id: number;
+    amount: string | number;
+    credit_used: string | number | null;
+    status: PaymentStatus;
+    expires_at: string | Date;
+    paid_at: string | Date | null;
+  }>(sql`
+    SELECT id, amount, credit_used, status, expires_at, paid_at FROM order_payments
+    WHERE order_id = ${orderId} ORDER BY id`);
+  return rows.map((row) => ({
+    id: Number(row.id),
+    amount: Number(row.amount),
+    creditUsed: Number(row.credit_used ?? 0),
+    status: row.status,
+    expiresAt: new Date(row.expires_at).toISOString(),
+    paidAt: row.paid_at ? new Date(row.paid_at).toISOString() : null,
+  }));
 }
 
 /* -------------------------------------------------------------------------------------------- */

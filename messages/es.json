@@ -350,7 +350,10 @@
     "noticePending": "Pendiente: te avisaremos cuando vuelva",
     "noticeSent": "Avisado el {date}",
     "noticeCancelShort": "Cancelar",
-    "noticeCancelLabel": "Cancelar el aviso de {name}"
+    "noticeCancelLabel": "Cancelar el aviso de {name}",
+    "toPayTitle": "Pagos pendientes",
+    "toPayLine": "Pedido {number}: falta por pagar {amount} de una modificación, hasta el {date}. Hasta entonces no lo enviamos.",
+    "toPayButton": "Pagar la diferencia del pedido {number}"
   },
   "Cart": {
     "useCredit": "Usar mi saldo a favor ({amount} disponibles)",
@@ -694,5 +697,21 @@
     "minutes": "{count, plural, one {# minuto} other {# minutos}} de lectura",
     "by": "Por {author}",
     "related": "Productos de este artículo"
+  },
+  "Pay": {
+    "metaTitle": "Pagar la diferencia",
+    "title": "Diferencia del pedido {number}",
+    "intro": "Hemos modificado tu pedido y falta por pagar {amount}. Hasta que se pague, no lo enviamos.",
+    "deadline": "Puedes pagarlo hasta el {date}. Si no, deshacemos la modificación y el pedido queda como estaba.",
+    "creditUsed": "Ya hemos descontado {amount} de tu saldo a favor.",
+    "paymentTitle": "Pago",
+    "paid": "Este pago ya está hecho. Gracias: enviaremos el pedido en cuanto esté listo.",
+    "processing": "Hemos recibido tu pago. Lo estamos confirmando: en unos minutos lo verás como pagado.",
+    "expired": "Este enlace de pago ha caducado y la modificación del pedido se ha deshecho.",
+    "loading": "Cargando el pago…",
+    "failed": "No se ha podido cargar el pago. Recarga la página e inténtalo de nuevo.",
+    "needsJavaScript": "El pago necesita JavaScript. Actívalo en tu navegador para pagar.",
+    "unavailable": "Ahora mismo no se puede iniciar el pago. Inténtalo de nuevo en unos minutos.",
+    "keepShopping": "Seguir comprando"
   }
 }

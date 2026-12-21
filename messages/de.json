@@ -350,7 +350,10 @@
     "noticePending": "Offen: Wir sagen dir Bescheid, sobald es wieder da ist",
     "noticeSent": "Verschickt am {date}",
     "noticeCancelShort": "Abbestellen",
-    "noticeCancelLabel": "Benachrichtigung für {name} abbestellen"
+    "noticeCancelLabel": "Benachrichtigung für {name} abbestellen",
+    "toPayTitle": "Offene Zahlungen",
+    "toPayLine": "Bestellung {number}: Für eine Änderung sind noch {amount} offen, zahlbar bis zum {date}. Bis dahin versenden wir sie nicht.",
+    "toPayButton": "Differenz zur Bestellung {number} bezahlen"
   },
   "Cart": {
     "useCredit": "Mein Guthaben verwenden ({amount} verfügbar)",
@@ -694,5 +697,21 @@
     "minutes": "{count, plural, one {# Minute} other {# Minuten}} Lesezeit",
     "by": "Von {author}",
     "related": "Produkte aus diesem Artikel"
+  },
+  "Pay": {
+    "metaTitle": "Differenz bezahlen",
+    "title": "Differenz zur Bestellung {number}",
+    "intro": "Wir haben deine Bestellung geändert, und es sind noch {amount} offen. Bis zur Zahlung versenden wir sie nicht.",
+    "deadline": "Du kannst bis zum {date} bezahlen. Sonst machen wir die Änderung rückgängig, und die Bestellung bleibt, wie sie war.",
+    "creditUsed": "Wir haben bereits {amount} von deinem Guthaben abgezogen.",
+    "paymentTitle": "Zahlung",
+    "paid": "Diese Zahlung ist erledigt. Danke: Wir versenden die Bestellung, sobald sie bereit ist.",
+    "processing": "Wir haben deine Zahlung erhalten und bestätigen sie gerade: In wenigen Minuten siehst du sie als bezahlt.",
+    "expired": "Dieser Zahlungslink ist abgelaufen, und die Änderung der Bestellung wurde rückgängig gemacht.",
+    "loading": "Zahlung wird geladen…",
+    "failed": "Die Zahlung konnte nicht geladen werden. Lade die Seite neu und versuche es noch einmal.",
+    "needsJavaScript": "Für die Zahlung braucht es JavaScript. Aktiviere es in deinem Browser, um zu bezahlen.",
+    "unavailable": "Die Zahlung kann gerade nicht gestartet werden. Bitte versuche es in ein paar Minuten noch einmal.",
+    "keepShopping": "Weiter einkaufen"
   }
 }

@@ -5,8 +5,6 @@ import { PAYMENT_STATUSES } from "@/domain/orders/edits";
 // Read-only react-select fails axe (aria-hidden-focus); the native select does not.
 const NATIVE_SELECT = "/components/admin/NativeSelect#NativeSelect";
 
-const unauthorized = () => Response.json({ error: "Unauthorized" }, { status: 401 });
-
 /**
  * F-042 CA-4, plan D-10 to D-14 (and F-040 CA-9): what a dearer edit still has to charge. Not an
  * order, so it never shows in the orders list: this is the «Pendientes de pago» tab. Read-only in
@@ -86,27 +84,5 @@ export const OrderPayments: CollectionConfig = {
       admin: { hidden: true },
     },
     { name: "snapshot", type: "json", access: { read: () => false }, admin: { hidden: true } },
-  ],
-  endpoints: [
-    {
-      // Plan D-14: a payment that could not be undone is closed by hand, without charging it.
-      path: "/:id/close",
-      method: "post",
-      handler: async (req) => {
-        if (!req.user) return unauthorized();
-        const id = Number(req.routeParams?.id);
-        if (!Number.isInteger(id) || id <= 0) {
-          return Response.json({ error: "Not found" }, { status: 404 });
-        }
-        const { closePayment } = await import("@/lib/order-payments");
-        const result = await closePayment(req.payload, req.user, id);
-        return result.ok
-          ? Response.json(result)
-          : Response.json(
-              { errors: [{ path: "status", message: result.message }] },
-              { status: 409 },
-            );
-      },
-    },
   ],
 };

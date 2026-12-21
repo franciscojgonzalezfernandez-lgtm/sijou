@@ -23,6 +23,14 @@ export const SEED_EXCHANGE_ORDER_NUMBER = "SJ-0000-000002";
 /** F-042: a paid order, not shipped yet, for the order-edit E2E test. Never seeded in production. */
 export const SEED_EDIT_ORDER_NUMBER = "SJ-0000-000003";
 
+/**
+ * F-042 plan D-12, D-15: an older order of the test customer with the pending payment of an edit,
+ * for the payment page and the account. Never seeded in production.
+ */
+export const SEED_PAYMENT_ORDER_NUMBER = "SJ-0000-000004";
+export const SEED_PAYMENT_TOKEN = "sample-payment-token-only-for-test-data-004";
+export const SEED_PAYMENT_AMOUNT = 1250;
+
 export const seedProduct = {
   slug: { es: "crema-facial-de-lavanda", en: "lavender-face-cream", de: "lavendel-gesichtscreme" },
   name: { es: "Crema facial de lavanda", en: "Lavender face cream", de: "Lavendel-Gesichtscreme" },

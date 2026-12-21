@@ -350,7 +350,10 @@
     "noticePending": "Pending: we'll tell you when it's back",
     "noticeSent": "Sent on {date}",
     "noticeCancelShort": "Cancel",
-    "noticeCancelLabel": "Cancel the notice for {name}"
+    "noticeCancelLabel": "Cancel the notice for {name}",
+    "toPayTitle": "Payments due",
+    "toPayLine": "Order {number}: {amount} is still to be paid for a change, until {date}. We will not ship it until then.",
+    "toPayButton": "Pay the difference for order {number}"
   },
   "Cart": {
     "useCredit": "Use my store credit ({amount} available)",
@@ -694,5 +697,21 @@
     "minutes": "{count, plural, one {# minute} other {# minutes}} read",
     "by": "By {author}",
     "related": "Products in this article"
+  },
+  "Pay": {
+    "metaTitle": "Pay the difference",
+    "title": "Difference for order {number}",
+    "intro": "We have changed your order and {amount} is still to be paid. We will not ship it until it is paid.",
+    "deadline": "You can pay it until {date}. Otherwise we will undo the change and the order will stay as it was.",
+    "creditUsed": "We have already deducted {amount} from your store credit.",
+    "paymentTitle": "Payment",
+    "paid": "This payment is done. Thank you: we will ship the order as soon as it is ready.",
+    "processing": "We have received your payment. We are confirming it: in a few minutes you will see it as paid.",
+    "expired": "This payment link has expired and the change to the order has been undone.",
+    "loading": "Loading the payment…",
+    "failed": "The payment could not be loaded. Reload the page and try again.",
+    "needsJavaScript": "The payment needs JavaScript. Turn it on in your browser to pay.",
+    "unavailable": "The payment cannot be started right now. Please try again in a few minutes.",
+    "keepShopping": "Keep shopping"
   }
 }

@@ -698,6 +698,39 @@ export const Orders: CollectionConfig = {
       },
     },
     {
+      // F-042 plan D-11: the payments of the order's edits, for the panel (never their links).
+      path: "/:id/payments",
+      method: "get",
+      handler: async (req) => {
+        if (!req.user) return unauthorized();
+        const id = idOf(req.routeParams?.id);
+        if (id === undefined) return notFound();
+        const { paymentsOfOrder } = await import("@/lib/order-payments");
+        return Response.json({ payments: await paymentsOfOrder(req.payload, id) });
+      },
+    },
+    {
+      // F-042 plan D-14: closes a payment that could not be undone, without charging it.
+      path: "/:id/payments/close",
+      method: "post",
+      handler: async (req) => {
+        if (!req.user) return unauthorized();
+        const id = idOf(req.routeParams?.id);
+        if (id === undefined) return notFound();
+        const input = await body(req);
+        const paymentId = idOf(input.paymentId);
+        if (paymentId === undefined) return notFound();
+        const { closePayment } = await import("@/lib/order-payments");
+        const result = await closePayment(req.payload, req.user, id, paymentId);
+        return result.ok
+          ? Response.json(result)
+          : Response.json(
+              { errors: [{ path: "status", message: result.message }] },
+              { status: 409 },
+            );
+      },
+    },
+    {
       // F-042: what an edit would change, without writing anything.
       path: "/:id/edits/preview",
       method: "post",

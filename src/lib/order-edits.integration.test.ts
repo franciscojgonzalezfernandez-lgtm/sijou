@@ -646,10 +646,10 @@ describe.runIf(url)("order edits in Postgres (F-042)", () => {
     expect(payment.status).toBe("stuck");
     expect(await paymentBlocks(payload.db.drizzle, placed.id)).toBe(true);
 
-    expect(await closePayment(payload, admin, payment.id)).toEqual({ ok: true });
+    expect(await closePayment(payload, admin, placed.id, payment.id)).toEqual({ ok: true });
     expect((await paymentOf(placed.id))?.status).toBe("closed");
     expect(await paymentBlocks(payload.db.drizzle, placed.id)).toBe(false);
-    expect((await closePayment(payload, admin, payment.id)).ok).toBe(false);
+    expect((await closePayment(payload, admin, placed.id, payment.id)).ok).toBe(false);
   });
 
   it("refuses a stale preview: the difference changed since it was shown", async () => {

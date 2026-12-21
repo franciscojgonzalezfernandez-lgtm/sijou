@@ -106,6 +106,16 @@ export function orderLinkExists(token: string): Promise<boolean> {
   });
 }
 
+/** F-042 plan D-12: the same for an edit's payment link. */
+export function paymentLinkExists(token: string): Promise<boolean> {
+  return remembered(`payment-link?${token}`, true, async () => {
+    const { rowCount } = await db().query("SELECT 1 FROM order_payments WHERE token = $1 LIMIT 1", [
+      token,
+    ]);
+    return (rowCount ?? 0) > 0;
+  });
+}
+
 /** F-050: true when `slug` is a published page's slug now in `locale`. */
 export function pageExists(locale: Locale, slug: string): Promise<boolean> {
   return remembered(`page?${locale}/${slug}`, true, async () => {
