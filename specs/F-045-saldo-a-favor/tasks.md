@@ -21,4 +21,4 @@
 ## Fase 3 (con F-042 y F-043)
 - [x] Abono al editar un pedido a la baja, con email (CA-3, CA-6): hecho en F-042 (fase 1, D-5); la subida toma el saldo primero (fase 2, D-10)
 - [x] Reembolso de un pedido pagado en parte con saldo (CA-10): reparto tarjeta primero, saldo después; pedido cubierto entero sin pago de Stripe; reintento de la falta de stock solo por la parte en dinero; email y panel con la parte en saldo
-- [ ] CA-11: desistimiento pagado en dinero en lugar de saldo — Stripe no devuelve más de lo que cobró; falta decidir la vía (transferencia) con el cliente
+- [x] CA-11: desistimiento — lo pagado en dinero vuelve por Stripe y lo pagado con saldo, como saldo (D-17, decisión del responsable); ya lo hace el reparto de D-14

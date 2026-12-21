@@ -642,6 +642,41 @@ describe.runIf(url)("refunds in Postgres (F-043)", () => {
       expect(emails.map((email) => (email.data as { credit: number }).credit)).toEqual([410, 1590]);
     });
 
+    it("CA-11 (D-17): a withdrawal gives back money as money and credit as credit", async () => {
+      const stripe = fakeStripe();
+      const email = customer();
+      await give(email, 2000);
+      const soap = await stocked(5);
+      // 23.90, of which 20 with credit: Stripe charged 3.90.
+      const placed = await order(stripe, [{ variant: soap, unit: 800, quantity: 2 }], {
+        amount: 2000,
+        email,
+      });
+      const exchangeId = randomUUID();
+      await payload.db.drizzle.execute(sql`
+        INSERT INTO orders_exchanges
+          (_order, _parent_id, id, kind, status, lines, refund_due, created_at)
+        VALUES (1, ${placed.id}, ${exchangeId}, 'withdrawal', 'received',
+          ${JSON.stringify([{ lineId: placed.lineIds[0], quantity: 1, outcome: "restocked" }])}::jsonb,
+          800, now())`);
+      await refundOrder(
+        payload,
+        admin,
+        placed.id,
+        {
+          requestId: randomUUID(),
+          lines: [{ lineId: placed.lineIds[0], quantity: 1 }],
+          amount: "8.00",
+          exchangeId,
+        },
+        stripe.api,
+      );
+      // Stripe gives back only the 3.90 it charged; the other 4.10 was credit and goes back as credit.
+      expect(stripe.made.map((refund) => refund.amount)).toEqual([390]);
+      expect(await creditBalance(payload, email)).toBe(410);
+      expect(await refundRows(placed.id)).toEqual([["stripe", 800, 410]]);
+    });
+
     it("an order paid all with credit has no Stripe payment and is still refunded, as credit", async () => {
       const stripe = fakeStripe();
       const email = customer();
