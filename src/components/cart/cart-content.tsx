@@ -5,13 +5,14 @@ import { buttonClasses } from "@/components/ui/button";
 import { controlClasses } from "@/components/ui/field";
 import { Link } from "@/components/ui/link";
 import { Price } from "@/components/ui/price";
-import { RadioGroup } from "@/components/ui/choice";
+import { Checkbox, RadioGroup } from "@/components/ui/choice";
 import { Select } from "@/components/ui/select";
 import { lineTotal } from "@/domain/cart/cart";
 import { formatPrice } from "@/i18n/formats";
 import type { Locale } from "@/i18n/locales";
 import { type CartLineView, cartView, type CartView } from "@/lib/cart";
 import { submitCart } from "@/lib/cart-actions";
+import { cartCredit } from "@/lib/checkout";
 import { startCheckout } from "@/lib/checkout-actions";
 import { paymentsEnabled } from "@/lib/stripe";
 
@@ -285,12 +286,15 @@ function Summary({
   t,
   payable,
   seen,
+  credit,
 }: {
   view: CartView;
   locale: Locale;
   t: CartT;
   payable: boolean;
   seen: boolean;
+  /** F-045 CA-4: Rappen of store credit the signed-in customer can use; 0 for a guest. */
+  credit: number;
 }) {
   const { totals } = view;
   const rows: [string, string][] = [[t("subtotal"), chf(totals.subtotal, locale)]];
@@ -335,6 +339,19 @@ function Summary({
           <Hidden locale={locale} />
           {/* The customer is looking at the corrected cart: paying now accepts it. */}
           {seen && <input type="hidden" name="seen" value="1" />}
+          {credit > 0 && (
+            // F-045 CA-4: applied by default; unticking it pays everything with the card.
+            <Checkbox
+              id="use-credit"
+              name="credit"
+              value="1"
+              defaultChecked
+              data-credit={credit}
+              className="mb-4"
+              label={t("useCredit", { amount: chf(credit, locale) })}
+              hint={t("creditHint")}
+            />
+          )}
           <button type="submit" className={buttonClasses("primary", "w-full")}>
             {t("checkout")}
           </button>
@@ -362,10 +379,11 @@ function Summary({
 export type CartNotice = "changed" | "paymentUnavailable" | null;
 
 export async function CartContent({ locale, notice }: { locale: Locale; notice?: CartNotice }) {
-  const [view, t, l] = await Promise.all([
+  const [view, t, l, credit] = await Promise.all([
     cartView(locale),
     getTranslations({ locale, namespace: "Cart" }),
     getTranslations({ locale, namespace: "Listing" }),
+    paymentsEnabled() ? cartCredit() : 0,
   ]);
   return (
     <div
@@ -416,6 +434,7 @@ export async function CartContent({ locale, notice }: { locale: Locale; notice?:
             t={t}
             payable={paymentsEnabled()}
             seen={notice === "changed"}
+            credit={credit}
           />
         </div>
       )}

@@ -8,14 +8,14 @@
 
 ## Fases
 - **Fase 1 (esta):** el libro de saldo y lo que no toca el pago. Movimientos inmutables, saldo por email (CA-0, CA-1, CA-2), la cuenta enseña saldo e historial (CA-8), el panel lo enseña y hace ajustes manuales con motivo obligatorio y auditados (CA-9), y el aviso al borrar una cuenta con saldo (caso límite). Las reglas puras del checkout y del reparto del reembolso quedan escritas y probadas para las fases 2 y 3.
-- **Fase 2 (sesión de pagos):** el checkout aplica el saldo (CA-4), lo reserva mientras la sesión de Stripe está abierta, lo consume en la transacción del pedido (CA-5) y confirma sin Stripe el pedido que el saldo cubre entero (CA-7).
+- **Fase 2 (sesión de pagos):** el checkout aplica el saldo (CA-4), lo reserva mientras la sesión de Stripe está abierta, lo consume en la transacción del pedido (CA-5) y confirma sin cobro el pedido que el saldo cubre entero (CA-7, D-10).
 - **Fase 3 (con F-042 y F-043):** el abono al editar un pedido a la baja y su email (CA-3, CA-6), y el reembolso de un pedido pagado en parte con saldo (CA-10, CA-11).
 
 ## Resumen técnico
 El saldo es un **libro de movimientos**, como el stock (F-013): una tabla a la que solo se añaden filas, protegida por un *trigger* que rechaza `UPDATE` y `DELETE`. El saldo de un email es la suma de sus movimientos; nada lo guarda aparte, así que no puede descuadrarse. Toda escritura pasa por `src/lib/credit.ts`, en una transacción que bloquea el email (`pg_advisory_xact_lock`) y comprueba que el saldo no queda negativo.
 
 ## Modelo de datos
-Colección `credit_movements` (Payload, en el grupo «Clientes» del panel):
+Colección `credit_movements` (Payload, en el grupo «Ventas» del panel, junto a los pedidos):
 
 | Campo | Tipo | Notas |
 |---|---|---|
@@ -39,10 +39,13 @@ Colección `credit_movements` (Payload, en el grupo «Clientes» del panel):
 - **D-6. Borrar la cuenta (caso límite).** Si hay saldo, la confirmación de borrado (F-034) dice cuánto se pierde. Los movimientos se conservan (son contabilidad del pedido), pero sin cuenta nadie puede usarlos: el saldo «desaparece» para el cliente. Si vuelve a crear la cuenta con el mismo email, lo recupera; se acepta (es su dinero).
 - **D-7. Reglas puras para las fases 2 y 3** (`src/domain/credit/credit.ts`, 100 % de ramas): `balanceOf(movements)`, `applyCredit(total, available, wanted)` (cuánto se aplica y cuánto cobra Stripe, CA-4, CA-7) y `splitRefund(amount, paidWithCredit, alreadyBack)` (qué parte vuelve como saldo y cuál por Stripe, CA-10).
 
-## Fase 2, en avance (para revisar al empezarla)
-- La sesión de Stripe lleva un cupón de un solo uso por el importe del saldo; `orderDraft` aceptará ese descuento si coincide con `metadata.credit`.
-- Reserva: tabla `credit_holds` (sesión, email, importe, caduca con la sesión). Disponible = saldo − reservas vivas. El webhook convierte la reserva en el movimiento `purchase` dentro de la transacción del pedido; un pago fallido o una sesión caducada la sueltan (CA-5).
-- Pedido cubierto entero: se crea sin Stripe con la misma función que el webhook, desde un borrador hecho en el servidor (CA-7).
+## Fase 2: decisiones (21-12-2026)
+- **D-8. Reserva.** Tabla `credit_holds` (sesión, email, importe, caducidad), fuera de Payload: solo la escribe el servidor. Al abrir la sesión de Stripe, en una transacción con el email bloqueado, se comprueba que el saldo menos las reservas vivas de *otras* sesiones cubre el importe y se reserva; si no, la sesión se hace caducar y el cliente vuelve al carrito. Caduca una hora después que la sesión; `checkout.session.completed` sin pagar (método aplazado) la alarga a dos semanas y `async_payment_failed` la suelta. Si el navegador abre otra sesión (cambió el carrito o desmarcó la casilla), la anterior se hace caducar en Stripe y su reserva se suelta; si Stripe no puede (ya se pagó), la reserva se queda. Disponible = saldo − reservas vivas, también para los ajustes manuales negativos.
+- **D-9. Cupón y envío.** La sesión lleva un cupón de un solo uso por el saldo aplicado (`amount_off`, `max_redemptions: 1`, caduca con la reserva), con el nombre «Saldo a favor» en el idioma del cliente, y `customer_email` fijado al de la cuenta (el saldo va con el email, CA-6). Los cupones de Stripe no descuentan la tarifa de envío, así que con saldo el envío va como una línea `kind: shipping`. `orderDraft` solo acepta descuentos que sumen exactamente `metadata.credit`; cualquier otro descuento sigue siendo rechazado.
+- **D-10. Pedido cubierto entero (CA-7).** No hay formulario de dirección propio: la sesión de Stripe cobra 0 CHF (`payment_status: no_payment_required`), solo recoge la dirección, y el mismo webhook crea el pedido sin `payment_intent`. Ningún dinero pasa por Stripe; se evita duplicar el formulario de dirección y la verificación de país.
+- **D-11. Mínimo de Stripe.** Stripe no cobra menos de 0,50 CHF. Si el saldo no cubre todo, se aplica como mucho `total − 0,50`.
+- **D-12. Importes del pedido.** `total` es lo que vale el pedido (líneas + packaging + envío) y `credit` lo pagado con saldo; Stripe cobró `total − credit`. Al consumir, si el saldo bajó mientras el pago estaba abierto (no debería, por D-8), se consume lo que haya, nunca por debajo de 0, y salta una alerta.
+- **D-13. Falta de stock.** Lo que no se puede enviar vuelve primero a la tarjeta, hasta lo que cobró Stripe, y el resto como saldo (`purchaseReturn`) en la misma transacción del pedido (`splitRefund`, CA-10).
 
 ## Constitución
 - Dinero solo en transacciones y con su movimiento; libro inmutable; nada se calcula fuera del servidor. Panel en español; cuenta en los tres idiomas. El email es dato personal: el libro solo lo ve una administradora y el propio cliente.

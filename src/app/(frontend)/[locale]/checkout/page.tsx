@@ -99,7 +99,8 @@ export default async function CheckoutPage({ params }: PageProps<"/[locale]/chec
                 : []),
             ]}
             shipping={view.totals.shipping ?? 0}
-            total={view.totals.total}
+            credit={session.credit ?? 0}
+            total={view.totals.total - (session.credit ?? 0)}
           />
         </div>
       </main>

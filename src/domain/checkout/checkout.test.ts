@@ -7,6 +7,7 @@ import {
   checkoutProblems,
   CUSTOM_FIELDS,
   maskEmail,
+  orderTotal,
   returnOutcome,
   sessionParams,
 } from "./checkout";
@@ -197,6 +198,48 @@ describe("sessionParams (CA-2…CA-5)", () => {
     const label = params.custom_fields?.[0]?.label.custom;
     expect(label).toHaveLength(50);
     expect(label?.endsWith("…")).toBe(true);
+  });
+});
+
+describe("sessionParams with store credit (F-045 CA-4)", () => {
+  const credit = { email: "ana@example.test", amount: 1200, coupon: "co_1" };
+
+  it("applies the one-use coupon, locks the account's email and names the credit", () => {
+    const params = sessionParams(input({ credit }));
+    expect(params.discounts).toEqual([{ coupon: "co_1" }]);
+    expect(params.customer_email).toBe("ana@example.test");
+    expect(params.metadata).toMatchObject({ credit: "1200", credit_email: "ana@example.test" });
+  });
+
+  it("D-9: charges the shipping as a line, so the credit can cover it", () => {
+    const params = sessionParams(input({ credit }));
+    expect(params).not.toHaveProperty("shipping_options");
+    expect(params.line_items?.at(-1)).toEqual({
+      quantity: 1,
+      price_data: {
+        currency: "chf",
+        unit_amount: 850,
+        product_data: { name: "Suiza", metadata: { kind: "shipping" } },
+      },
+    });
+    const free = sessionParams(input({ credit, shipping: { zone: "", charged: 0 } }));
+    expect(free.line_items).toHaveLength(2);
+    const unnamed = sessionParams(input({ credit, shipping: { zone: "", charged: 500 } }));
+    expect(unnamed.line_items?.at(-1)?.price_data?.product_data?.name).toBe("Envío");
+  });
+
+  it("without a coupon yet, or with no credit, is a plain session", () => {
+    expect(sessionParams(input({ credit: { ...credit, coupon: undefined } })).discounts).toEqual(
+      [],
+    );
+    const none = sessionParams(input({ credit: { ...credit, amount: 0 } }));
+    expect(none).not.toHaveProperty("discounts");
+    expect(none.metadata).not.toHaveProperty("credit");
+  });
+
+  it("charges the total minus the credit", () => {
+    expect(chargedTotal(input({ credit }))).toBe(2 * 1990 + 900 + 850 - 1200);
+    expect(orderTotal(input({ credit }))).toBe(2 * 1990 + 900 + 850);
   });
 });
 

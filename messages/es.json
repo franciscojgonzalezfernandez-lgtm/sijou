@@ -353,6 +353,8 @@
     "noticeCancelLabel": "Cancelar el aviso de {name}"
   },
   "Cart": {
+    "useCredit": "Usar mi saldo a favor ({amount} disponibles)",
+    "creditHint": "Se descuenta en el pago. Lo que no cubra se paga con tarjeta u otro método.",
     "metaTitle": "Carrito",
     "title": "Carrito",
     "empty": "Tu carrito está vacío.",
@@ -408,6 +410,8 @@
     "paymentUnavailable": "Ahora mismo no se puede iniciar el pago. Inténtalo de nuevo en unos minutos."
   },
   "Checkout": {
+    "credit": "Saldo a favor",
+    "creditLine": "Saldo a favor",
     "metaTitle": "Pago",
     "title": "Pago",
     "backToCart": "Volver al carrito",
@@ -511,6 +515,7 @@
     "orderShipping": "Envío",
     "orderFree": "gratis",
     "orderTotal": "Total pagado",
+    "orderCredit": "De ello, con saldo a favor",
     "orderRefundedTotal": "Reembolsado",
     "orderShipTo": "Dirección de envío",
     "orderCancelledSubject": "Tu pedido {number} no ha podido completarse",

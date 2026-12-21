@@ -20,6 +20,19 @@ Los pedidos se ven en el panel, en **Ventas → Pedidos** (solo lectura por ahor
 
 El cliente ve «Estamos confirmando tu pago» hasta que el pedido existe; la página se recarga sola.
 
+## Saldo a favor (F-045)
+Un cliente con cuenta y saldo ve en el carrito la casilla «Usar mi saldo a favor», marcada. Al pagar:
+
+1. El servidor calcula el saldo disponible (saldo menos lo **reservado** por otros pagos abiertos) y crea en Stripe un **cupón de un solo uso** por ese importe, que Stripe enseña como la línea «Saldo a favor». Con saldo, el envío va como una línea más para que el cupón también lo cubra.
+2. El saldo queda **reservado** mientras la sesión de Stripe puede pagarse (una hora más que la sesión; dos semanas si el método de pago es aplazado). Un ajuste manual negativo no puede tocar lo reservado.
+3. El webhook **consume** el saldo en la misma transacción que crea el pedido (movimiento «Uso en compra»). Un pago aplazado que falla suelta la reserva y no gasta nada.
+4. Si el saldo cubre todo, Stripe cobra 0 CHF: solo pide la dirección y el pedido se confirma igual. Si no lo cubre, el saldo se queda donde Stripe aún puede cobrar el resto (mínimo 0,50 CHF).
+5. Si a un pedido pagado en parte con saldo le falta stock, se devuelve primero a la tarjeta lo que pagó la tarjeta, y el resto vuelve como saldo («Devolución de uso»).
+
+El pedido guarda el **total** y, aparte, lo **pagado con saldo a favor**: Stripe cobró la diferencia.
+
+**Paso manual:** la clave restringida de Stripe necesita permiso de **escritura en Cupones** (Coupons), además de Checkout Sessions. Sin él, un cliente con saldo no puede pagar (vuelve al carrito con «pago no disponible») y llega la alerta de Sentry; quien no tiene saldo no se entera.
+
 ## Variables
 | Variable | Qué es | Secreta |
 |---|---|---|

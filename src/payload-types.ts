@@ -590,13 +590,17 @@ export interface Order {
    */
   shipping: number;
   /**
-   * En céntimos (Rappen).
+   * En céntimos (Rappen). Lo cobrado por Stripe es el total menos el saldo a favor.
    */
   total: number;
   /**
    * En céntimos (Rappen).
    */
   refunded: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  credit: number;
   /**
    * «Pendiente»: Stripe no pudo devolver el dinero; hay que repetirlo.
    */
@@ -1744,6 +1748,7 @@ export interface OrdersSelect<T extends boolean = true> {
   shipping?: T;
   total?: T;
   refunded?: T;
+  credit?: T;
   refundStatus?: T;
   currency?: T;
   shippingName?: T;

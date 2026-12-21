@@ -1,4 +1,4 @@
-import { SEED_CUSTOMER_EMAIL } from "../scripts/seed-data";
+import { SEED_CUSTOMER_EMAIL, seedProduct, seedProductPaths } from "../scripts/seed-data";
 import { adminSession } from "./admin-session";
 import { api, useToken } from "./catalog-helpers";
 import { expect, expectAccessible, test, visit } from "./fixtures";
@@ -8,6 +8,8 @@ import { withLock } from "./lock";
 // customer sees it in the account. Movements are never deleted: each run adds one.
 const password = process.env.SEED_ADMIN_PASSWORD ?? "";
 const hasSeed = process.env.DEPLOY_ENV !== "Production" && Boolean(password);
+// The «Pagar» form, and the credit box in it, only exist with payments on (F-032).
+const paymentsOn = process.env.PAYMENTS === "on";
 
 test.describe("F-045 store credit", () => {
   test("the credit endpoints are closed without a session", async ({ page }) => {
@@ -74,6 +76,29 @@ test.describe("F-045 store credit", () => {
         // Deleting the account says how much would be lost.
         await expect(customer.locator("[data-delete-credit]")).toContainText("store credit");
         await expectAccessible(customer);
+
+        // Phase 2, CA-4: the cart offers the credit, ticked; the guest's cart never does.
+        if (paymentsOn) {
+          await visit(customer, seedProductPaths.es, {
+            ready: (p) => p.locator("#product[data-enhanced]"),
+          });
+          await customer.getByRole("button", { name: "Añadir al carrito" }).click();
+          await expect(customer.locator("#product").getByRole("status")).toHaveText(
+            "Añadido al carrito.",
+          );
+          await visit(customer, "/es/carrito", { ready: (p) => p.locator("#cart") });
+          const box = customer.getByRole("checkbox", { name: /Usar mi saldo a favor/ });
+          await expect(box).toBeChecked();
+          await expect(box).toHaveAttribute("data-credit", String(after));
+          await expect(box).toHaveAccessibleDescription(/Se descuenta en el pago/);
+          await expectAccessible(customer);
+          await customer
+            .locator("[data-line]")
+            .filter({ has: customer.getByRole("heading", { name: seedProduct.name.es }) })
+            .getByRole("button", { name: "Eliminar" })
+            .click();
+          await expect(customer.locator("[data-line]")).toHaveCount(0);
+        }
       } finally {
         await context.close();
       }
