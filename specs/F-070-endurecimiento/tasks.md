@@ -12,7 +12,7 @@
 
 ## Fase 2 (al cerrar los pagos)
 - [ ] CA-1 CSP con nonces (medir Lighthouse antes)
-- [ ] CA-2 sesiones de checkout
+- [x] CA-2 sesiones de checkout (D-7)
 - [ ] CA-3 revisión ASVS nivel 1 del checkout y los pagos
 - [ ] CA-6 restauración en una rama de Neon, documentada
 - [x] CA-8 webhooks de pagos ([asvs.md](./asvs.md))

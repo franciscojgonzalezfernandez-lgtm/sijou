@@ -2,10 +2,12 @@ import { sql } from "@payloadcms/db-postgres";
 import { getPayload, type Payload } from "payload";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CHECKOUT_SESSION_LIMIT } from "@/domain/auth/auth";
 import { parseCart } from "@/domain/cart/cart";
 import { chargedTotal, sessionParams } from "@/domain/checkout/checkout";
 import config from "@/payload.config";
 
+import { attemptKey, recordFailure } from "./auth/attempts";
 import { CART_COOKIE } from "./cart";
 import { addToCart, changeCart } from "./cart-actions";
 import {
@@ -109,7 +111,10 @@ vi.mock("next-intl/server", () => ({
 vi.mock("@/i18n/navigation", () => ({
   getPathname: ({ locale, href }: { locale: string; href: string }) => `/${locale}${href}`,
 }));
+/** F-070 CA-2: the IP the request comes from; a new one per test, so limits do not carry over. */
+const client = vi.hoisted(() => ({ ip: "198.51.100.1" }));
 vi.mock("next/headers", () => ({
+  headers: () => Promise.resolve(new Headers({ "x-forwarded-for": client.ip })),
   cookies: () =>
     Promise.resolve({
       get: (name: string) => {
@@ -231,6 +236,7 @@ describe.runIf(url)("checkout in Postgres (F-032)", () => {
     signedIn.email = null;
     stripe.state.created = 0;
     stripe.state.skew = 0;
+    client.ip = `198.51.100.${Math.floor(Math.random() * 1e6)}-${Date.now()}`;
   });
 
   afterAll(async () => {
@@ -304,6 +310,24 @@ describe.runIf(url)("checkout in Postgres (F-032)", () => {
     expect(await pay()).toBe("/es/checkout");
     expect(stripe.state.created).toBe(2);
     expect(jar.get(CHECKOUT_COOKIE)?.value).toBe("cs_test_fake2");
+  });
+
+  it("F-070 CA-2: past the limit of new sessions for one IP, no session is opened", async () => {
+    await fill();
+    const key = attemptKey("ip", `checkout:${client.ip}`);
+    await recordFailure(
+      Array.from({ length: CHECKOUT_SESSION_LIMIT - 1 }, () => key),
+      new Date(),
+    );
+    // The last one allowed is opened and counted.
+    expect(await pay()).toBe("/es/checkout");
+    expect(stripe.state.created).toBe(1);
+    // A session already open for the same cart is still handed back: it costs Stripe nothing.
+    expect(await pay()).toBe("/es/checkout");
+    // A new cart needs a new session, and there is no room left.
+    await changeCart(form({ intent: "update", variant: soap.variantId, quantity: 2 }));
+    expect(await pay()).toBe("/es/cart?payment=unavailable");
+    expect(stripe.state.created).toBe(1);
   });
 
   it("CA-1: a tampered cookie price never reaches Stripe: back to the cart with a notice", async () => {
