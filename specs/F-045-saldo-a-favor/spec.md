@@ -26,7 +26,7 @@ Cuando la edición de un pedido lo deja más barato, la diferencia no se devuelv
 - **CA-8** La cuenta del cliente muestra el saldo actual y el historial de movimientos.
 - **CA-9** El panel muestra el saldo en la ficha del cliente y permite ajustes manuales con motivo obligatorio (auditados).
 - **CA-10** Si se reembolsa un pedido que se pagó en parte con saldo, la parte pagada con saldo vuelve como saldo y la parte pagada con dinero vuelve por Stripe.
-- **CA-11** Consumidores de la UE: si piden el reembolso en dinero en lugar de saldo (derecho de desistimiento), se hace por Stripe (F-043).
+- **CA-11** Consumidores de la UE que desisten (derecho de desistimiento): lo que pagaron en dinero vuelve en dinero por Stripe (F-043); lo que pagaron con saldo vuelve como saldo. Decidido por el responsable el 21-12-2026 (antes decía «en dinero en lugar de saldo»; Stripe no puede devolver más de lo que cobró).
 
 ## Estrategia de pruebas
 - Unitarias (100 % de ramas): cálculo del saldo, aplicación en el checkout (parcial y total), reparto del reembolso entre saldo y dinero.
