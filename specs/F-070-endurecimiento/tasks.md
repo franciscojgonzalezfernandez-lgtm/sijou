@@ -11,7 +11,9 @@
 - [x] H-11 (12 caracteres) y H-12 (contraseña después de verificar), decididos por el responsable el 21-12-2026
 
 ## Fase 2 (al cerrar los pagos)
-- [ ] CA-1 CSP con nonces (medir Lighthouse antes)
+- [x] CA-1 CSP de orígenes en modo informe, con informes a Sentry (D-6)
+- [ ] CA-1 aplicar la CSP de orígenes cuando Sentry no muestre informes legítimos (D-6)
+- [ ] CA-1 CSP con nonces: solo si el responsable acepta la caída de rendimiento (D-5)
 - [x] CA-2 sesiones de checkout (D-7)
 - [x] CA-3 revisión ASVS nivel 1 del checkout y los pagos ([asvs.md](./asvs.md), P-1 a P-6)
 - [ ] CA-6 restauración en una rama de Neon, documentada

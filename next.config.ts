@@ -8,6 +8,7 @@ import {
   PHASE_PRODUCTION_SERVER,
 } from "next/constants";
 
+import { contentSecurityPolicy } from "./src/domain/security/csp";
 import { isIndexable } from "./src/domain/seo/sitemap";
 import { serverEnv } from "./src/env";
 
@@ -17,11 +18,12 @@ const noindex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
 
 /**
  * Baseline security headers on every response. HSTS is sent here too (F-070, ASVS 14.4.5), not
- * left to the host: browsers ignore it over http://localhost. The strict CSP with
- * nonces is F-070 CA-1; until then the CSP only sets the directives that need no nonce, so it
- * cannot block a script or a style.
+ * left to the host: browsers ignore it over http://localhost. The enforced CSP only sets the
+ * directives that cannot block a script or a style; the full list of origins (F-070 CA-1, plan
+ * D-5) is sent as Report-Only, with reports to Sentry, until real visits show it blocks nothing
+ * it should allow.
  */
-const securityHeaders = [
+const securityHeaders = (dev: boolean) => [
   { key: "Strict-Transport-Security", value: "max-age=63072000" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -33,6 +35,10 @@ const securityHeaders = [
   {
     key: "Content-Security-Policy",
     value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
+  },
+  {
+    key: "Content-Security-Policy-Report-Only",
+    value: contentSecurityPolicy({ sentryDsn: process.env.SENTRY_DSN, dev }),
   },
 ];
 
@@ -51,7 +57,10 @@ const nextConfig: NextConfig = {
   // but the launched production one (`SITE_INDEXABLE=on`, F-072) is kept out of search engines.
   headers: () =>
     Promise.resolve([
-      { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/:path*",
+        headers: securityHeaders(process.env.NODE_ENV === "development"),
+      },
       ...(isIndexable(process.env)
         ? [
             { source: "/admin/:path*", headers: noindex },
