@@ -13,7 +13,47 @@ export const EDIT_SETTLEMENTS = {
   none: "Sin diferencia",
   credit: "Saldo a favor",
   card: "Devuelto a la tarjeta",
+  payment: "Pago pendiente",
+  paidWithCredit: "Pagada con saldo",
 } as const;
+
+/** Plan D-10: Stripe charges no less than 0.50 CHF; a smaller rest is not charged. */
+export const STRIPE_MINIMUM = 50;
+/** CA-4: the payment link lasts 7 days; then the edit is undone (plan D-14). */
+export const PAYMENT_DAYS = 7;
+export const PAYMENT_STATUSES = {
+  pending: "Pendiente",
+  paid: "Pagado",
+  expired: "Caducado (edición revertida)",
+  stuck: "Caducado sin revertir: resolver a mano",
+  closed: "Cerrado sin cobrar",
+} as const;
+export type PaymentStatus = keyof typeof PAYMENT_STATUSES;
+
+/** Plan D-11: what a pending (or stuck) payment blocks, said where it blocks. */
+export const PENDING_PAYMENT_MESSAGE =
+  "Este pedido tiene un pago pendiente de una edición: hasta que se pague o se revierta no admite envíos, reembolsos, cambios ni otra edición.";
+
+/** Plan D-11: a payment still open keeps the order as it is. */
+export const blocksOrder = (status: PaymentStatus): boolean =>
+  status === "pending" || status === "stuck";
+
+export function paymentExpiry(now: Date): Date {
+  return new Date(now.getTime() + PAYMENT_DAYS * 86_400_000);
+}
+
+/** Plan D-12: what the payment page shows for a payment. */
+export function paymentView(
+  payment: { status: PaymentStatus; expiresAt: Date } | null,
+  now: Date,
+): "missing" | "payable" | "paid" | "expired" {
+  if (!payment) return "missing";
+  if (payment.status === "paid") return "paid";
+  if (payment.status === "pending" && payment.expiresAt.getTime() > now.getTime()) {
+    return "payable";
+  }
+  return "expired";
+}
 
 /** CA-1: the statuses an order can be edited in. */
 export const EDITABLE_STATUSES = [
@@ -61,14 +101,17 @@ export interface OrderForEdit {
   total: number;
   /** Plan D-1: an exchange still open blocks editing. */
   openExchange: boolean;
+  /** Plan D-11: so does a payment of an earlier edit that is still open. */
+  pendingPayment?: boolean;
   address: EditAddress;
   lines: readonly EditLine[];
 }
 
 /** CA-1, plan D-1: why an order cannot be edited, or null when it can. */
 export function editBlocker(
-  order: Pick<OrderForEdit, "status" | "openExchange" | "lines">,
+  order: Pick<OrderForEdit, "status" | "openExchange" | "pendingPayment" | "lines">,
 ): string | null {
+  if (order.pendingPayment) return PENDING_PAYMENT_MESSAGE;
   if (!(EDITABLE_STATUSES as readonly string[]).includes(order.status)) {
     return "Solo se pueden editar pedidos pagados, en preparación o reservados.";
   }
@@ -252,8 +295,6 @@ export interface EditPlan {
   difference: number;
 }
 
-const formatChf = (rappen: number): string => (rappen / 100).toFixed(2);
-
 const sameAddress = (a: EditAddress, b: EditAddress): boolean =>
   (Object.keys(a) as (keyof EditAddress)[]).every((key) => a[key] === b[key]);
 
@@ -402,27 +443,35 @@ export function planEdit(
 export type Settlement =
   | { kind: "none" }
   | { kind: "refund"; card: number; credit: number }
-  /** CA-4: phase 2 charges it; phase 1 refuses it (plan D-6). */
-  | { kind: "charge"; amount: number };
+  /**
+   * CA-4, plan D-10: the customer's credit first (`creditUsed`); `due` is what Stripe charges
+   * through a pending payment; `waived` is a rest under Stripe's minimum, not charged.
+   */
+  | { kind: "charge"; creditUsed: number; due: number; waived: number };
 
 /**
- * CA-5, plan D-5: how the difference is settled. A cheaper order gives the difference back as
- * credit; when the EU customer asks for it on the card, the card gets back what it paid and was
- * not refunded yet, and the rest (what was paid with credit) goes back as credit.
+ * CA-4, CA-5, plan D-5 and D-10: how the difference is settled. A cheaper order gives the
+ * difference back as credit; when the EU customer asks for it on the card, the card gets back
+ * what it paid and was not refunded yet, and the rest (what was paid with credit) goes back as
+ * credit. A dearer one takes the customer's credit first and charges the rest.
  */
 export function settle(
   difference: number,
   toCard: boolean,
   /** What Stripe charged and has not refunded yet, in Rappen. */
   cardLeft: number,
+  /** The customer's available credit, in Rappen. */
+  available = 0,
 ): Settlement {
   if (difference === 0) return { kind: "none" };
-  if (difference > 0) return { kind: "charge", amount: difference };
+  if (difference > 0) {
+    const creditUsed = Math.min(difference, Math.max(0, available));
+    const rest = difference - creditUsed;
+    return rest < STRIPE_MINIMUM
+      ? { kind: "charge", creditUsed, due: 0, waived: rest }
+      : { kind: "charge", creditUsed, due: rest, waived: 0 };
+  }
   const back = -difference;
   const card = toCard ? Math.min(back, Math.max(0, cardLeft)) : 0;
   return { kind: "refund", card, credit: back - card };
 }
-
-/** Plan D-6: the phase 1 message for an edit that makes the order dearer. */
-export const dearerMessage = (difference: number): string =>
-  `Esta edición encarece el pedido en ${formatChf(difference)} CHF. Cobrar la diferencia llega con los pagos pendientes.`;

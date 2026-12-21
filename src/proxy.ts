@@ -4,7 +4,7 @@ import createMiddleware from "next-intl/middleware";
 import messages from "../messages/en.json";
 import { PAGE_SEGMENT, splitCategoryPage } from "./domain/catalog/listing";
 import { reservedSegments } from "./domain/catalog/tree";
-import { MY_ORDERS_SEGMENT, isAccessToken } from "./domain/orders/lifecycle-emails";
+import { MY_ORDERS_SEGMENT, PAY_SEGMENT, isAccessToken } from "./domain/orders/lifecycle-emails";
 import { defaultLocale, isLocale, locales, type Locale } from "./i18n/locales";
 import { routing } from "./i18n/routing";
 import { adminLoginRedirect, SESSION_COOKIE } from "./lib/admin-gate";
@@ -15,6 +15,7 @@ import {
   collectionExists,
   currentSlug,
   orderLinkExists,
+  paymentLinkExists,
   pageExists,
   postExists,
   topicExists,
@@ -169,6 +170,13 @@ export default async function proxy(request: NextRequest) {
   if (isLocale(first) && rest[0] === MY_ORDERS_SEGMENT[first]) {
     const token = rest[1];
     if (rest.length !== 2 || !isAccessToken(token) || !(await orderLinkExists(token))) {
+      return NextResponse.rewrite(new URL(`/${first}/404`, request.url));
+    }
+  }
+  // F-042 plan D-12: the same for a payment link.
+  if (isLocale(first) && rest[0] === PAY_SEGMENT[first]) {
+    const token = rest[1];
+    if (rest.length !== 2 || !isAccessToken(token) || !(await paymentLinkExists(token))) {
       return NextResponse.rewrite(new URL(`/${first}/404`, request.url));
     }
   }

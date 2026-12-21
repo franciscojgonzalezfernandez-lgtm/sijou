@@ -39,7 +39,7 @@ La administradora prepara y envía los pedidos a mano, y lleva su estado desde e
 - Etiquetas de transportista (F-108).
 
 ## Notas de implementación (15-12-2026)
-- **CA-9** (pestaña «Pendientes de pago») llega con F-042, que crea esos cobros. **CA-11** (pedidos enlazados de una reserva) llega con F-060. El resto está hecho (plan D-1).
+- **CA-9** (pestaña «Pendientes de pago») está hecha en F-042 fase 2. **CA-11** (pedidos enlazados de una reserva) llega con F-060. El resto está hecho (plan D-1).
 - El email de «pedido enviado» es de F-041: registrar un envío todavía no avisa al cliente.
 
 ## Dudas

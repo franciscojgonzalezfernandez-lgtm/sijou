@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import config from "@payload-config";
 import { cookies } from "next/headers";
 import { sql } from "@payloadcms/db-postgres";
@@ -46,6 +48,14 @@ export const isSessionId = (value: unknown): value is string =>
 
 /** What `metadata.site` of our sessions holds. */
 export const siteOrigin = (): string => serverEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+
+/**
+ * F-070: a Stripe idempotency key built from database ids, scoped to this site. Environments that
+ * share a Stripe account and mode (previews, staging) repeat ids, and Stripe would refuse the
+ * second one's request as a reuse of the key with other parameters.
+ */
+export const siteKey = (key: string): string =>
+  `${createHash("sha256").update(siteOrigin()).digest("hex").slice(0, 12)}-${key}`;
 
 export interface PreparedCheckout {
   view: CartView;
