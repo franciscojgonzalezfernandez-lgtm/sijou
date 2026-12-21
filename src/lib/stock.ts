@@ -296,7 +296,7 @@ export async function adjustLot(
 export interface Consumption {
   variantId: number;
   quantity: number;
-  reason: Extract<Reason, "sale" | "expiry">;
+  reason: Extract<Reason, "sale" | "expiry" | "exchange">;
   refType: Extract<Reference, "order" | "expiry">;
   refId?: string | null;
   /** F-014 D-3: normal lots by default; «Ofertas» sells from offer lots only (phase 2). */
@@ -353,6 +353,69 @@ export async function consume(
   const result = await payload.db.drizzle.transaction(run);
   if (result.ok) expireProductStock(result.productId);
   return result;
+}
+
+/** F-044 CA-3: units of a returned order line put back where they came from. */
+export interface Return {
+  variantId: number;
+  quantity: number;
+  orderId: number;
+  actor: { actorId: number | null; actorEmail: string | null };
+}
+
+/**
+ * F-044 CA-3, plan D-2: puts returned units back into the lots that the order's sale took them
+ * from (its `sale` movements for the variant, less what was already returned), one `return`
+ * movement per lot. Refused (`missing`) when the sale left fewer units than that. Joins the
+ * caller's transaction, which expires `stockTag` of `productId` after its commit.
+ */
+export async function returnToLots(
+  payload: Payload,
+  tx: Tx,
+  back: Return,
+): Promise<{ ok: true; productId: number | null } | { ok: false; missing: number }> {
+  const ref = String(back.orderId);
+  const { rows: sold } = await tx.execute<{ lot_id: number; units: number }>(sql`
+    SELECT lot_id, sum(-delta)::int AS units
+    FROM stock_movements
+    WHERE ref_type = 'order' AND ref_id = ${ref} AND variant_id = ${back.variantId}
+      AND reason IN ('sale', 'return')
+    GROUP BY lot_id HAVING sum(-delta) > 0 ORDER BY lot_id`);
+  let left = back.quantity;
+  const plan: { lotId: number; quantity: number }[] = [];
+  for (const row of sold) {
+    if (left === 0) break;
+    const quantity = Math.min(left, Number(row.units));
+    plan.push({ lotId: Number(row.lot_id), quantity });
+    left -= quantity;
+  }
+  if (left > 0) return { ok: false, missing: left };
+  const variant = await variantInfo(tx, back.variantId);
+  const before = await unitsAvailable(tx, back.variantId);
+  for (const step of plan) {
+    const { rows } = await tx.execute<{ code: string; quantity_available: number }>(sql`
+      UPDATE lots SET quantity_available = quantity_available + ${step.quantity}, updated_at = now()
+      WHERE id = ${step.lotId} RETURNING code, quantity_available`);
+    const lot = rows[0];
+    if (!lot) return { ok: false, missing: step.quantity };
+    await insertMovement(tx, {
+      variantId: back.variantId,
+      variantSku: variant?.sku ?? "",
+      lotId: step.lotId,
+      lotCode: lot.code,
+      delta: step.quantity,
+      quantityAfter: Number(lot.quantity_available),
+      reason: "return",
+      refType: "order",
+      refId: ref,
+      actor: back.actor,
+    });
+  }
+  // F-063: a sold-out variant that comes back tells the customers waiting for it.
+  if (restocked(before, await unitsAvailable(tx, back.variantId))) {
+    await notifyRestocked(payload, tx, back.variantId);
+  }
+  return { ok: true, productId: variant?.productId ?? null };
 }
 
 /** F-014: what the daily job did to one lot. */

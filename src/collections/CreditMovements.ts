@@ -37,7 +37,7 @@ export const CreditMovements: CollectionConfig = {
   timestamps: false,
   lockDocuments: false,
   admin: {
-    group: "Pedidos",
+    group: "Ventas",
     useAsTitle: "email",
     defaultColumns: ["createdAt", "email", "amount", "reason", "order", "author"],
     description:
