@@ -12,4 +12,4 @@
 - [x] Unitarias, integración y E2E con axe
 
 ## Fase 2 (sesión de pagos, con F-043)
-- [ ] Reembolso del desistimiento por Stripe con el importe calculado
+- [x] Reembolso del desistimiento por Stripe con el importe calculado (F-043, D-8)

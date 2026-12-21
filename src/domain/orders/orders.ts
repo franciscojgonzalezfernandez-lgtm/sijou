@@ -35,6 +35,8 @@ export const HANDLED_EVENTS = [
   "checkout.session.completed",
   "checkout.session.async_payment_succeeded",
   "checkout.session.async_payment_failed",
+  // F-043 CA-7: a refund made in Stripe's dashboard (or one of ours, already recorded).
+  "charge.refunded",
 ] as const;
 
 /**
