@@ -59,7 +59,7 @@ Las líneas del pedido se reescriben: una línea de la que se quitan unidades ba
 ## Pruebas
 - Unitarias (100 % de ramas en `src/domain/orders/edits.ts`): validación (estados, líneas enviadas, cantidades, SKU desconocido, quitar todo), precios de lo quitado y lo añadido, envío con país nuevo, bloqueado o que pasa el umbral de envío gratis, diferencia y su liquidación (saldo, tarjeta con tope, parte pagada con saldo).
 - Integración: quitar una línea devuelve el stock a su lote y abona el saldo; sustituir un producto deja los movimientos `return` y `sale` correctos; añadir sin stock no cambia nada; la misma petición dos veces edita una vez; la devolución a la tarjeta pide a Stripe el importe correcto.
-- E2E: la administradora quita una línea de un pedido pagado → la vista previa enseña la diferencia → confirma → el saldo aparece en la cuenta del cliente (axe); un pedido enviado no enseña el bloque de edición.
+- E2E (sobre el pedido pagado de la semilla, `SJ-0000-000003`): la administradora cambia la dirección → «Calcular» enseña la diferencia → confirma → la edición aparece en el historial (axe); un campo obligatorio vacío se rechaza junto al campo; un pedido enviado no enseña el formulario; los endpoints están cerrados sin sesión. La prueba va y vuelve entre dos ciudades para poder repetirse sobre la misma base de datos; quitar unidades, el stock y el saldo se prueban en integración, porque cada ejecución consumiría el pedido de la semilla.
 
 ## Riesgos
 | Riesgo | Mitigación |
