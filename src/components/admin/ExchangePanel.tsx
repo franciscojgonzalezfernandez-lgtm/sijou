@@ -204,8 +204,8 @@ export function ExchangePanel({
               )}
               {typeof entry.refundDue === "number" && (
                 <p>
-                  Importe a reembolsar: <strong>{money(entry.refundDue)}</strong> (hazlo desde
-                  Stripe hasta que el panel tenga reembolsos)
+                  Importe a reembolsar: <strong>{money(entry.refundDue)}</strong> (desde
+                  «Reembolsos», más abajo)
                 </p>
               )}
               <p className="order-panel__hint">

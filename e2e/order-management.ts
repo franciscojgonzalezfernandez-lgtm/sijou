@@ -251,3 +251,38 @@ export async function manageOrder(page: Page, number: string, product: string, a
   expect(rows[1]).toContain(";Entregado;");
   expect(rows[1]).toContain(tracking);
 }
+
+/**
+ * F-043, on an order paid in Stripe's sandbox: one unit refunded from the panel, back to the
+ * lot it came from. The refund goes through Stripe's test mode; the stock, the order and the
+ * customer's email show it.
+ */
+export async function refundOneUnit(page: Page, number: string, product: string, price: string) {
+  const found = await api<{ docs: OrderDoc[] }>(
+    page.request,
+    "get",
+    `/api/orders?where[number][equals]=${number}&depth=0`,
+  );
+  const order = found.docs[0]!;
+  await visit(page, `/admin/collections/orders/${order.id}`, {
+    ready: (p) => panel(p, number).getByRole("group", { name: "Reembolsar" }),
+  });
+  const region = panel(page, number);
+  const form = region.getByRole("group", { name: "Reembolsar" });
+  await form.getByLabel(`Unidades de ${product}`).fill("1");
+  await form.getByLabel("Devolver al stock").check();
+  await expect(form.getByLabel("Lote")).toHaveValue("");
+  await expectAccessible(page);
+  // «CHF 24.90» or «24,90 CHF», depending on the runtime's locale data.
+  const amount = new RegExp(price.replace(".", "[.,]"));
+  await form.getByRole("button", { name: new RegExp(`^Reembolsar .*${amount.source}`) }).click();
+  await expect(region.getByText(/Reembolso hecho en Stripe/)).toBeVisible({ timeout: 30_000 });
+  // CA-4: part of the money is back; the order keeps its status.
+  await expect(region.locator("[data-refund-state=partial]")).toContainText(amount);
+  await expect(region.locator("[data-refund^=re_]")).toHaveCount(1);
+  // CA-5: the customer's email.
+  await expect
+    .poll(async () => (await emailsOf(page, order.id)).map((email) => email.template))
+    .toContain("refund");
+  return order.id;
+}

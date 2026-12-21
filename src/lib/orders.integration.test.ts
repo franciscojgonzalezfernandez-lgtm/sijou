@@ -136,7 +136,7 @@ function stripeFor(...sessions: Paid[]) {
       if (!refunds.some((refund) => refund.key === key)) {
         refunds.push({ amount: params.amount, payment_intent: params.payment_intent, key });
       }
-      return Promise.resolve({});
+      return Promise.resolve({ id: `re_${key}` });
     },
   };
   return { api, refunds, state };
