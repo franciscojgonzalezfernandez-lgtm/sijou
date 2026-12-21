@@ -39,5 +39,21 @@
 - **Secretos y configuración:** variables validadas al arrancar, sin valores por defecto; una preview no puede usar la base de datos de producción; escaneo de secretos en cada PR (CA-7).
 - **Registros:** IP y email solo como HMAC; la sesión no guarda IP ni navegador.
 
+## Pagos: webhooks y endpoints de máquina (CA-8, 21-12-2026)
+
+Revisión del código de cada endpoint que no llama una persona con sesión. Sin hallazgos.
+
+| Endpoint | Protección | Prueba |
+|---|---|---|
+| `POST /api/webhooks/stripe` | Firma de Stripe sobre el cuerpo sin tocar (`constructEventAsync`, ventana de 5 minutos); sin secreto o con pagos apagados, 503. Solo trata los eventos de `HANDLED_EVENTS` y solo las sesiones de este sitio (`metadata.site`). Los importes se piden a Stripe, no se leen del evento. Idempotente: tabla de eventos de Stripe y un bloqueo por sesión, de modo que `completed` y `async_payment_succeeded` no crean dos pedidos. Un fallo responde 500 sin escribir nada y Stripe reintenta | `route.test.ts` (sin firma, firma mala, cuerpo cambiado, firma caducada, 500 con alerta, 503); E2E del mismo evento dos veces en `checkout.spec.ts` |
+| `charge.refunded` (mismo endpoint) | Solo pagos que son pedidos de este sitio (`stripe_payment_intent_id`); los reembolsos se piden a Stripe y cada uno se apunta una sola vez por su id (los nuestros, de reembolsos, cambios y ediciones, ya están apuntados y no cuentan dos veces) | Pruebas de integración de reembolsos y de ediciones |
+| `POST /api/webhooks/resend` | Firma Svix con ventana de 5 minutos; sin secreto, todo es 400. Idempotente | Unitarias de `verifyWebhook`; E2E sin firma en `emails.spec.ts` |
+| `GET /api/email/process`, `GET /api/stock/daily` | `Authorization: Bearer CRON_SECRET`, en tiempo constante; sin secreto o con uno de menos de 16 caracteres, nadie entra. Se pueden repetir sin efecto doble | Unitarias de `isCronAuthorized`; E2E 401 en `emails.spec.ts` y `offers.spec.ts` |
+| `GET /api/checkout/return` | No cambia nada en el servidor: pregunta a Stripe por la sesión y solo vacía el carrito del navegador que la abrió (cookie de checkout) | Integración de checkout (CA-7) |
+| Vista previa del panel (`/api/*-preview`) | Solo con sesión del panel (`payload.auth`; los clientes no entran por Payload); la dirección de destino se construye en el servidor | E2E del panel |
+| `GET /api/test/observability` | 404 salvo con `OBSERVABILITY_TEST=on` fuera de producción | E2E de observabilidad |
+
+Riesgo aceptado: la página de confirmación muestra el resumen de cualquier sesión de Stripe de este sitio a quien tenga su id (`cs_…`, imposible de adivinar, solo en la URL de vuelta del propio cliente). Muestra los artículos, el total y el email al que se mandó la confirmación, pero no la dirección. El id solo viaja en la URL de vuelta de Stripe al navegador que pagó, y la página no se indexa ni se guarda en caché.
+
 ## Pendiente para cerrar CA-3 y CA-9
 - CA-1 (H-4) y la revisión del checkout, los webhooks de Stripe, los reembolsos y el saldo a favor con la sesión de pagos.
