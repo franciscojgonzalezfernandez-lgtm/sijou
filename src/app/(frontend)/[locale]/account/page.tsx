@@ -33,6 +33,7 @@ import { defaultAddressAction, deleteAddressAction } from "@/lib/address-actions
 import { addressesOf } from "@/lib/addresses";
 import { cancelNoticeAction, removeWishAction } from "@/lib/account-data-actions";
 import { creditOf } from "@/lib/credit";
+import { openPaymentsOf } from "@/lib/order-payments";
 import { noticesOf } from "@/lib/restock-notices";
 import { wishlist } from "@/lib/wishlist";
 import { signOut } from "@/lib/account-actions";
@@ -109,21 +110,35 @@ export default async function AccountPage({
 /** F-034: the account of a signed-in customer (CA-1, CA-4, CA-5, CA-7, CA-8, CA-11). */
 async function SignedIn({ locale, customer }: { locale: Locale; customer: Customer }) {
   const payload = await getPayload({ config });
-  const [t, o, names, orders, settings, wishes, notices, addresses, shipping, legal, credit] =
-    await Promise.all([
-      getTranslations({ locale, namespace: "Account" }),
-      getTranslations({ locale, namespace: "MyOrders" }),
-      getTranslations({ locale, namespace: "LocaleSwitcher" }),
-      accountOrders(payload, customer),
-      getSettings(),
-      wishlist(payload, customer.id, locale),
-      noticesOf(payload, customer.id, locale),
-      addressesOf(payload, customer.id),
-      shippingCountries(locale),
-      getLegalLinks(locale),
-      // F-045 CA-8 (plan D-2): the credit of the account's verified email.
-      creditOf(payload, customer.email),
-    ]);
+  const [
+    t,
+    o,
+    names,
+    orders,
+    settings,
+    wishes,
+    notices,
+    addresses,
+    shipping,
+    legal,
+    credit,
+    toPay,
+  ] = await Promise.all([
+    getTranslations({ locale, namespace: "Account" }),
+    getTranslations({ locale, namespace: "MyOrders" }),
+    getTranslations({ locale, namespace: "LocaleSwitcher" }),
+    accountOrders(payload, customer),
+    getSettings(),
+    wishlist(payload, customer.id, locale),
+    noticesOf(payload, customer.id, locale),
+    addressesOf(payload, customer.id),
+    shippingCountries(locale),
+    getLegalLinks(locale),
+    // F-045 CA-8 (plan D-2): the credit of the account's verified email.
+    creditOf(payload, customer.email),
+    // F-034 CA-12, F-042 plan D-15: what edits of these orders still ask to pay.
+    openPaymentsOf(payload, customer.email, locale),
+  ]);
   // F-044 CA-6: the exchanges policy, once its legal page is published (F-053).
   const returns = legal.find((page) => page.legal === "returns");
   // CA-2: the countries the shop sends to, plus any a saved address still has.
@@ -217,6 +232,36 @@ async function SignedIn({ locale, customer }: { locale: Locale; customer: Custom
         <h2 id="account-orders" className="type-heading text-brand">
           {t("ordersTitle")}
         </h2>
+        {toPay.length > 0 && (
+          <section
+            aria-labelledby="account-to-pay"
+            className="border-line flex flex-col gap-3 rounded-md border p-4"
+            data-open-payments
+          >
+            <h3 id="account-to-pay" className="type-subtitle text-brand">
+              {t("toPayTitle")}
+            </h3>
+            <ul className="flex flex-col gap-3">
+              {toPay.map((payment) => (
+                <li key={payment.url} className="type-body flex flex-col gap-2">
+                  <span>
+                    {t("toPayLine", {
+                      number: payment.number,
+                      amount: formatPrice(payment.amount / 100, locale),
+                      date: formatDate(payment.expiresAt, locale),
+                    })}
+                  </span>
+                  <a
+                    href={payment.url}
+                    className="text-accent-ink font-semibold underline underline-offset-4"
+                  >
+                    {t("toPayButton", { number: payment.number })}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {!latest && <p className="type-body">{t("noOrders")}</p>}
         {latest && (
           <section aria-labelledby="latest-order" className="flex flex-col gap-6">

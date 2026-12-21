@@ -24,6 +24,13 @@ export function myOrdersPath(locale: Locale, token: string): string {
   return `/${locale}/${MY_ORDERS_SEGMENT[locale]}/${encodeURIComponent(token)}`;
 }
 
+/** F-042 plan D-12: the page that pays an edit's difference (also in `src/i18n/routing.ts`). */
+export const PAY_SEGMENT: Record<Locale, string> = { es: "pagar", en: "pay", de: "bezahlen" };
+
+export function payUrl(origin: string, locale: Locale, token: string): string {
+  return `${origin.replace(/\/$/, "")}/${locale}/${PAY_SEGMENT[locale]}/${encodeURIComponent(token)}`;
+}
+
 /** The same, absolute: an email has no origin of its own. */
 export function myOrdersUrl(origin: string, locale: Locale, token: string): string {
   return `${origin.replace(/\/$/, "")}${myOrdersPath(locale, token)}`;

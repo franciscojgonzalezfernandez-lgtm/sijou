@@ -55,5 +55,26 @@ Revisión del código de cada endpoint que no llama una persona con sesión. Sin
 
 Riesgo aceptado: la página de confirmación muestra el resumen de cualquier sesión de Stripe de este sitio a quien tenga su id (`cs_…`, imposible de adivinar, solo en la URL de vuelta del propio cliente). Muestra los artículos, el total y el email al que se mandó la confirmación, pero no la dirección. El id solo viaja en la URL de vuelta de Stripe al navegador que pagó, y la página no se indexa ni se guarda en caché.
 
-## Pendiente para cerrar CA-3 y CA-9
-- CA-1 (H-4) y la revisión del checkout, los webhooks de Stripe, los reembolsos y el saldo a favor con la sesión de pagos.
+## Pagos: checkout, webhooks, reembolsos, saldo y enlaces de pago (CA-3, CA-9, 21-12-2026)
+Revisión asistida por IA, de solo lectura, del checkout (F-033), los webhooks de Stripe, los reembolsos (F-043), el saldo a favor (F-045) y los enlaces de pago de las ediciones (F-042, fase 2), seguida de la comprobación y el arreglo de cada hallazgo. Sin hallazgos altos.
+
+| Id | Hallazgo | Gravedad | ASVS | Estado |
+|----|----------|----------|------|--------|
+| P-1 | Un enlace de pago se podía pagar dos veces: tras pagar, y antes de que llegara el webhook, la página abría otra sesión de Stripe; el segundo pago se quedaba cobrado sin reembolso | Media | 11.1.1 | ✅ La página dice «en camino» si la última sesión ya está pagada y no abre otra; un segundo pago que llegue igualmente se reembolsa entero, con una clave por sesión (`src/lib/order-payments.ts`), con pruebas de integración |
+| P-2 | Si fallaba el reembolso de un pago tardío, el evento ya constaba como tratado y el reintento de Stripe no volvía a reembolsar | Baja-media | 11.1.1 | ✅ El evento solo se anota después del reembolso; si Stripe dice que ya está reembolsado, se da por hecho. Con prueba de integración |
+| P-3 | Los reembolsos del panel (F-043) y de las ediciones (F-042) llaman a Stripe dentro de la transacción y antes de las últimas escrituras: si una de ellas fallara, el reembolso quedaría hecho sin constar en el pedido | Baja | 11.1.1 | Aceptado de momento: las escrituras posteriores son inserciones sencillas en el mismo pedido bloqueado; el evento `charge.refunded` de Stripe anota el reembolso en el pedido (F-043 CA-7) y el índice único de `stripe_refund_id` impide contarlo dos veces. Revisar si aparece en las alertas |
+| P-4 | Las claves de idempotencia hechas con ids de la base de datos coincidían entre entornos que comparten cuenta de Stripe (previews y staging en modo prueba) | Baja | 11.1.1 | ✅ Llevan un prefijo propio del sitio (`siteKey`, `src/lib/checkout.ts`) |
+| P-5 | Un reembolso hecho desde el panel de Stripe tras una edición se perdía si luego la edición se deshacía por falta de pago (se volvía a la foto anterior) | Info | 11.1.1 | ✅ La edición no se deshace: el pago queda «bloqueado» y se avisa a la tienda, que lo cierra desde el panel. Con prueba de integración |
+| P-6 | El enlace de pago viaja en la ruta (registros de la plataforma), se guarda en Stripe como `return_url` y abrirlo crea una sesión de Stripe (también lo hacen los antivirus de correo) | Info | 8.3.x | Aceptado: es un enlace de 256 bits que solo paga el pedido, sin datos personales en la página; la clave por minuto limita las sesiones |
+
+### Comprobado sin hallazgos
+- **Importes:** el total del checkout se recalcula en el servidor; el del webhook sale de Stripe (sesión y líneas releídas), no del evento ni del navegador; todo en céntimos enteros.
+- **Webhooks:** firma comprobada sobre el cuerpo sin tocar; idempotentes (`stripe_events` en la misma transacción, bloqueo por sesión); solo se atienden las sesiones de este sitio (`metadata.site`).
+- **Saldo a favor:** cada movimiento toma un bloqueo por email; las reservas se descuentan; nunca queda negativo; el cupón es de un solo uso, caduca y va atado al carrito.
+- **Concurrencia:** el webhook, la reversión a los 7 días y las acciones del panel bloquean el pago y el pedido siempre en el mismo orden; el stock solo cambia en transacciones con su movimiento.
+- **Enlaces de pago:** 256 bits aleatorios, formato comprobado, 404 en el proxy si no existen; ni el token ni la foto del pedido salen por la API; página `noindex`, sin referer y sin datos personales.
+- **Panel:** todas las acciones de pedidos y pagos exigen administradora; los pagos no se crean ni cambian por la API; cada formulario lleva su `requestId` y su clave de Stripe.
+- **Endpoints de pagos (CA-8):** ver la sección de webhooks.
+
+## Pendiente para cerrar CA-1
+- CSP aplicada (H-4): primero en modo informe; los nonces dependen de la decisión del responsable (plan D-5).

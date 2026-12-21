@@ -27,10 +27,12 @@ import {
   type LifecycleOrder,
 } from "@/domain/orders/lifecycle-emails";
 import { emailImage } from "@/domain/products/images";
+import { PENDING_PAYMENT_MESSAGE } from "@/domain/orders/edits";
 import { serverEnv } from "@/env";
 import { isLocale } from "@/i18n/locales";
 
 import { enqueueEmail } from "./email/outbox";
+import { paymentBlocks } from "./payment-blocks";
 import type { Tx } from "./stock";
 
 /**
@@ -208,6 +210,10 @@ export async function changeStatus(
 ): Promise<{ status: OrderStatus }> {
   return payload.db.drizzle.transaction(async (tx) => {
     const order = await lock(tx, orderId);
+    // F-042 plan D-11: only «En preparación» while an edit's payment is open.
+    if (to !== "preparing" && (await paymentBlocks(tx, orderId))) {
+      throw new OrderError([{ path: "to", message: PENDING_PAYMENT_MESSAGE }], 409);
+    }
     const target = manualTransitions(order).find((status) => status === to);
     if (!target || !canTransition(order.status, target)) {
       throw refuse(
@@ -240,6 +246,9 @@ export async function addShipment(
   const shipment = parsed.shipment;
   return payload.db.drizzle.transaction(async (tx) => {
     const order = await lock(tx, orderId);
+    if (await paymentBlocks(tx, orderId)) {
+      throw new OrderError([{ path: "status", message: PENDING_PAYMENT_MESSAGE }], 409);
+    }
     const plan = planShipment(order, shipment.lineIds);
     if (!plan.ok) throw new OrderError(plan.errors);
     const shipmentId = randomUUID();

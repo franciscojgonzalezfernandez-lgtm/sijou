@@ -15,6 +15,9 @@ import config from "../src/payload.config";
 import {
   SEED_EDIT_ORDER_NUMBER,
   SEED_EXCHANGE_ORDER_NUMBER,
+  SEED_PAYMENT_AMOUNT,
+  SEED_PAYMENT_ORDER_NUMBER,
+  SEED_PAYMENT_TOKEN,
   SEED_ORDER_NUMBER,
   SEED_ORDER_TOKEN,
   SEED_CUSTOMER_EMAIL,
@@ -58,6 +61,7 @@ await seedLots(payload);
 await seedOrder(payload);
 await seedExchangeOrder(payload);
 await seedEditOrder(payload);
+await seedPaymentOrder(payload);
 await seedContentPages(payload);
 await seedBlogPosts(payload);
 await seedLegalPages(payload);
@@ -645,6 +649,54 @@ async function seedLegalPages(payload: Payload) {
  * F-042: a paid order to Zürich, not shipped yet, whose sale took 2 units of the sample variant.
  * The edit E2E test changes its address back and forth. Skipped when it already exists.
  */
+/** F-042: an older paid order of the test customer whose edit still has to be paid. */
+async function seedPaymentOrder(payload: Payload) {
+  const db = payload.db.drizzle;
+  const existing = await db.execute(
+    sql`SELECT id FROM orders WHERE number = ${SEED_PAYMENT_ORDER_NUMBER}`,
+  );
+  if (existing.rows.length > 0) return;
+  const found = await db.execute<{ id: number }>(
+    sql`SELECT id FROM variants WHERE sku = ${SEED_SKU}`,
+  );
+  const variant = found.rows[0];
+  if (!variant) return;
+  const price = Math.round(seedProduct.price * 100);
+  // Older than the customer's other order, so that one stays the latest in the account.
+  const placed = "2026-01-15T10:00:00.000Z";
+  await db.transaction(async (tx) => {
+    const { rows } = await tx.execute<{ id: number }>(sql`
+      INSERT INTO orders
+        (number, status, email, locale, subtotal, discount, packaging_amount, shipping, total,
+         refunded, refund_status, currency, shipping_name, address_line1, postal_code, city,
+         country, stripe_session_id, access_token, updated_at, created_at)
+      VALUES
+        (${SEED_PAYMENT_ORDER_NUMBER}, 'paid', ${SEED_CUSTOMER_EMAIL}, 'es', ${price}, 0, 0,
+         790, ${price + 790}, 0, 'none', 'CHF', 'Sample Customer', 'Musterstrasse 4', '8000',
+         'Zürich', 'CH', 'cs_test_seed_payment_order', 'sample-payment-order-token-for-test-data-04',
+         ${placed}, ${placed})
+      RETURNING id`);
+    const orderId = Number(rows[0]!.id);
+    await tx.execute(sql`
+      INSERT INTO orders_lines
+        (_order, _parent_id, id, name, sku, kind, quantity, unit_price, original_price, status,
+         refunded_amount, variant_id)
+      VALUES
+        (1, ${orderId}, 'seed-payment-line-1', ${seedProduct.name.es}, ${SEED_SKU}, 'product', 1,
+         ${price}, ${price}, 'allocated', 0, ${Number(variant.id)})`);
+    await recordHistory(tx, orderId, null, "paid", null, new Date(placed));
+    await tx.execute(sql`
+      INSERT INTO order_payments
+        (order_id, edit, email, amount, credit_used, status, token, expires_at, snapshot,
+         updated_at, created_at)
+      VALUES (${orderId}, 'seed-payment-edit', ${SEED_CUSTOMER_EMAIL}, ${SEED_PAYMENT_AMOUNT}, 0,
+        'pending', ${SEED_PAYMENT_TOKEN}, '2099-12-31T00:00:00.000Z',
+        ${JSON.stringify({ order: {}, lines: [], added: [], removed: [], sold: [] })}::jsonb,
+        now(), now())`);
+  });
+  payload.logger.info(`Seed: order ${SEED_PAYMENT_ORDER_NUMBER} with a pending edit payment`);
+}
+
 async function seedEditOrder(payload: Payload) {
   const db = payload.db.drizzle;
   const existing = await db.execute(

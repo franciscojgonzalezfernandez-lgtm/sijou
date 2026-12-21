@@ -19,6 +19,6 @@
 - [x] Tras fusionar F-043: el reembolso desde el panel no puede devolver por Stripe más de lo que cobró Stripe; lo pagado con saldo vuelve como saldo (fase 3, D-14…D-16)
 
 ## Fase 3 (con F-042 y F-043)
-- [ ] Abono al editar un pedido a la baja, con email (CA-3, CA-6)
+- [x] Abono al editar un pedido a la baja, con email (CA-3, CA-6): hecho en F-042 (fase 1, D-5); la subida toma el saldo primero (fase 2, D-10)
 - [x] Reembolso de un pedido pagado en parte con saldo (CA-10): reparto tarjeta primero, saldo después; pedido cubierto entero sin pago de Stripe; reintento de la falta de stock solo por la parte en dinero; email y panel con la parte en saldo
 - [ ] CA-11: desistimiento pagado en dinero en lugar de saldo — Stripe no devuelve más de lo que cobró; falta decidir la vía (transferencia) con el cliente

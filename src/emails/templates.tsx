@@ -614,6 +614,7 @@ function orderEditedEmail({ locale, settings, data }: TemplateContext): Composed
   const lines = items(data.lines);
   const subject = t("editSubject", { number });
   const intro = t("editIntro", { number });
+  const payUrl = webUrl(data.payUrl);
   const list = (title: string, entries: typeof lines, sign: string) =>
     entries.length > 0 && (
       <>
@@ -663,6 +664,26 @@ function orderEditedEmail({ locale, settings, data }: TemplateContext): Composed
         {money(data.card) > 0 && (
           <Text style={paragraph}>{t("editCard", { amount: chf(money(data.card), locale) })}</Text>
         )}
+        {money(data.creditUsed) > 0 && (
+          <Text style={paragraph}>
+            {t("editCreditUsed", { amount: chf(money(data.creditUsed), locale) })}
+          </Text>
+        )}
+        {money(data.due) > 0 && payUrl && (
+          <>
+            <Text style={paragraph}>
+              {t("editDue", {
+                amount: chf(money(data.due), locale),
+                date: new Intl.DateTimeFormat(locale, DATE_FORMAT).format(
+                  new Date(str(data.expiresAt) || Date.now()),
+                ),
+              })}
+            </Text>
+            <Button href={payUrl} style={button}>
+              {t("editPay", { amount: chf(money(data.due), locale) })}
+            </Button>
+          </>
+        )}
         <Text style={paragraph}>{t("refundQuestions")}</Text>
         <MyOrdersLink
           url={webUrl(data.myOrdersUrl) ?? undefined}
@@ -675,6 +696,44 @@ function orderEditedEmail({ locale, settings, data }: TemplateContext): Composed
 }
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
+
+/** F-042 plan D-14: the 7 days went by without the payment; the edit was undone. */
+function orderPaymentExpiredEmail({ locale, settings, data }: TemplateContext): ComposedEmail {
+  const t = translator(locale);
+  const number = str(data.number);
+  const amount = chf(typeof data.amount === "number" ? data.amount : 0, locale);
+  const subject = t("paymentExpiredSubject", { number });
+  const intro = t("paymentExpiredIntro", { number, amount });
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang={locale}
+        title={subject}
+        preview={intro}
+        texts={layoutTexts(locale, settings)}
+        address={settings.impressumAddress}
+      >
+        <Heading as="h1" style={heading}>
+          {t("paymentExpiredHeading")}
+        </Heading>
+        <Text style={paragraph}>{intro}</Text>
+        {typeof data.creditBack === "number" && data.creditBack > 0 && (
+          <Text style={paragraph}>
+            {t("paymentExpiredCredit", { amount: chf(data.creditBack, locale) })}
+          </Text>
+        )}
+        <Text style={paragraph}>{t("refundQuestions")}</Text>
+        <MyOrdersLink
+          url={webUrl(data.myOrdersUrl) ?? undefined}
+          label={t("myOrdersLink")}
+          hint={t("myOrdersHint")}
+        />
+      </EmailLayout>
+    ),
+  };
+}
+
 const pre = { ...paragraph, whiteSpace: "pre-line" as const };
 
 /** F-052 CA-4: what a customer wrote, for the shop. In Spanish, like the panel. */
@@ -959,4 +1018,5 @@ export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => Compose
   "stock-digest": stockDigest,
   refund: refundEmail,
   "order-edited": orderEditedEmail,
+  "order-payment-expired": orderPaymentExpiredEmail,
 };

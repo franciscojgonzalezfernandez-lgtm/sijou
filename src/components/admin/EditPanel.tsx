@@ -1,11 +1,13 @@
 "use client";
 
-import { type KeyboardEvent, useId, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useState } from "react";
 
 import {
   type EditAddress,
   type EditPlan,
   EDIT_SETTLEMENTS,
+  PAYMENT_STATUSES,
+  type PaymentStatus,
   type Settlement,
   editableLine,
   editBlocker,
@@ -101,13 +103,42 @@ const toErrors = (list: FieldError[] | undefined) =>
 
 function settlementText(settlement: Settlement): string {
   if (settlement.kind === "none") return "El total no cambia: no hay nada que liquidar.";
-  if (settlement.kind === "charge") return "La edición encarece el pedido.";
+  if (settlement.kind === "charge") {
+    const charge = [
+      settlement.creditUsed > 0
+        ? `Se toman ${money(settlement.creditUsed)} del saldo a favor del cliente`
+        : null,
+      settlement.due > 0
+        ? `se le piden ${money(settlement.due)} con un enlace de pago que dura 7 días; hasta que pague, el pedido no se puede enviar, y si no paga, la edición se deshace`
+        : null,
+      settlement.waived > 0
+        ? `${money(settlement.waived)} no se cobran (Stripe no cobra menos de 0,50 CHF)`
+        : null,
+    ].filter(Boolean);
+    const text = charge.join("; ");
+    return `La edición encarece el pedido. ${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+  }
   const parts = [
     settlement.card > 0 ? `${money(settlement.card)} vuelven a la tarjeta` : null,
     settlement.credit > 0 ? `${money(settlement.credit)} van al saldo a favor del cliente` : null,
   ].filter(Boolean);
   return `${parts.join(" y ")}.`;
 }
+
+/** Plan D-11: a payment of an edit, as `/api/orders/:id/payments` gives it. */
+interface Payment {
+  id: number;
+  amount: number;
+  creditUsed: number;
+  status: PaymentStatus;
+  expiresAt: string;
+  paidAt: string | null;
+}
+
+const date = (iso: string) =>
+  new Intl.DateTimeFormat("es-CH", { dateStyle: "medium", timeStyle: "short" }).format(
+    new Date(iso),
+  );
 
 /**
  * F-042: editing the order before it ships, inside `OrderPanel`. The edits already made (CA-6)
@@ -135,7 +166,20 @@ export function EditPanel({
     refundedQuantity: line.refundedQuantity ?? 0,
   }));
   const edits = order.edits ?? [];
+  const [payments, setPayments] = useState<Payment[]>([]);
+  useEffect(() => {
+    // Plan D-11: read again whenever the order changes (an edit, a payment closed).
+    const controller = new AbortController();
+    fetch(`${api}/payments`, { credentials: "include", signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : { payments: [] }))
+      .then((answer: { payments?: Payment[] }) => setPayments(answer.payments ?? []))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [api, order]);
   const blocker = editBlocker({
+    pendingPayment: payments.some(
+      (payment) => payment.status === "pending" || payment.status === "stuck",
+    ),
     status: order.status,
     openExchange: (order.exchanges ?? []).some((exchange) =>
       isOpen({ status: exchange.status as never }),
@@ -234,6 +278,39 @@ export function EditPanel({
   return (
     <>
       <h3 id={`${base}-title`}>Ediciones</h3>
+      {payments.length > 0 && (
+        <ul className="order-panel__list" aria-label="Pagos de ediciones">
+          {payments.map((payment) => (
+            <li key={payment.id} data-edit-payment={payment.status}>
+              <p>
+                <strong>{money(payment.amount)}</strong> · {PAYMENT_STATUSES[payment.status]}
+                {payment.creditUsed > 0 && ` · ${money(payment.creditUsed)} tomados del saldo`}
+              </p>
+              <p className="order-panel__hint">
+                {payment.paidAt
+                  ? `Pagado el ${date(payment.paidAt)}`
+                  : `Fecha límite: ${date(payment.expiresAt)}`}
+              </p>
+              {payment.status === "stuck" && (
+                <button
+                  type="button"
+                  className="btn btn--style-secondary btn--size-small"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(
+                      "/payments/close",
+                      { paymentId: payment.id },
+                      "Pago cerrado sin cobrar. El pedido ya se puede enviar.",
+                    )
+                  }
+                >
+                  Dar por cerrado sin cobrar
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {edits.length > 0 ? (
         <ul className="order-panel__list" aria-labelledby={`${base}-title`}>
           {edits.map((edit) => (
@@ -440,7 +517,7 @@ export function EditPanel({
             <button
               type="button"
               className="btn btn--style-primary btn--size-small"
-              disabled={busy || !preview || preview.settlement.kind === "charge"}
+              disabled={busy || !preview}
               onClick={() => void confirm()}
             >
               Confirmar edición
