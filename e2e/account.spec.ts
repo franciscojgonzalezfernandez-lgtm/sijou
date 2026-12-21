@@ -68,23 +68,41 @@ test.describe("F-007 customer accounts", () => {
     );
   });
 
-  test("CA-2, CA-4, D-6: signing up asks to confirm the email, in the active language", async ({
+  test("CA-2, CA-4, D-6: signing up sends a link to choose the password, in the active language", async ({
     page,
   }) => {
     await visit(page, "/de/konto/registrieren");
     await expect(page.getByRole("heading", { level: 1, name: "Konto erstellen" })).toBeVisible();
+    // F-070 H-12: no password here; it is chosen from the email's link.
+    await expect(page.getByLabel(/Passwort/)).toHaveCount(0);
     await expectAccessible(page);
     await page.getByLabel("E-Mail").fill(`${tag}@example.com`);
-    await page.getByLabel("Neues Passwort").fill("a");
     await page.getByRole("button", { name: "Konto erstellen" }).click();
     await expect(
-      page.getByRole("main").getByRole("status").filter({ hasText: "E-Mail" }),
+      page.getByRole("main").getByRole("status").filter({ hasText: "Passwort" }),
     ).toBeVisible();
 
-    // Not confirmed yet: signing in waits for the link.
+    // No account until the link is used: signing in finds nothing.
     await visit(page, "/en/account");
-    await signIn(page, `${tag}@example.com`, "a");
-    await expect(page.getByRole("main").getByRole("alert")).toContainText("confirm your email");
+    await signIn(page, `${tag}@example.com`, "any-password-at-all");
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+      "The email or password is not correct.",
+    );
+
+    // The link's page: the password needs 12 characters (CA-4, H-11), then the link is checked.
+    await visit(page, "/en/account/verify?token=broken");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Choose your password" }),
+    ).toBeVisible();
+    const choose = page.getByLabel("New password");
+    await expect(choose).toHaveAccessibleDescription(/At least 12 characters/);
+    await choose.fill("too-short");
+    await page.getByRole("button", { name: "Create my account" }).click();
+    await expect(choose).toHaveAccessibleDescription(/Use at least 12 characters\./);
+    await expectAccessible(page);
+    await choose.fill("a-long-enough-password");
+    await page.getByRole("button", { name: "Create my account" }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("expired");
   });
 
   test("CA-3, D-5: asking for a reset link never says whether the account exists", async ({
@@ -99,7 +117,7 @@ test.describe("F-007 customer accounts", () => {
     ).toBeVisible();
 
     await visit(page, "/en/account/reset?token=broken");
-    await page.getByLabel("New password").fill("new");
+    await page.getByLabel("New password").fill("a-long-enough-password");
     await page.getByRole("button", { name: "Save password" }).click();
     await expect(page.getByRole("main").getByRole("alert")).toHaveText(
       "This link has expired or was already used. Please ask for another one.",

@@ -46,6 +46,7 @@ test.describe("admin panel", () => {
   test("baseline security headers on the shop and the panel", async ({ request }) => {
     for (const path of ["/es", "/admin/login"]) {
       const headers = (await request.get(path)).headers();
+      expect(headers["strict-transport-security"], path).toMatch(/max-age=\d{8}/);
       expect(headers["x-content-type-options"], path).toBe("nosniff");
       expect(headers["referrer-policy"], path).toBe("strict-origin-when-cross-origin");
       expect(headers["x-frame-options"], path).toBe("SAMEORIGIN");
@@ -66,6 +67,13 @@ test.describe("admin panel", () => {
     await adminContext.close();
     const headers = { Authorization: `JWT ${token}` };
     const email = `e2e-login-${randomUUID()}@example.test`;
+    // F-070 (ASVS 2.1.1): an admin password has at least 12 characters.
+    const short = await page.request.post("/api/users", {
+      headers,
+      data: { email, password: "elevenchars" },
+    });
+    expect(short.status()).toBe(400);
+    expect(await short.text()).toContain("al menos 12 caracteres");
     const password = randomUUID();
     const created = await page.request.post("/api/users", {
       headers,
