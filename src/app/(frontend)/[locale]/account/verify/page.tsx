@@ -20,9 +20,10 @@ export async function generateMetadata({
 }
 
 /**
- * F-007 CA-2: the link of the verification email lands here and the person confirms with a
- * button (a mail scanner that opens links uses nothing up). Without a link, or with an expired
- * or used one, the page offers a new link (edge case).
+ * F-007 CA-2 (changed 21-12-2026, F-070 H-12): the link of the sign-up email lands here and the
+ * person chooses the password; that creates the account, confirmed, and signs them in. Opening
+ * the link uses nothing up (a mail scanner may open it). Without a link, or with an expired or
+ * used one, the page offers a new link.
  */
 export default async function VerifyPage({
   params,
@@ -31,17 +32,18 @@ export default async function VerifyPage({
   const locale = await localeOf(params);
   await connection();
   const { token } = await searchParams;
-  const [t, confirm, resend] = await Promise.all([
+  const [t, create, resend] = await Promise.all([
     getTranslations({ locale, namespace: "Account" }),
     accountFormTexts(locale, {
-      submit: "confirmEmail",
-      pending: "confirming",
-      status: { expired: "expiredVerify" },
+      submit: "createAccount",
+      pending: "registering",
+      status: { expired: "expiredVerify", exists: "exists" },
+      newPassword: true,
     }),
     accountFormTexts(locale, {
       submit: "resend",
       pending: "sending",
-      status: { sent: "sentLink", limited: "limited" },
+      status: { sent: "sentSignUp", limited: "limited" },
     }),
   ]);
   return (
@@ -51,20 +53,16 @@ export default async function VerifyPage({
           <>
             <p className="type-body measure">{t("verifyIntro")}</p>
             <AccountForm
-              kind="verifyEmail"
-              fields={[]}
+              kind="createAccount"
+              fields={["password"]}
               hidden={{ locale, token }}
-              texts={confirm}
+              texts={create}
+              passwordAutoComplete="new-password"
             />
             <h2 className="type-heading text-brand">{t("resendTitle")}</h2>
           </>
         )}
-        <AccountForm
-          kind="resendVerification"
-          fields={["email"]}
-          hidden={{ locale }}
-          texts={resend}
-        />
+        <AccountForm kind="signUp" fields={["email"]} hidden={{ locale }} texts={resend} />
         <AccountLinks locale={locale} links={["signIn"]} />
       </SimpleMain>
     </PageShell>

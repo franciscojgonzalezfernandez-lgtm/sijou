@@ -108,16 +108,14 @@ export async function manageOrder(page: Page, number: string, product: string, a
     (entry) => entry.template === "order-shipped",
   );
   expect(shipped).toHaveLength(1);
-  const sent = await api<{
-    locale: string;
-    data: { trackingNumber: string; myOrdersUrl: string; lines: { name: string }[] };
-  }>(page.request, "get", `/api/emails/${shipped[0]!.id}?depth=0`);
-  // CA-3: in the order's language, with the tracking and the «Mis pedidos» link.
+  const sent = await api<{ locale: string }>(
+    page.request,
+    "get",
+    `/api/emails/${shipped[0]!.id}?depth=0`,
+  );
+  // CA-3: in the order's language, with the tracking and the «Mis pedidos» link. The stored data
+  // is not served (F-070 H-6): the preview shows what was sent.
   expect(sent.locale).toBe("es");
-  expect(sent.data.trackingNumber).toBe(tracking);
-  expect(sent.data.lines.map((line) => line.name)).toEqual([product]);
-  const myOrders = new URL(sent.data.myOrdersUrl).pathname;
-  expect(myOrders).toMatch(/^\/es\/mis-pedidos\/[A-Za-z0-9_-]{43}$/);
   const preview = await api<{ subject: string; html: string }>(
     page.request,
     "get",
@@ -125,7 +123,10 @@ export async function manageOrder(page: Page, number: string, product: string, a
   );
   expect(preview.subject).toBe(`Tu pedido ${number} está en camino`);
   expect(preview.html).toContain(tracking);
-  expect(preview.html).toContain(sent.data.myOrdersUrl);
+  expect(preview.html).toContain(product);
+  const link = /href="(https?:\/\/[^"]+\/es\/mis-pedidos\/[A-Za-z0-9_-]{43})"/.exec(preview.html);
+  expect(link).not.toBeNull();
+  const myOrders = new URL(link![1]!).pathname;
   // CA-7: the product's photo, in the JPEG size mail clients can draw.
   expect(preview.html).toMatch(/<img[^>]+src="[^"]+\.jpg"/);
 

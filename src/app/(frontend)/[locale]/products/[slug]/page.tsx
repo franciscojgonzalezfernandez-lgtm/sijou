@@ -1,4 +1,3 @@
-import { RichText } from "@payloadcms/richtext-lexical/react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -11,6 +10,7 @@ import { VariantPicker } from "@/components/product/variant-picker";
 import { JsonLd } from "@/components/seo/json-ld";
 import { PageShell } from "@/components/shell/page-shell";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { SafeRichText } from "@/components/ui/safe-rich-text";
 import { Link } from "@/components/ui/link";
 import { defaultVariant, photosShown } from "@/domain/products/product-page";
 import { productJsonLd } from "@/domain/seo/json-ld";
@@ -261,7 +261,7 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
               )}
             {product.description && (
               <div className="type-body measure flex flex-col gap-4">
-                <RichText data={product.description} />
+                <SafeRichText data={product.description} />
               </div>
             )}
             <ProductDetails locale={locale} details={product.details} />

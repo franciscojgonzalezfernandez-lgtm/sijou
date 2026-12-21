@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 
 import type { AccountFormTexts } from "@/components/account/account-form";
-import type { AuthField } from "@/domain/auth/auth";
+import { type AuthField, PASSWORD_MIN } from "@/domain/auth/auth";
 import type { Locale } from "@/i18n/locales";
 
 const FIELDS: readonly AuthField[] = ["name", "email", "password"];
@@ -17,8 +17,8 @@ type StatusKey = Parameters<Messages>[0] extends infer K
 export async function accountFormTexts(
   locale: Locale,
   form: {
-    submit: "signIn" | "register" | "sendLink" | "savePassword" | "confirmEmail" | "resend";
-    pending: "signingIn" | "registering" | "sending" | "saving" | "confirming";
+    submit: "signIn" | "register" | "sendLink" | "savePassword" | "createAccount" | "resend";
+    pending: "signingIn" | "registering" | "sending" | "saving";
     status: Partial<Record<keyof AccountFormTexts["status"], StatusKey>>;
     newPassword?: boolean;
   },
@@ -31,6 +31,7 @@ export async function accountFormTexts(
       password: form.newPassword ? t("labels.newPassword") : t("labels.password"),
     },
     nameHint: t("nameHint"),
+    passwordHint: t("passwordHint", { min: PASSWORD_MIN }),
     submit: t(form.submit),
     pending: t(form.pending),
     status: Object.fromEntries(
@@ -42,6 +43,7 @@ export async function accountFormTexts(
     errors: {
       required: t("errors.required"),
       email: t("errors.email"),
+      tooShort: t("errors.tooShort", { min: PASSWORD_MIN }),
       tooLong: t("errors.tooLong"),
     },
   };

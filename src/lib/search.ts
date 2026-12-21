@@ -13,6 +13,7 @@ import {
   type SearchEntry,
   SUGGESTION_COUNT,
   cleanQuery,
+  searchKey,
 } from "@/domain/search/search";
 import type { Locale } from "@/i18n/locales";
 
@@ -116,6 +117,10 @@ export async function getSearchListing(
   query: string,
   page: number,
 ): Promise<Listing> {
+  return searchListing(locale, searchKey(query), page);
+}
+
+async function searchListing(locale: Locale, query: string, page: number): Promise<Listing> {
   "use cache";
   cacheTag(CATALOG_TAG);
   const payload = await getPayload({ config });
@@ -127,6 +132,10 @@ export async function getSearchListing(
 
 /** CA-5: the first products for a query being typed. */
 export async function getSuggestions(locale: Locale, query: string): Promise<Suggestion[]> {
+  return suggestions(locale, searchKey(query));
+}
+
+async function suggestions(locale: Locale, query: string): Promise<Suggestion[]> {
   "use cache";
   cacheTag(CATALOG_TAG);
   cacheLife("hours");
