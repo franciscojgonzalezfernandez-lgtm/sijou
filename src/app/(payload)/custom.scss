@@ -1183,3 +1183,47 @@ $sj-entities: (
   align-items: center;
   justify-content: center;
 }
+
+/* F-045 CA-9: the credit ledger's balance and manual adjustment, above its list. */
+.credit-adjust {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+  margin-block: 0 1.5rem;
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  label {
+    display: block;
+    margin-bottom: 0.25rem;
+  }
+
+  input,
+  textarea {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem;
+    border: 1px solid var(--theme-elevation-400);
+    border-radius: 4px;
+    background: var(--theme-input-bg);
+    color: var(--theme-text);
+  }
+
+  &__hint {
+    margin: 0.25rem 0 0;
+    color: var(--theme-elevation-800);
+  }
+
+  &__error {
+    margin: 0.25rem 0 0;
+    color: var(--theme-error-650);
+  }
+
+  button {
+    justify-self: start;
+  }
+}
