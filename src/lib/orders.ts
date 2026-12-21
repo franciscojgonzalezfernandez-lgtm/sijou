@@ -195,12 +195,20 @@ async function sellLines(
     draft.lines
       .map((line, index) => ({ line, index }))
       .filter((entry) => entry.line.kind === kind)
-      .sort((x, y) => x.line.variantId - y.line.variantId);
+      .sort(
+        (x, y) =>
+          x.line.variantId - y.line.variantId || Number(x.line.offer) - Number(y.line.offer),
+      );
   const take = async ({ line, index }: ReturnType<typeof order>[number]) => {
     const result = await tx.transaction((savepoint) =>
       sell(
         payload,
-        { variantId: line.variantId, quantity: line.quantity, refId: String(orderId) },
+        {
+          variantId: line.variantId,
+          quantity: line.quantity,
+          refId: String(orderId),
+          ...(line.offer ? { offer: true } : {}),
+        },
         savepoint,
       ),
     );
@@ -268,14 +276,15 @@ async function insertLines(
     await tx.execute(sql`
       INSERT INTO orders_lines
         (_order, _parent_id, id, name, sku, kind, quantity, unit_price, original_price, status,
-         refunded_amount, refunded_quantity, variant_id, promotion_id, promotion_name, image_id)
+         refunded_amount, refunded_quantity, variant_id, promotion_id, promotion_name, image_id,
+         offer)
       VALUES
         (${position++}, ${orderId}, ${randomUUID()}, ${line.name || sku || "Packaging"}, ${sku},
          ${line.kind}, ${line.quantity}, ${line.unitPrice}, ${line.originalPrice}, ${line.status},
          ${line.refundedAmount}, ${line.status === "refunded" ? line.quantity : 0},
          ${line.variantId}, ${line.promotionId},
          ${line.promotionId === null ? null : (promotions.get(line.promotionId) ?? null)},
-         ${photos.get(line.variantId)?.id ?? null})`);
+         ${photos.get(line.variantId)?.id ?? null}, ${line.offer})`);
   }
   return photos;
 }

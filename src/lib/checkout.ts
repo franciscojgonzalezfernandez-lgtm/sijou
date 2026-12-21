@@ -20,6 +20,8 @@ import {
   SESSION_SECONDS,
   sessionParams,
 } from "@/domain/checkout/checkout";
+import { expiryTimestamp } from "@/domain/stock/lots";
+import { formatDate } from "@/i18n/formats";
 import { applyCredit } from "@/domain/credit/credit";
 import { toRappen } from "@/domain/products/price";
 import { serverEnv } from "@/env";
@@ -91,11 +93,23 @@ export async function prepareCheckout(
       variantId: line.variantId,
       // `details` is only missing on an unavailable line, which is a problem above.
       name: line.details?.name ?? "",
-      detail: line.details?.variant ?? null,
+      // F-014 D-12: Stripe's line says it is an offer, and until when it keeps.
+      detail:
+        [
+          line.details?.variant,
+          line.offerDetails &&
+            t("offerLine", {
+              date: formatDate(new Date(expiryTimestamp(line.offerDetails.expiresAt)), locale),
+            }),
+        ]
+          .filter(Boolean)
+          .join(" · ") || null,
       quantity: line.quantity,
       price: line.price,
       original: line.original,
-      promotionId: line.details?.promotionId ?? null,
+      // F-014 D-11: the offer is the discount, never on top of a promotion.
+      promotionId: line.offer ? null : (line.details?.promotionId ?? null),
+      ...(line.offer ? { offer: true } : {}),
     })),
     packaging:
       packaging.kind === "chosen"

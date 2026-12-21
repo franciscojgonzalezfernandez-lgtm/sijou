@@ -142,6 +142,7 @@ describe("orderDraft (CA-3, plan D-1)", () => {
         unitPrice: 800,
         originalPrice: 1000,
         promotionId: 3,
+        offer: false,
       },
       {
         kind: "product",
@@ -151,6 +152,7 @@ describe("orderDraft (CA-3, plan D-1)", () => {
         unitPrice: 500,
         originalPrice: 500,
         promotionId: null,
+        offer: false,
       },
       {
         kind: "packaging",
@@ -160,6 +162,7 @@ describe("orderDraft (CA-3, plan D-1)", () => {
         unitPrice: 300,
         originalPrice: 300,
         promotionId: null,
+        offer: false,
       },
     ]);
   });
@@ -180,6 +183,7 @@ describe("orderDraft (CA-3, plan D-1)", () => {
       unitPrice: 0,
       originalPrice: 0,
       promotionId: null,
+      offer: false,
     });
   });
 
@@ -421,6 +425,7 @@ describe("allocate (CA-5, plan D-3)", () => {
   const line = (kind: DraftLine["kind"], unitPrice: number, quantity = 1): DraftLine => ({
     kind,
     variantId: 1,
+    offer: false,
     name: "x",
     quantity,
     unitPrice,
@@ -473,5 +478,25 @@ describe("allocate (CA-5, plan D-3)", () => {
 describe("splitReservations (CA-5b, plan D-6)", () => {
   it("is one order until reservations exist (F-060)", () => {
     expect(splitReservations([1, 2, 3])).toEqual([[1, 2, 3]]);
+  });
+});
+
+describe("orderDraft: lines of «Ofertas» (F-014 D-13)", () => {
+  it("reads the pool of a product line, and never of the packaging", () => {
+    const draft = draftOf({
+      line_items: {
+        data: [
+          item({ kind: "product", variant: "7", original: "1000", pool: "offer" }, 800, 2),
+          item({ kind: "product", variant: "9", original: "500", pool: "normal" }, 500, 1, "Crema"),
+          item({ kind: "packaging", variant: "20", pool: "offer" }, 300, 1, "Packaging: Caja"),
+        ],
+      },
+      amount_total: 3190,
+    });
+    expect(draft.lines.map((line) => [line.variantId, line.offer])).toEqual([
+      [7, true],
+      [9, false],
+      [20, false],
+    ]);
   });
 });

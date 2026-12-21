@@ -8,6 +8,8 @@ export interface SummaryLine {
   quantity: number;
   /** Rappen, the whole line. */
   amount: number;
+  /** F-014 D-12: a short line under the name («Oferta · caduca el …»). */
+  note?: string | null;
 }
 
 const chf = (rappen: number, locale: Locale) => formatPrice(rappen / 100, locale);
@@ -41,10 +43,13 @@ export async function OrderSummary({
       <ul className="type-body flex flex-col gap-2">
         {lines.map((line, index) => (
           <li key={index} className="flex justify-between gap-4">
-            <span>
-              {line.quantity > 1
-                ? t("lineQuantity", { name: line.name, count: line.quantity })
-                : line.name}
+            <span className="flex flex-col">
+              <span>
+                {line.quantity > 1
+                  ? t("lineQuantity", { name: line.name, count: line.quantity })
+                  : line.name}
+              </span>
+              {line.note && <span className="type-body-sm text-ink-muted">{line.note}</span>}
             </span>
             <span className="tabular">
               {line.amount === 0 ? t("free") : chf(line.amount, locale)}
