@@ -15,7 +15,7 @@
 El saldo es un **libro de movimientos**, como el stock (F-013): una tabla a la que solo se añaden filas, protegida por un *trigger* que rechaza `UPDATE` y `DELETE`. El saldo de un email es la suma de sus movimientos; nada lo guarda aparte, así que no puede descuadrarse. Toda escritura pasa por `src/lib/credit.ts`, en una transacción que bloquea el email (`pg_advisory_xact_lock`) y comprueba que el saldo no queda negativo.
 
 ## Modelo de datos
-Colección `credit_movements` (Payload, en el grupo «Clientes» del panel):
+Colección `credit_movements` (Payload, en el grupo «Ventas» del panel, junto a los pedidos):
 
 | Campo | Tipo | Notas |
 |---|---|---|
