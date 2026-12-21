@@ -1,6 +1,7 @@
 import type { CollectionConfig, Field, PayloadRequest } from "payload";
 
 import { EXCHANGE_KINDS, EXCHANGE_REASONS, EXCHANGE_STATUSES } from "@/domain/orders/exchanges";
+import { EDIT_SETTLEMENTS } from "@/domain/orders/edits";
 import { REFUND_SOURCES } from "@/domain/orders/refunds";
 import { LINE_STATUS_LABELS, ORDER_STATUS_LABELS, ordersCsv } from "@/domain/orders/management";
 import { resolveSettings } from "@/domain/settings/settings";
@@ -430,6 +431,37 @@ export const Orders: CollectionConfig = {
       ],
     },
     {
+      // F-042 plan D-7: each edit before shipping, as it was confirmed.
+      name: "edits",
+      type: "array",
+      label: "Ediciones",
+      labels: { singular: "Edición", plural: "Ediciones" },
+      admin: { hidden: true },
+      fields: [
+        { name: "requestId", type: "text", label: "Formulario", required: true, unique: true },
+        { name: "address", type: "json", label: "Dirección (antes y después)" },
+        { name: "removed", type: "json", label: "Quitado" },
+        { name: "added", type: "json", label: "Añadido" },
+        { name: "shippingBefore", type: "number", label: "Envío antes (Rappen)", required: true },
+        { name: "shippingAfter", type: "number", label: "Envío después (Rappen)", required: true },
+        { name: "totalBefore", type: "number", label: "Total antes (Rappen)", required: true },
+        { name: "totalAfter", type: "number", label: "Total después (Rappen)", required: true },
+        { name: "difference", type: "number", label: "Diferencia (Rappen)", required: true },
+        {
+          name: "settlement",
+          type: "select",
+          label: "Liquidación",
+          required: true,
+          options: options(EDIT_SETTLEMENTS),
+        },
+        { name: "credit", type: "number", label: "Abonado como saldo (Rappen)", defaultValue: 0 },
+        { name: "card", type: "number", label: "Devuelto a la tarjeta (Rappen)", defaultValue: 0 },
+        { name: "stripeRefundId", type: "text", label: "Reembolso en Stripe" },
+        { name: "createdAt", type: "date", label: "Fecha", required: true },
+        { name: "createdBy", type: "text", label: "Hecho por" },
+      ],
+    },
+    {
       name: "notes",
       type: "array",
       label: "Notas internas",
@@ -653,6 +685,41 @@ export const Orders: CollectionConfig = {
           // Loaded on use: it reaches Stripe, which the Payload CLI has no business loading.
           const { refundOrder } = await import("@/lib/refunds");
           return Response.json(await refundOrder(req.payload, req.user, id, await body(req)), {
+            status: 201,
+          });
+        } catch (error) {
+          return refused(error);
+        }
+      },
+    },
+    {
+      // F-042: what an edit would change, without writing anything.
+      path: "/:id/edits/preview",
+      method: "post",
+      handler: async (req) => {
+        if (!req.user) return unauthorized();
+        const id = idOf(req.routeParams?.id);
+        if (id === undefined) return notFound();
+        try {
+          const { previewEdit } = await import("@/lib/order-edits");
+          return Response.json(await previewEdit(req.payload, id, await body(req)));
+        } catch (error) {
+          return refused(error);
+        }
+      },
+    },
+    {
+      // F-042 CA-1…CA-6: an edit before shipping.
+      path: "/:id/edits",
+      method: "post",
+      handler: async (req) => {
+        if (!req.user) return unauthorized();
+        const id = idOf(req.routeParams?.id);
+        if (id === undefined) return notFound();
+        try {
+          // Loaded on use: it reaches Stripe, which the Payload CLI has no business loading.
+          const { applyEdit } = await import("@/lib/order-edits");
+          return Response.json(await applyEdit(req.payload, req.user, id, await body(req)), {
             status: 201,
           });
         } catch (error) {

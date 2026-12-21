@@ -68,6 +68,10 @@ interface Locked extends OrderForRefund {
   creditBack: number;
   /** The balance the order's credit came from. */
   creditEmail: string | null;
+  /** F-042 D-5: what edits gave back, and the Stripe refunds they made. */
+  editCredit: number;
+  editCard: number;
+  editRefundIds: string[];
   paymentIntentId: string | null;
   refundStatus: string;
   lines: LockedLine[];
@@ -132,6 +136,11 @@ async function lock(
   }>(sql`
     SELECT stripe_refund_id, amount, shipping, source, exchange_id, request_id
     FROM orders_refunds WHERE _parent_id = ${id} ORDER BY _order`);
+  const edits = await tx.execute<{
+    credit: string | number | null;
+    card: string | number | null;
+    stripe_refund_id: string | null;
+  }>(sql`SELECT credit, card, stripe_refund_id FROM orders_edits WHERE _parent_id = ${id}`);
   const exchanges = await tx.execute<{
     id: string;
     kind: string;
@@ -149,6 +158,11 @@ async function lock(
     creditTaken: sumOf("purchase"),
     creditBack: sumOf("purchaseReturn"),
     creditEmail: ledger.rows.find((row) => row.reason === "purchase")?.email ?? null,
+    editCredit: edits.rows.reduce((sum, edit) => sum + Number(edit.credit ?? 0), 0),
+    editCard: edits.rows.reduce((sum, edit) => sum + Number(edit.card ?? 0), 0),
+    editRefundIds: edits.rows.flatMap((edit) =>
+      edit.stripe_refund_id ? [edit.stripe_refund_id] : [],
+    ),
     refundStatus: order.refund_status,
     paymentIntentId: order.stripe_payment_intent_id,
     lines: lines.rows.map((line) => ({
@@ -512,7 +526,11 @@ export async function chargeRefunded(
   const recorded = await payload.db.drizzle.transaction(async (tx) => {
     const order = await lock(tx, { paymentIntentId });
     if (!order) return 0;
-    const known = new Set(order.refunds.map((refund) => refund.stripeRefundId));
+    // F-042 D-5: an edit's refund to the card is already in the order, as the edit.
+    const known = new Set([
+      ...order.refunds.map((refund) => refund.stripeRefundId),
+      ...order.editRefundIds,
+    ]);
     let state = order;
     let count = 0;
     for (const refund of missingRefunds(refunds, known)) {

@@ -572,7 +572,18 @@
     "restockOnce": "This notice is sent only once. If it sells out again, you can ask for another one on the product page.",
     "restockFooterWhy": "You get this email because you asked us to tell you when this product came back.",
     "refundCreditIntro": "We have given {amount} from order {number} back to your store credit. You can use it on your next purchase now.",
-    "refundCreditPart": "Of this, {credit} goes back to your store credit, because you paid it with credit; you can use it on your next purchase now. The rest goes back to the payment method you used."
+    "refundCreditPart": "Of this, {credit} goes back to your store credit, because you paid it with credit; you can use it on your next purchase now. The rest goes back to the payment method you used.",
+    "editSubject": "We've updated your order {number}",
+    "editHeading": "Your order has changed",
+    "editIntro": "We've made the changes to your order {number}. This is how it looks now.",
+    "editAddress": "The shipping address has changed.",
+    "editRemoved": "Removed",
+    "editAdded": "Added",
+    "editLines": "Your order now",
+    "editShipping": "Shipping",
+    "editTotal": "Total",
+    "editCredit": "The difference, {amount}, is already in your store credit for your next purchase.",
+    "editCard": "We're refunding {amount} to the payment method you used. It will reach your account in 5 to 10 business days, depending on your bank."
   },
   "PackingSlip": {
     "title": "Packing slip",

@@ -596,6 +596,84 @@ function refundEmail({ locale, settings, data }: TemplateContext): ComposedEmail
   };
 }
 
+/** F-042 CA-6: the order changed before shipping: what changed, the order now and the money. */
+function orderEditedEmail({ locale, settings, data }: TemplateContext): ComposedEmail {
+  const t = translator(locale);
+  const number = typeof data.number === "string" ? data.number : "";
+  const items = (value: unknown) =>
+    (Array.isArray(value) ? value : []).flatMap((raw: unknown) => {
+      if (typeof raw !== "object" || raw === null) return [];
+      const { name, quantity, amount } = raw as Record<string, unknown>;
+      return typeof name === "string" && name && typeof quantity === "number"
+        ? [{ name, quantity, amount: typeof amount === "number" ? amount : null }]
+        : [];
+    });
+  const money = (value: unknown) => (typeof value === "number" ? value : 0);
+  const removed = items(data.removed);
+  const added = items(data.added);
+  const lines = items(data.lines);
+  const subject = t("editSubject", { number });
+  const intro = t("editIntro", { number });
+  const list = (title: string, entries: typeof lines, sign: string) =>
+    entries.length > 0 && (
+      <>
+        <Text style={strong}>{title}</Text>
+        {entries.map((line, index) => (
+          <Text key={index} style={row}>
+            {sign}
+            {line.quantity} × {line.name}
+          </Text>
+        ))}
+      </>
+    );
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang={locale}
+        title={subject}
+        preview={intro}
+        texts={layoutTexts(locale, settings)}
+        address={settings.impressumAddress}
+      >
+        <Heading as="h1" style={heading}>
+          {t("editHeading")}
+        </Heading>
+        <Text style={paragraph}>{intro}</Text>
+        {data.addressChanged === true && <Text style={paragraph}>{t("editAddress")}</Text>}
+        {list(t("editRemoved"), removed, "− ")}
+        {list(t("editAdded"), added, "+ ")}
+        <Text style={strong}>{t("editLines")}</Text>
+        {lines.map((line, index) => (
+          <Text key={index} style={row}>
+            {line.quantity} × {line.name} · {chf(line.amount ?? 0, locale)}
+          </Text>
+        ))}
+        <Text style={row}>
+          {t("editShipping")} · {chf(money(data.shipping), locale)}
+        </Text>
+        <Text style={strong}>
+          {t("editTotal")} · {chf(money(data.total), locale)}
+        </Text>
+        {money(data.credit) > 0 && (
+          <Text style={paragraph}>
+            {t("editCredit", { amount: chf(money(data.credit), locale) })}
+          </Text>
+        )}
+        {money(data.card) > 0 && (
+          <Text style={paragraph}>{t("editCard", { amount: chf(money(data.card), locale) })}</Text>
+        )}
+        <Text style={paragraph}>{t("refundQuestions")}</Text>
+        <MyOrdersLink
+          url={webUrl(data.myOrdersUrl) ?? undefined}
+          label={t("myOrdersLink")}
+          hint={t("myOrdersHint")}
+        />
+      </EmailLayout>
+    ),
+  };
+}
+
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 const pre = { ...paragraph, whiteSpace: "pre-line" as const };
 
@@ -880,4 +958,5 @@ export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => Compose
   restock: restockEmail,
   "stock-digest": stockDigest,
   refund: refundEmail,
+  "order-edited": orderEditedEmail,
 };
