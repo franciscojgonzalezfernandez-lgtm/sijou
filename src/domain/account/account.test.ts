@@ -114,6 +114,7 @@ describe("exportDocument (F-034 CA-7)", () => {
       version: EXPORT_VERSION,
       exportedAt: "2026-12-16T10:00:00.000Z",
       profile,
+      addresses: [],
       orders: [],
       wishlist,
       notices: [],
