@@ -20,6 +20,7 @@ import {
   type PaidSession,
 } from "@/domain/orders/orders";
 import { myOrdersUrl } from "@/domain/orders/lifecycle-emails";
+import type { StripeRefund } from "@/domain/orders/refunds";
 import { emailImage } from "@/domain/products/images";
 import { resolveSettings } from "@/domain/settings/settings";
 import type { OrderEmailData } from "@/emails/templates";
@@ -30,6 +31,7 @@ import { enqueueEmail } from "./email/outbox";
 import { reportAlert } from "./observability";
 import { recordHistory } from "./order-management";
 import { sell } from "./packs";
+import { chargeRefunded, insertRefund } from "./refunds";
 import type { Tx } from "./stock";
 import { stripeClient } from "./stripe";
 
@@ -52,12 +54,14 @@ export interface StripeApi {
       metadata: Record<string, string>;
     },
     idempotencyKey: string,
-  ): Promise<unknown>;
+  ): Promise<{ id: string }>;
   /** F-040 D-8: how the customer paid (`card`, `twint`…), for the panel. */
   paymentMethod?(paymentIntentId: string): Promise<string | null>;
+  /** F-043 D-5: every refund of a payment, as Stripe has them now. */
+  refunds?(paymentIntentId: string): Promise<StripeRefund[]>;
 }
 
-function liveStripe(): StripeApi {
+export function liveStripe(): StripeApi {
   const stripe = stripeClient();
   return {
     retrieveSession: (id) => stripe.checkout.sessions.retrieve(id),
@@ -73,6 +77,18 @@ function liveStripe(): StripeApi {
       return items;
     },
     refund: (params, idempotencyKey) => stripe.refunds.create(params, { idempotencyKey }),
+    refunds: async (id) => {
+      const refunds: StripeRefund[] = [];
+      for await (const refund of stripe.refunds.list({ payment_intent: id, limit: 100 })) {
+        refunds.push({
+          id: refund.id,
+          amount: refund.amount,
+          status: refund.status,
+          metadata: refund.metadata,
+        });
+      }
+      return refunds;
+    },
     paymentMethod: async (id) => {
       const intent = await stripe.paymentIntents.retrieve(id, { expand: ["payment_method"] });
       const method = intent.payment_method;
@@ -90,7 +106,9 @@ export type EventOutcome =
   | { result: "payment-failed" }
   /** A paid session of this shop we cannot turn into an order: alerted, not retried. */
   | { result: "refused"; reason: string }
-  | { result: "created"; orderId: number; number: string; status: "paid" | "cancelled" };
+  | { result: "created"; orderId: number; number: string; status: "paid" | "cancelled" }
+  /** F-043 CA-7: refunds made in Stripe's dashboard, now on the order. */
+  | { result: "refunds"; recorded: number };
 
 /** What the webhook needs of a verified event. */
 export interface CheckoutEvent {
@@ -246,11 +264,12 @@ async function insertLines(
     await tx.execute(sql`
       INSERT INTO orders_lines
         (_order, _parent_id, id, name, sku, kind, quantity, unit_price, original_price, status,
-         refunded_amount, variant_id, promotion_id, promotion_name, image_id)
+         refunded_amount, refunded_quantity, variant_id, promotion_id, promotion_name, image_id)
       VALUES
         (${position++}, ${orderId}, ${randomUUID()}, ${line.name || sku || "Packaging"}, ${sku},
          ${line.kind}, ${line.quantity}, ${line.unitPrice}, ${line.originalPrice}, ${line.status},
-         ${line.refundedAmount}, ${line.variantId}, ${line.promotionId},
+         ${line.refundedAmount}, ${line.status === "refunded" ? line.quantity : 0},
+         ${line.variantId}, ${line.promotionId},
          ${line.promotionId === null ? null : (promotions.get(line.promotionId) ?? null)},
          ${photos.get(line.variantId)?.id ?? null})`);
   }
@@ -335,11 +354,44 @@ async function queueEmails(
   }
 }
 
-interface PendingRefund {
+export interface PendingRefund {
   orderId: number;
   number: string;
   amount: number;
   paymentIntentId: string | null;
+}
+
+/**
+ * The out-of-stock refund itself. The key is the same every time, so repeating it (Stripe's retry,
+ * or F-043's «Repetir el reembolso») never gives the money twice. Throws when Stripe refuses.
+ */
+export async function shortageRefund(
+  payload: Payload,
+  stripe: StripeApi,
+  refund: PendingRefund,
+  by = "Stripe",
+): Promise<void> {
+  if (!refund.paymentIntentId) throw new Error("the session has no payment to refund");
+  const done = await stripe.refund(
+    {
+      payment_intent: refund.paymentIntentId,
+      amount: refund.amount,
+      reason: "requested_by_customer",
+      metadata: { order: refund.number, cause: "out_of_stock" },
+    },
+    `order-${refund.orderId}-shortage`,
+  );
+  await payload.db.drizzle.transaction(async (tx) => {
+    await tx.execute(sql`
+      UPDATE orders SET refund_status = 'done', updated_at = now() WHERE id = ${refund.orderId}`);
+    // F-043: listed with the order's refunds; already counted in `refunded` since the order began.
+    await insertRefund(tx, refund.orderId, {
+      stripeRefundId: done.id,
+      amount: refund.amount,
+      source: "shortage",
+      by,
+    });
+  });
 }
 
 /**
@@ -349,18 +401,7 @@ interface PendingRefund {
  */
 async function refundShortage(payload: Payload, stripe: StripeApi, refund: PendingRefund) {
   try {
-    if (!refund.paymentIntentId) throw new Error("the session has no payment to refund");
-    await stripe.refund(
-      {
-        payment_intent: refund.paymentIntentId,
-        amount: refund.amount,
-        reason: "requested_by_customer",
-        metadata: { order: refund.number, cause: "out_of_stock" },
-      },
-      `order-${refund.orderId}-shortage`,
-    );
-    await payload.db.drizzle.execute(sql`
-      UPDATE orders SET refund_status = 'done', updated_at = now() WHERE id = ${refund.orderId}`);
+    await shortageRefund(payload, stripe, refund);
   } catch (error) {
     reportAlert("stripe-webhook", `Refund for order ${refund.number} failed`, {
       order: refund.number,
@@ -422,6 +463,7 @@ export async function handleStripeEvent(
   stripe: StripeApi = liveStripe(),
   now = new Date(),
 ): Promise<EventOutcome> {
+  if (event.type === "charge.refunded") return chargeRefunded(payload, event, stripe, now);
   const ref = event.data.object;
   if (!isSessionRef(ref)) return { result: "ignored" };
   // One Stripe account may serve several environments: each only handles its own sessions.

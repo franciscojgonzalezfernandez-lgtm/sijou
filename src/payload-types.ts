@@ -751,7 +751,8 @@ export interface Email {
     | 'account-reset'
     | 'account-exists'
     | 'restock'
-    | 'stock-digest';
+    | 'stock-digest'
+    | 'refund';
   locale: 'es' | 'en' | 'de';
   attempts: number;
   nextAttemptAt?: string | null;
@@ -810,6 +811,7 @@ export interface Order {
          * En céntimos (Rappen).
          */
         refundedAmount: number;
+        refundedQuantity: number;
         variantId: number;
         promotionId?: number | null;
         promotionName?: string | null;
@@ -911,6 +913,38 @@ export interface Order {
         createdBy?: string | null;
         receivedAt?: string | null;
         closedAt?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  refunds?:
+    | {
+        stripeRefundId: string;
+        amount: number;
+        shipping?: number | null;
+        lines?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        restocked?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        reason?: string | null;
+        source: 'panel' | 'stripe' | 'shortage' | 'withdrawal';
+        exchangeId?: string | null;
+        requestId?: string | null;
+        createdAt: string;
+        createdBy?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -1663,6 +1697,7 @@ export interface OrdersSelect<T extends boolean = true> {
         originalPrice?: T;
         status?: T;
         refundedAmount?: T;
+        refundedQuantity?: T;
         variantId?: T;
         promotionId?: T;
         promotionName?: T;
@@ -1721,6 +1756,22 @@ export interface OrdersSelect<T extends boolean = true> {
         createdBy?: T;
         receivedAt?: T;
         closedAt?: T;
+        id?: T;
+      };
+  refunds?:
+    | T
+    | {
+        stripeRefundId?: T;
+        amount?: T;
+        shipping?: T;
+        lines?: T;
+        restocked?: T;
+        reason?: T;
+        source?: T;
+        exchangeId?: T;
+        requestId?: T;
+        createdAt?: T;
+        createdBy?: T;
         id?: T;
       };
   notes?:

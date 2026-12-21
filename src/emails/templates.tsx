@@ -523,6 +523,57 @@ function orderDelivered({ locale, settings, data }: TemplateContext): ComposedEm
   };
 }
 
+/** F-043 CA-5 (plan D-7): money given back, how much, for what and when it arrives. */
+function refundEmail({ locale, settings, data }: TemplateContext): ComposedEmail {
+  const t = translator(locale);
+  const number = typeof data.number === "string" ? data.number : "";
+  const amount = chf(typeof data.amount === "number" ? data.amount : 0, locale);
+  const lines = (Array.isArray(data.lines) ? data.lines : []).flatMap((raw: unknown) => {
+    if (typeof raw !== "object" || raw === null) return [];
+    const { name, quantity } = raw as Record<string, unknown>;
+    return typeof name === "string" && name && typeof quantity === "number"
+      ? [{ name, quantity }]
+      : [];
+  });
+  const subject = t("refundSubject", { amount, number });
+  const intro = t("refundIntro", { amount, number });
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang={locale}
+        title={subject}
+        preview={intro}
+        texts={layoutTexts(locale, settings)}
+        address={settings.impressumAddress}
+      >
+        <Heading as="h1" style={heading}>
+          {t("refundHeading")}
+        </Heading>
+        <Text style={paragraph}>{intro}</Text>
+        {data.whole === true && <Text style={paragraph}>{t("refundWhole")}</Text>}
+        {lines.length > 0 && (
+          <>
+            <Text style={strong}>{t("refundLines")}</Text>
+            {lines.map((line, index) => (
+              <Text key={index} style={row}>
+                {line.quantity} × {line.name}
+              </Text>
+            ))}
+          </>
+        )}
+        <Text style={{ ...paragraph, marginTop: "16px" }}>{t("refundTiming")}</Text>
+        <Text style={paragraph}>{t("refundQuestions")}</Text>
+        <MyOrdersLink
+          url={webUrl(data.myOrdersUrl) ?? undefined}
+          label={t("myOrdersLink")}
+          hint={t("myOrdersHint")}
+        />
+      </EmailLayout>
+    ),
+  };
+}
+
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 const pre = { ...paragraph, whiteSpace: "pre-line" as const };
 
@@ -806,4 +857,5 @@ export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => Compose
   "account-exists": (context) => accountEmail("Exists", context),
   restock: restockEmail,
   "stock-digest": stockDigest,
+  refund: refundEmail,
 };

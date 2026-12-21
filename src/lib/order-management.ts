@@ -44,7 +44,7 @@ import type { Tx } from "./stock";
 export class OrderError extends Error {
   constructor(
     readonly errors: FieldError[],
-    readonly status: 400 | 404 = 400,
+    readonly status: 400 | 404 | 409 | 502 = 400,
   ) {
     super(errors.map((error) => error.message).join(" "));
     this.name = "OrderError";
