@@ -47,6 +47,12 @@ Colección `credit_movements` (Payload, en el grupo «Ventas» del panel, junto 
 - **D-12. Importes del pedido.** `total` es lo que vale el pedido (líneas + packaging + envío) y `credit` lo pagado con saldo; Stripe cobró `total − credit`. Al consumir, si el saldo bajó mientras el pago estaba abierto (no debería, por D-8), se consume lo que haya, nunca por debajo de 0, y salta una alerta.
 - **D-13. Falta de stock.** Lo que no se puede enviar vuelve primero a la tarjeta, hasta lo que cobró Stripe, y el resto como saldo (`purchaseReturn`) en la misma transacción del pedido (`splitRefund`, CA-10).
 
+## Fase 3: reembolsos (decisiones, 21-12-2026, aprobado por delegación)
+- **D-14. Reparto de cada reembolso (CA-10).** Todo reembolso de un pedido con `credit > 0` se reparte con `splitRefund`: primero a la tarjeta, hasta lo que cobró Stripe (`total − credit`) menos lo que ya volvió a la tarjeta; el resto, como saldo (`purchaseReturn`), hasta lo pagado con saldo menos lo que ya volvió como saldo. Lo que ya volvió como saldo se lee del libro (movimientos `purchaseReturn` del pedido); lo que volvió a la tarjeta es `refunded` menos eso. Así el panel nunca pide a Stripe más de lo que cobró, y el máximo del formulario sigue siendo `total − refunded`.
+- **D-15. Ejecución.** En la misma transacción del reembolso: la parte en saldo se apunta al email del movimiento `purchase` del pedido, con el autor del panel; la parte en dinero va a Stripe (si es 0, no se llama a Stripe; un pedido cubierto entero con saldo no tiene pago de Stripe y aun así se reembolsa). La fila del reembolso guarda el total y, en una columna nueva `credit`, la parte devuelta como saldo; sin llamada a Stripe, su identificador es `credit-{requestId}`. El email de reembolso dice qué parte vuelve como saldo.
+- **D-16. Reintento de la falta de stock.** El botón del panel que repite un reembolso por falta de stock pendiente pide a Stripe solo la parte en dinero (la de saldo se devolvió en la transacción del pedido), como el reintento del webhook.
+- **CA-11 queda abierta:** Stripe no puede devolver más de lo que cobró, así que pagar en dinero la parte de saldo de un desistimiento exige otra vía (transferencia). Decisión del cliente pendiente.
+
 ## Constitución
 - Dinero solo en transacciones y con su movimiento; libro inmutable; nada se calcula fuera del servidor. Panel en español; cuenta en los tres idiomas. El email es dato personal: el libro solo lo ve una administradora y el propio cliente.
 

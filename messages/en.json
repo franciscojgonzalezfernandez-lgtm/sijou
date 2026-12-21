@@ -566,7 +566,9 @@
     "restockBody": "{name} is available again. Units are limited, so don't wait too long if you want it.",
     "restockButton": "See the product",
     "restockOnce": "This notice is sent only once. If it sells out again, you can ask for another one on the product page.",
-    "restockFooterWhy": "You get this email because you asked us to tell you when this product came back."
+    "restockFooterWhy": "You get this email because you asked us to tell you when this product came back.",
+    "refundCreditIntro": "We have given {amount} from order {number} back to your store credit. You can use it on your next purchase now.",
+    "refundCreditPart": "Of this, {credit} goes back to your store credit, because you paid it with credit; you can use it on your next purchase now. The rest goes back to the payment method you used."
   },
   "PackingSlip": {
     "title": "Packing slip",

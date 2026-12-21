@@ -566,7 +566,9 @@
     "restockBody": "{name} ist wieder erhältlich. Die Stückzahl ist begrenzt – warte nicht zu lange, wenn du es möchtest.",
     "restockButton": "Produkt ansehen",
     "restockOnce": "Diese Benachrichtigung wird nur einmal verschickt. Ist es wieder ausverkauft, kannst du auf der Produktseite eine neue anfordern.",
-    "restockFooterWhy": "Du erhältst diese E-Mail, weil du benachrichtigt werden wolltest, sobald dieses Produkt wieder da ist."
+    "restockFooterWhy": "Du erhältst diese E-Mail, weil du benachrichtigt werden wolltest, sobald dieses Produkt wieder da ist.",
+    "refundCreditIntro": "Wir haben {amount} aus der Bestellung {number} deinem Guthaben gutgeschrieben. Du kannst es ab sofort bei deinem nächsten Einkauf verwenden.",
+    "refundCreditPart": "Davon gehen {credit} zurück auf dein Guthaben, weil du sie mit Guthaben bezahlt hast; du kannst es ab sofort beim nächsten Einkauf verwenden. Der Rest geht an das Zahlungsmittel zurück, das du verwendet hast."
   },
   "PackingSlip": {
     "title": "Lieferschein",

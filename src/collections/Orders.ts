@@ -408,6 +408,8 @@ export const Orders: CollectionConfig = {
           unique: true,
         },
         { name: "amount", type: "number", label: "Importe (Rappen)", required: true },
+        // F-045 D-15: the part of the amount that went back as store credit.
+        { name: "credit", type: "number", label: "De ello, como saldo (Rappen)", defaultValue: 0 },
         { name: "shipping", type: "number", label: "Envío incluido (Rappen)", defaultValue: 0 },
         { name: "lines", type: "json", label: "Líneas" },
         { name: "restocked", type: "json", label: "Vuelto al stock" },

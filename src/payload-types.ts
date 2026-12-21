@@ -678,6 +678,7 @@ export interface Order {
     | {
         stripeRefundId: string;
         amount: number;
+        credit?: number | null;
         shipping?: number | null;
         lines?:
           | {
@@ -1802,6 +1803,7 @@ export interface OrdersSelect<T extends boolean = true> {
     | {
         stripeRefundId?: T;
         amount?: T;
+        credit?: T;
         shipping?: T;
         lines?: T;
         restocked?: T;
