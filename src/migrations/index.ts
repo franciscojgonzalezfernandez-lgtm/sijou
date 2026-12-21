@@ -33,6 +33,7 @@ import * as migration_20261220_234524_order_exchanges from './20261220_234524_or
 import * as migration_20261221_005816_order_refunds from './20261221_005816_order_refunds';
 import * as migration_20261221_011934_credit_movements from './20261221_011934_credit_movements';
 import * as migration_20261221_013220_order_credit from './20261221_013220_order_credit';
+import * as migration_20261221_024824_order_line_offer from './20261221_024824_order_line_offer';
 
 export const migrations = [
   {
@@ -208,6 +209,11 @@ export const migrations = [
   {
     up: migration_20261221_013220_order_credit.up,
     down: migration_20261221_013220_order_credit.down,
-    name: '20261221_013220_order_credit'
+    name: '20261221_013220_order_credit',
+  },
+  {
+    up: migration_20261221_024824_order_line_offer.up,
+    down: migration_20261221_024824_order_line_offer.down,
+    name: '20261221_024824_order_line_offer',
   },
 ];

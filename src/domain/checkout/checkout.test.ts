@@ -310,3 +310,40 @@ describe("maskEmail", () => {
     expect(maskEmail("nobody")).toBeNull();
   });
 });
+
+describe("F-014 D-13: an offer line", () => {
+  const offer = {
+    variantId: 4,
+    name: "Jabón",
+    detail: "Oferta · caduca el 3 ene 2027",
+    quantity: 1,
+    price: 630,
+    original: 900,
+    promotionId: null,
+    offer: true,
+  };
+
+  it("tells the webhook its pool in the Stripe line", () => {
+    const params = sessionParams(input({ lines: [...input().lines, offer] }));
+    const product = params.line_items?.at(-1)?.price_data?.product_data;
+    expect(product?.name).toBe("Jabón · Oferta · caduca el 3 ene 2027");
+    expect(product?.metadata).toEqual({
+      kind: "product",
+      variant: "4",
+      original: "900",
+      pool: "offer",
+    });
+    expect(params.line_items?.[0]?.price_data?.product_data?.metadata).not.toHaveProperty("pool");
+  });
+
+  it("changes the fingerprint and sorts beside the normal line of the same variant", () => {
+    const normal = input().lines[1]!;
+    const asOffer = { ...normal, offer: true };
+    expect(cartFingerprint(input({ lines: [asOffer] }))).not.toBe(
+      cartFingerprint(input({ lines: [normal] })),
+    );
+    expect(cartFingerprint(input({ lines: [normal, offer] }))).toBe(
+      cartFingerprint(input({ lines: [offer, normal] })),
+    );
+  });
+});

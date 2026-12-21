@@ -15,6 +15,9 @@ import {
   type StripeApi,
 } from "./orders";
 import { addMovement, creditBalance, holdCredit } from "./credit";
+import { addDays } from "@/domain/stock/move";
+import { zurichToday } from "@/domain/stock/lots";
+
 import { receiveLot } from "./stock";
 
 vi.mock("server-only", () => ({}));
@@ -71,6 +74,8 @@ interface Line {
   quantity: number;
   kind?: "product" | "packaging";
   original?: number;
+  /** F-014 D-13. */
+  pool?: "offer";
 }
 
 /** A paid session as F-032 creates it and Stripe returns it. */
@@ -107,6 +112,7 @@ function paid(lines: Line[], over: Partial<PaidSession> = {}) {
           kind: line.kind ?? "product",
           variant: String(line.variant),
           original: String(line.original ?? line.unit),
+          ...(line.pool ? { pool: line.pool } : {}),
         },
       },
     },
@@ -751,5 +757,45 @@ describe.runIf(url)("orders from Stripe events in Postgres (F-033)", () => {
     await payload.db.drizzle.execute(
       sql`DELETE FROM media WHERE id IN (${firstPhoto}, ${secondPhoto})`,
     );
+  });
+  it("F-014 D-13: an offer line takes only the lots on offer and the order line says so", async () => {
+    const item = await stocked(5);
+    const near = await receiveLot(payload, admin, {
+      variantId: item.id,
+      code: "OF",
+      quantity: 2,
+      expiresAt: addDays(zurichToday(), 3),
+    });
+    expect(near.onOffer).toBe(true);
+    const entry = paid([
+      { variant: item.id, unit: 700, quantity: 2, original: 1000, pool: "offer" },
+      { variant: item.id, unit: 1000, quantity: 1 },
+    ]);
+    const outcome = await handleStripeEvent(payload, eventOf(entry), stripeFor(entry).api);
+    expect(outcome).toMatchObject({ result: "created", status: "paid" });
+    const { rows } = await payload.db.drizzle.execute<{ id: number; quantity_available: number }>(
+      sql`SELECT id, quantity_available FROM lots WHERE variant_id = ${item.id} ORDER BY id`,
+    );
+    expect(rows.map((row) => Number(row.quantity_available))).toEqual([4, 0]);
+    const order = await orderRow(entry.session.id);
+    const lines = await payload.db.drizzle.execute<{ offer: boolean; quantity: number }>(
+      sql`SELECT offer, quantity FROM orders_lines WHERE _parent_id = ${order?.id} ORDER BY _order`,
+    );
+    expect(lines.rows.map((row) => [row.offer, Number(row.quantity)])).toEqual([
+      [true, 2],
+      [false, 1],
+    ]);
+  });
+
+  it("F-014 D-13: without units on offer the offer line is refunded, never served from normal stock", async () => {
+    const item = await stocked(5);
+    const entry = paid([
+      { variant: item.id, unit: 700, quantity: 1, original: 1000, pool: "offer" },
+    ]);
+    const stripe = stripeFor(entry);
+    const outcome = await handleStripeEvent(payload, eventOf(entry), stripe.api);
+    expect(outcome).toMatchObject({ result: "created", status: "cancelled" });
+    expect(await stockOf(item.id)).toBe(5);
+    expect(stripe.refunds[0]?.amount).toBe(entry.total);
   });
 });

@@ -206,6 +206,8 @@ export const Orders: CollectionConfig = {
             { name: "variantId", type: "number", label: "Id de la variante", required: true },
             { name: "promotionId", type: "number", label: "Id de la promoción" },
             { name: "promotionName", type: "text", label: "Promoción" },
+            // F-014 D-12: sold from the lots on offer.
+            { name: "offer", type: "checkbox", label: "Vendida de Ofertas", defaultValue: false },
           ],
         },
         // F-041 CA-7 (plan D-10): the product's first photo when it was bought.

@@ -4,12 +4,14 @@ import { getTranslations } from "next-intl/server";
 import { priceLabels } from "@/components/listing/product-grid";
 import { PageShell } from "@/components/shell/page-shell";
 import { SimpleMain } from "@/components/shell/simple-main";
+import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import { Price } from "@/components/ui/price";
 import { buildAlternates } from "@/i18n/alternates";
 import { formatDate } from "@/i18n/formats";
 import { fixedPaths, localeOf } from "@/i18n/paths";
 import { expiryTimestamp } from "@/domain/stock/lots";
+import { submitOfferToCart } from "@/lib/cart-actions";
 import { getOffers } from "@/lib/offers";
 import { pageTitle } from "@/lib/seo";
 
@@ -90,6 +92,22 @@ export default async function OffersPage({ params }: PageProps<"/[locale]/offers
                       })}
                     </p>
                     <p className="type-body-sm text-muted">{t("units", { count: offer.units })}</p>
+                    {/* F-014 D-14: above the card's link; a plain form, so it works without JS. */}
+                    <form action={submitOfferToCart} className="relative z-10 mt-1">
+                      <input type="hidden" name="locale" value={locale} />
+                      <input type="hidden" name="variant" value={offer.variantId} />
+                      <Button
+                        type="submit"
+                        variant="secondary"
+                        aria-label={t("addLabel", {
+                          name: offer.variant
+                            ? `${offer.product} · ${offer.variant}`
+                            : offer.product,
+                        })}
+                      >
+                        {t("add")}
+                      </Button>
+                    </form>
                   </div>
                 </li>
               ))}
