@@ -8,7 +8,7 @@ import type { PaidSession } from "@/domain/orders/orders";
 import type { StripeRefund } from "@/domain/orders/refunds";
 import config from "@/payload.config";
 
-import { siteOrigin } from "./checkout";
+import { siteKey, siteOrigin } from "./checkout";
 import { OrderError } from "./order-management";
 import { handleStripeEvent, type CheckoutEvent, type StripeApi } from "./orders";
 import { addMovement, creditBalance } from "./credit";
@@ -513,7 +513,9 @@ describe.runIf(url)("refunds in Postgres (F-043)", () => {
     expect(await retryShortageRefund(payload, admin, placed.id, stripe.api)).toEqual({
       refundStatus: "done",
     });
-    expect(stripe.made).toMatchObject([{ amount: 500, key: `order-${placed.id}-shortage` }]);
+    expect(stripe.made).toMatchObject([
+      { amount: 500, key: siteKey(`order-${placed.id}-shortage`) },
+    ]);
     expect(await orderRow(placed.id)).toMatchObject({ refund_status: "done" });
     expect(Number((await orderRow(placed.id))?.refunded)).toBe(500);
     expect((await refundsOf(placed.id)).map((row) => [row.source, row.created_by])).toEqual([

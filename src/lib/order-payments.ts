@@ -11,7 +11,7 @@ import { paymentExpiry, paymentView, type PaymentStatus } from "@/domain/orders/
 import { myOrdersUrl, payUrl } from "@/domain/orders/lifecycle-emails";
 import type { Locale } from "@/i18n/locales";
 
-import { type SessionsApi, siteOrigin } from "./checkout";
+import { type SessionsApi, siteKey, siteOrigin } from "./checkout";
 import { addMovement } from "./credit";
 import { enqueueEmail } from "./email/outbox";
 import { reportAlert } from "./observability";
@@ -109,13 +109,14 @@ type PaymentRow = {
   status: PaymentStatus;
   expires_at: string | Date;
   stripe_session_id: string | null;
+  stripe_payment_intent_id: string | null;
 };
 
 async function readRow(db: Db, where: { token: string } | { id: number }, forUpdate = false) {
   const condition = "token" in where ? sql`p.token = ${where.token}` : sql`p.id = ${where.id}`;
   const { rows } = await db.execute<PaymentRow>(sql`
     SELECT p.id, p.order_id, o.number, p.email, p.amount, p.credit_used, p.status, p.expires_at,
-           p.stripe_session_id
+           p.stripe_session_id, p.stripe_payment_intent_id
     FROM order_payments p JOIN orders o ON o.id = p.order_id
     WHERE ${condition} ${forUpdate ? sql`FOR UPDATE OF p` : sql``}`);
   return rows[0] ?? null;
@@ -159,7 +160,8 @@ export interface PaymentLabels {
 
 /**
  * Plan D-12: the Stripe session that pays the link, opened now (or the one still open). Null
- * when the link cannot be paid any more.
+ * when the link cannot be paid any more; "processing" when its last session was paid and the
+ * webhook has not arrived yet, so a second session is never offered (F-070 CA-3).
  */
 export async function openPaymentSession(
   payload: Payload,
@@ -168,7 +170,7 @@ export async function openPaymentSession(
   labels: PaymentLabels,
   sessions: SessionsApi = stripeClient().checkout.sessions,
   now = new Date(),
-): Promise<{ clientSecret: string } | null> {
+): Promise<{ clientSecret: string } | "processing" | null> {
   if (!TOKEN.test(token)) return null;
   const row = await readRow(payload.db.drizzle, { token });
   if (!row) return null;
@@ -176,12 +178,14 @@ export async function openPaymentSession(
   if (paymentView({ status: row.status, expiresAt }, now) !== "payable") return null;
 
   if (row.stripe_session_id) {
+    let last: Awaited<ReturnType<SessionsApi["retrieve"]>> | null = null;
     try {
-      const open = await sessions.retrieve(row.stripe_session_id);
-      if (open.status === "open" && open.client_secret) return { clientSecret: open.client_secret };
+      last = await sessions.retrieve(row.stripe_session_id);
     } catch {
       // Gone or not ours any more: a new one below.
     }
+    if (last?.status === "open" && last.client_secret) return { clientSecret: last.client_secret };
+    if (last?.status === "complete") return "processing";
   }
   const ends = Math.min(
     Math.max(expiresAt.getTime(), now.getTime() + MIN_SESSION_MS),
@@ -211,7 +215,7 @@ export async function openPaymentSession(
       return_url: `${payUrl(origin, locale, token)}?done=1`,
       expires_at: Math.floor(ends / 1000),
     },
-    { idempotencyKey: `order-payment-${row.id}-${Math.floor(now.getTime() / 60_000)}` },
+    { idempotencyKey: siteKey(`order-payment-${row.id}-${Math.floor(now.getTime() / 60_000)}`) },
   );
   await payload.db.drizzle.execute(
     sql`UPDATE order_payments SET stripe_session_id = ${session.id}, updated_at = ${now.toISOString()}
@@ -244,17 +248,29 @@ export async function editPaymentEvent(
   const session = await stripe.retrieveSession(ref.id);
   const intent = intentId(session.payment_intent);
 
+  const record = (tx: Pick<typeof payload.db.drizzle, "execute">) =>
+    tx.execute(sql`
+      INSERT INTO stripe_events (id, type) VALUES (${event.id}, ${event.type})
+      ON CONFLICT (id) DO NOTHING RETURNING id`);
+
   const outcome = await payload.db.drizzle.transaction(async (tx) => {
     const row = await readRow(tx, { id: paymentId }, true);
     if (!row) return { kind: "unknown" as const };
-    const { rows: fresh } = await tx.execute(sql`
-      INSERT INTO stripe_events (id, type) VALUES (${event.id}, ${event.type})
-      ON CONFLICT (id) DO NOTHING RETURNING id`);
-    if (fresh.length === 0 || row.status === "paid") return { kind: "duplicate" as const };
+    const { rows: seen } = await tx.execute(
+      sql`SELECT id FROM stripe_events WHERE id = ${event.id}`,
+    );
+    if (seen.length > 0) return { kind: "duplicate" as const };
+    // The same payment, told again by another event (completed, then async_payment_succeeded).
+    if (row.status === "paid" && row.stripe_payment_intent_id === intent) {
+      await record(tx);
+      return { kind: "duplicate" as const };
+    }
     if (session.amount_total !== Number(row.amount) || !intent) {
+      await record(tx);
       return { kind: "mismatch" as const, row };
     }
     if (row.status === "pending" || row.status === "stuck") {
+      if ((await record(tx)).rows.length === 0) return { kind: "duplicate" as const };
       await tx.execute(sql`
         UPDATE order_payments SET status = 'paid', paid_at = ${now.toISOString()},
           stripe_session_id = ${ref.id}, stripe_payment_intent_id = ${intent},
@@ -262,7 +278,9 @@ export async function editPaymentEvent(
         WHERE id = ${row.id}`);
       return { kind: "paid" as const, row };
     }
-    return { kind: "late" as const, row };
+    // Paid after the edit was undone or closed, or a second time: not recorded until refunded,
+    // so a failed refund is retried with Stripe's next delivery (F-070 CA-3).
+    return { kind: "refund" as const, row, cause: row.status === "paid" ? "twice" : "late" };
   });
 
   if (outcome.kind === "unknown") return { result: "ignored" };
@@ -275,30 +293,39 @@ export async function editPaymentEvent(
     });
     return { result: "refused", reason: "amount" };
   }
-  if (outcome.kind === "late") {
-    // Plan D-13: paid after the edit was undone (or closed): all of it goes back.
+  if (outcome.kind === "refund") {
+    // Plan D-13: all of this session's money goes back. One key per session, so a second paid
+    // session is refunded too and a retry never refunds twice.
     try {
       await stripe.refund(
         {
           payment_intent: intent ?? "",
           amount: Number(outcome.row.amount),
           reason: "requested_by_customer",
-          metadata: { order: outcome.row.number, payment: String(paymentId), cause: "late" },
+          metadata: { order: outcome.row.number, payment: String(paymentId), cause: outcome.cause },
         },
-        `order-payment-${paymentId}-late`,
+        siteKey(`order-payment-${paymentId}-${ref.id}-refund`),
       );
     } catch (error) {
-      reportAlert("stripe-webhook", `Late edit payment ${paymentId} could not be refunded`, {
-        session: ref.id,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      throw error;
+      // Refunded already (the key's 24 hours are over and Stripe retried): nothing left to do.
+      if ((error as { code?: string }).code !== "charge_already_refunded") {
+        reportAlert("stripe-webhook", `Edit payment ${paymentId} could not be refunded`, {
+          session: ref.id,
+          cause: outcome.cause,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        throw error;
+      }
     }
-    reportAlert("stripe-webhook", `Edit payment ${paymentId} arrived after its edit was undone`, {
-      order: outcome.row.number,
-      session: ref.id,
-    });
-    return { result: "refused", reason: "late" };
+    await record(payload.db.drizzle);
+    reportAlert(
+      "stripe-webhook",
+      outcome.cause === "twice"
+        ? `Edit payment ${paymentId} was paid twice: the second one was refunded`
+        : `Edit payment ${paymentId} arrived after its edit was undone`,
+      { order: outcome.row.number, session: ref.id },
+    );
+    return { result: "refused", reason: outcome.cause };
   }
   return { result: "edit-paid", paymentId };
 }
@@ -334,8 +361,15 @@ async function revertOne(payload: Payload, paymentId: number, now: Date, product
     if (!payment || payment.status !== "pending") return null;
     if (new Date(payment.expires_at).getTime() > now.getTime()) return null;
     const orderId = Number(payment.order_id);
-    await tx.execute(sql`SELECT id FROM orders WHERE id = ${orderId} FOR UPDATE`);
+    const { rows: locked } = await tx.execute<{ refunded: string | number | null }>(
+      sql`SELECT refunded FROM orders WHERE id = ${orderId} FOR UPDATE`,
+    );
     const snapshot = payment.snapshot;
+    // A refund from Stripe's dashboard since the edit (F-043 CA-7) is not in the snapshot:
+    // putting the snapshot back would undo it in the books. The shop decides (F-070 CA-3).
+    if (Number(locked[0]?.refunded ?? 0) !== Number(snapshot.order.refunded ?? 0)) {
+      throw new Stuck("the order was refunded after the edit");
+    }
     const who = describeActor({ email: "Sistema (pago caducado)" });
 
     // Stock: what the edit sold goes back, then what it took out is sold again.

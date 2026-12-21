@@ -54,18 +54,22 @@ export default async function PayPage({
   ]);
   let session: { clientSecret: string } | null = null;
   let unavailable = false;
+  // Back from Stripe, or paid in another tab and the webhook is on its way.
+  let processing = done;
   if (payment.view === "payable" && !done) {
     if (!paymentsEnabled()) {
       unavailable = true;
     } else {
       try {
-        session = await openPaymentSession(payload, token, locale, {
+        const opened = await openPaymentSession(payload, token, locale, {
           line: t("title", { number: payment.number }),
         });
+        if (opened === "processing") processing = true;
+        else session = opened;
       } catch (error) {
         captureError(error, { feature: "order-payment" });
       }
-      unavailable = session === null;
+      unavailable = session === null && !processing;
     }
   }
   const paths = Object.fromEntries(
@@ -109,7 +113,7 @@ export default async function PayPage({
             {t("expired")}
           </p>
         )}
-        {payment.view === "payable" && done && (
+        {payment.view === "payable" && processing && (
           <p className="type-body measure" role="status" data-pay-state="processing">
             {t("processing")}
           </p>

@@ -27,7 +27,7 @@ import type { OrderEmailData } from "@/emails/templates";
 
 import { splitRefund } from "@/domain/credit/credit";
 
-import { siteOrigin } from "./checkout";
+import { siteKey, siteOrigin } from "./checkout";
 import { editPaymentEvent } from "./order-payments";
 import { addMovement, consumeCredit, extendHold, releaseHold } from "./credit";
 import { currentTermsVersion } from "./pages";
@@ -396,7 +396,7 @@ export async function shortageRefund(
       reason: "requested_by_customer",
       metadata: { order: refund.number, cause: "out_of_stock" },
     },
-    `order-${refund.orderId}-shortage`,
+    siteKey(`order-${refund.orderId}-shortage`),
   );
   await payload.db.drizzle.transaction(async (tx) => {
     await tx.execute(sql`

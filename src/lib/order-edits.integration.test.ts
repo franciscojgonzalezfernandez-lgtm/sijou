@@ -10,11 +10,11 @@ import { payUrl } from "@/domain/orders/lifecycle-emails";
 import { quoteShipping } from "@/domain/shipping/shipping";
 import config from "@/payload.config";
 
-import { siteOrigin } from "./checkout";
+import { siteKey, siteOrigin } from "./checkout";
 import { addMovement, creditBalance } from "./credit";
 import { applyEdit, previewEdit } from "./order-edits";
 import { addShipment, OrderError } from "./order-management";
-import { closePayment, revertExpiredPayments } from "./order-payments";
+import { closePayment, openPaymentSession, revertExpiredPayments } from "./order-payments";
 import { paymentBlocks } from "./payment-blocks";
 import { handleStripeEvent, type CheckoutEvent, type StripeApi } from "./orders";
 import { refundOrder } from "./refunds";
@@ -242,8 +242,13 @@ async function lastEditEmail(orderId: number) {
 }
 
 /** The paid session of a payment link, as Stripe would send it (plan D-13). */
-function paymentEvent(stripe: Fake, paymentId: number, amount: number): CheckoutEvent {
-  const id = `cs_test_${tag}_pay_${paymentId}`;
+function paymentEvent(
+  stripe: Fake,
+  paymentId: number,
+  amount: number,
+  session = "1",
+): CheckoutEvent {
+  const id = `cs_test_${tag}_pay_${paymentId}_${session}`;
   const metadata = { kind: "orderEdit", payment: String(paymentId), site: siteOrigin() };
   stripe.sessions.set(id, {
     session: {
@@ -257,7 +262,7 @@ function paymentEvent(stripe: Fake, paymentId: number, amount: number): Checkout
     items: [],
   });
   return {
-    id: `evt_${tag}_pay_${paymentId}`,
+    id: `evt_${tag}_pay_${paymentId}_${session}`,
     type: "checkout.session.completed",
     data: { object: { id, payment_status: "paid", metadata } },
   };
@@ -650,6 +655,121 @@ describe.runIf(url)("order edits in Postgres (F-042)", () => {
     expect((await paymentOf(placed.id))?.status).toBe("closed");
     expect(await paymentBlocks(payload.db.drizzle, placed.id)).toBe(false);
     expect((await closePayment(payload, admin, placed.id, payment.id)).ok).toBe(false);
+  });
+
+  /** An order with an edit that left CHF 10 to pay by link. */
+  async function pendingEdit(stripe: Fake, now = new Date()) {
+    const soap = await stocked(5, 30);
+    const tea = await stocked(4, 5, true);
+    const placed = await order(stripe, [{ variant: soap.id, unit: 3000, quantity: 1 }], someone());
+    const result = await applyEdit(
+      payload,
+      admin,
+      placed.id,
+      { requestId: randomUUID(), add: [{ sku: tea.sku, quantity: 2 }] },
+      stripe.api,
+      now,
+    );
+    expect(result.settlement).toBe("payment");
+    return { placed, payment: (await paymentOf(placed.id))! };
+  }
+
+  it("F-070 CA-3: a second paid session of the same link is refunded, once", async () => {
+    const stripe = fakeStripe();
+    const { placed, payment } = await pendingEdit(stripe);
+    const first = paymentEvent(stripe, payment.id, payment.amount);
+    expect(await handleStripeEvent(payload, first, stripe.api)).toMatchObject({
+      result: "edit-paid",
+    });
+    const second = paymentEvent(stripe, payment.id, payment.amount, "2");
+    const secondSession = `cs_test_${tag}_pay_${payment.id}_2`;
+    const refunds = stripe.made.length;
+    expect(await handleStripeEvent(payload, second, stripe.api)).toEqual({
+      result: "refused",
+      reason: "twice",
+    });
+    expect(stripe.made).toHaveLength(refunds + 1);
+    expect(stripe.made.at(-1)).toMatchObject({
+      amount: payment.amount,
+      paymentIntent: `pi_${secondSession}`,
+      key: siteKey(`order-payment-${payment.id}-${secondSession}-refund`),
+    });
+    // Told again: neither the first nor the second changes anything.
+    expect(await handleStripeEvent(payload, second, stripe.api)).toEqual({ result: "duplicate" });
+    expect(
+      await handleStripeEvent(payload, { ...first, id: `${first.id}_async` }, stripe.api),
+    ).toEqual({ result: "duplicate" });
+    expect(stripe.made).toHaveLength(refunds + 1);
+    expect((await paymentOf(placed.id))?.status).toBe("paid");
+  });
+
+  it("F-070 CA-3: a late payment whose refund failed is refunded on Stripe's next delivery", async () => {
+    const stripe = fakeStripe();
+    const now = new Date();
+    const { payment } = await pendingEdit(stripe, now);
+    const later = new Date(now.getTime() + 8 * 86_400_000);
+    const expire = vi.fn(() => Promise.resolve({}));
+    expect(await revertExpiredPayments(payload, later, { ...sessionsDouble(), expire })).toEqual({
+      reverted: 1,
+      stuck: 0,
+    });
+    const event = paymentEvent(stripe, payment.id, payment.amount);
+    const refund = vi
+      .fn<StripeApi["refund"]>()
+      .mockRejectedValueOnce(new Error("Stripe is down"))
+      .mockRejectedValueOnce(
+        Object.assign(new Error("refunded"), { code: "charge_already_refunded" }),
+      );
+    const flaky: StripeApi = { ...stripe.api, refund };
+    await expect(handleStripeEvent(payload, event, flaky)).rejects.toThrow("Stripe is down");
+    // Retried: Stripe says it is refunded already (the first call went through after all).
+    expect(await handleStripeEvent(payload, event, flaky)).toEqual({
+      result: "refused",
+      reason: "late",
+    });
+    expect(await handleStripeEvent(payload, event, flaky)).toEqual({ result: "duplicate" });
+    expect(refund).toHaveBeenCalledTimes(2);
+  });
+
+  it("F-070 CA-3: a link whose session was paid shows it is on its way instead of a new session", async () => {
+    const stripe = fakeStripe();
+    const { payment } = await pendingEdit(stripe);
+    await payload.db.drizzle.execute(
+      sql`UPDATE order_payments SET stripe_session_id = 'cs_test_paid' WHERE id = ${payment.id}`,
+    );
+    const create = vi.fn();
+    const sessions = (status: string) =>
+      ({
+        retrieve: () => Promise.resolve({ status, client_secret: "secret" }),
+        create,
+      }) as unknown as Parameters<typeof openPaymentSession>[4];
+    const labels = { line: "Pedido" };
+    expect(
+      await openPaymentSession(payload, payment.token, "es", labels, sessions("complete")),
+    ).toBe("processing");
+    expect(
+      await openPaymentSession(payload, payment.token, "es", labels, sessions("open")),
+    ).toEqual({ clientSecret: "secret" });
+    expect(create).not.toHaveBeenCalled();
+    // Out of the way of the reverts of the tests below.
+    await payload.db.drizzle.execute(
+      sql`UPDATE order_payments SET status = 'closed' WHERE id = ${payment.id}`,
+    );
+  });
+
+  it("F-070 CA-3: an edit refunded from Stripe's dashboard since is not undone over the refund", async () => {
+    const stripe = fakeStripe();
+    const now = new Date();
+    const { placed } = await pendingEdit(stripe, now);
+    await payload.db.drizzle.execute(sql`UPDATE orders SET refunded = 500 WHERE id = ${placed.id}`);
+    const edited = await linesOf(placed.id);
+    const later = new Date(now.getTime() + 8 * 86_400_000);
+    expect(await revertExpiredPayments(payload, later, sessionsDouble())).toEqual({
+      reverted: 0,
+      stuck: 1,
+    });
+    expect(await linesOf(placed.id)).toEqual(edited);
+    expect((await paymentOf(placed.id))?.status).toBe("stuck");
   });
 
   it("refuses a stale preview: the difference changed since it was shown", async () => {

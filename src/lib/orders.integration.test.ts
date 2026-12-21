@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { PaidSession } from "@/domain/orders/orders";
 import config from "@/payload.config";
 
-import { siteOrigin } from "./checkout";
+import { siteKey, siteOrigin } from "./checkout";
 import { currentTermsVersion } from "./pages";
 import {
   handleStripeEvent,
@@ -398,7 +398,7 @@ describe.runIf(url)("orders from Stripe events in Postgres (F-033)", () => {
       {
         amount: 800,
         payment_intent: short.stripe_payment_intent_id,
-        key: `order-${String(short.id)}-shortage`,
+        key: siteKey(`order-${String(short.id)}-shortage`),
       },
     ]);
   });
