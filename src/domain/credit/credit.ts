@@ -121,6 +121,12 @@ export interface OrderMoney {
   creditTaken: number;
   /** Rappen the `purchaseReturn` movements gave back. */
   creditBack: number;
+  /**
+   * F-042 D-5: Rappen earlier edits gave back as credit and to the card. An edit lowers `total`
+   * without adding to `refunded`, so these say what Stripe charged and already gave back.
+   */
+  editCredit?: number;
+  editCard?: number;
 }
 
 /**
@@ -134,8 +140,11 @@ export function refundParts(
 ): { money: number; credit: number } | null {
   const parts = splitRefund(
     amount,
-    { money: order.total - order.credit, credit: order.creditTaken },
-    { money: order.refunded - order.creditBack, credit: order.creditBack },
+    {
+      money: order.total - order.credit + (order.editCredit ?? 0) + (order.editCard ?? 0),
+      credit: order.creditTaken,
+    },
+    { money: order.refunded - order.creditBack + (order.editCard ?? 0), credit: order.creditBack },
   );
   return parts.money + parts.credit === amount ? parts : null;
 }

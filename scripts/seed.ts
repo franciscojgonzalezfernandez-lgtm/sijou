@@ -13,6 +13,7 @@ import { sell } from "../src/lib/packs";
 import { lotsOf, receiveLot } from "../src/lib/stock";
 import config from "../src/payload.config";
 import {
+  SEED_EDIT_ORDER_NUMBER,
   SEED_EXCHANGE_ORDER_NUMBER,
   SEED_ORDER_NUMBER,
   SEED_ORDER_TOKEN,
@@ -56,6 +57,7 @@ await seedCategoriesAndCollections(payload);
 await seedLots(payload);
 await seedOrder(payload);
 await seedExchangeOrder(payload);
+await seedEditOrder(payload);
 await seedContentPages(payload);
 await seedBlogPosts(payload);
 await seedLegalPages(payload);
@@ -637,4 +639,51 @@ async function seedLegalPages(payload: Payload) {
     await payload.update({ collection: "pages", id: doc.id, data: { status: "published" } });
   }
   payload.logger.info("Seed: sample legal pages ready");
+}
+
+/**
+ * F-042: a paid order to Zürich, not shipped yet, whose sale took 2 units of the sample variant.
+ * The edit E2E test changes its address back and forth. Skipped when it already exists.
+ */
+async function seedEditOrder(payload: Payload) {
+  const db = payload.db.drizzle;
+  const existing = await db.execute(
+    sql`SELECT id FROM orders WHERE number = ${SEED_EDIT_ORDER_NUMBER}`,
+  );
+  if (existing.rows.length > 0) return;
+  const found = await db.execute<{ id: number }>(
+    sql`SELECT id FROM variants WHERE sku = ${SEED_SKU}`,
+  );
+  const variant = found.rows[0];
+  if (!variant) return;
+  const price = Math.round(seedProduct.price * 100);
+  await db.transaction(async (tx) => {
+    const { rows } = await tx.execute<{ id: number }>(sql`
+      INSERT INTO orders
+        (number, status, email, locale, subtotal, discount, packaging_amount, shipping, total,
+         refunded, refund_status, currency, shipping_name, address_line1, postal_code, city,
+         country, stripe_session_id, access_token, updated_at, created_at)
+      VALUES
+        (${SEED_EDIT_ORDER_NUMBER}, 'paid', 'sample-edit@example.com', 'es', ${price * 2}, 0, 0,
+         790, ${price * 2 + 790}, 0, 'none', 'CHF', 'Sample Customer', 'Musterstrasse 3', '8000',
+         'Zürich', 'CH', 'cs_test_seed_edit_order', 'sample-edit-token-only-for-test-data-003',
+         now(), now())
+      RETURNING id`);
+    const orderId = Number(rows[0]!.id);
+    await tx.execute(sql`
+      INSERT INTO orders_lines
+        (_order, _parent_id, id, name, sku, kind, quantity, unit_price, original_price, status,
+         refunded_amount, variant_id)
+      VALUES
+        (1, ${orderId}, 'seed-edit-line-1', ${seedProduct.name.es}, ${SEED_SKU}, 'product', 2,
+         ${price}, ${price}, 'allocated', 0, ${Number(variant.id)})`);
+    const sold = await sell(
+      payload,
+      { variantId: Number(variant.id), quantity: 2, refId: String(orderId) },
+      tx,
+    );
+    if (!sold.ok) throw new Error("Seed: no stock for the edit order");
+    await recordHistory(tx, orderId, null, "paid", null, new Date());
+  });
+  payload.logger.info(`Seed: paid order ${SEED_EDIT_ORDER_NUMBER} for order edits`);
 }
