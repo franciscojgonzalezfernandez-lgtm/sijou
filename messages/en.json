@@ -407,7 +407,8 @@
     "maxQuantity": "At most {count, plural, one {# unit} other {# units}}.",
     "error": "The cart could not be updated. Please try again.",
     "changed": "Your cart has changed. Please check it before paying.",
-    "paymentUnavailable": "We can't start the payment right now. Please try again in a few minutes."
+    "paymentUnavailable": "We can't start the payment right now. Please try again in a few minutes.",
+    "offerLine": "Offer · best before {date}"
   },
   "Checkout": {
     "credit": "Store credit",
@@ -440,7 +441,8 @@
     "cancelledTitle": "Your order sold out",
     "cancelledText": "What you ordered sold out while you were paying. We have refunded the full amount to the same payment method.",
     "partlyRefunded": "An item sold out while you were paying: we have refunded its amount. The details are in the email.",
-    "legalNotice": "By paying you accept our <terms>terms and conditions</terms>. How we handle your data: <privacy>privacy policy</privacy>."
+    "legalNotice": "By paying you accept our <terms>terms and conditions</terms>. How we handle your data: <privacy>privacy policy</privacy>.",
+    "offerLine": "Offer · best before {date}"
   },
   "AllProducts": {
     "title": "All products",
@@ -457,7 +459,9 @@
     "intro": "Products from batches that expire soon, at a better price. Each one shows its expiry date.",
     "listLabel": "Products on offer",
     "bestBefore": "Best before {date}",
-    "units": "Units on offer: {count}"
+    "units": "Units on offer: {count}",
+    "add": "Add to cart",
+    "addLabel": "Add to cart: {name}, on offer"
   },
   "Error": {
     "title": "Something went wrong",

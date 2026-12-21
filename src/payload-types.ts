@@ -569,6 +569,7 @@ export interface Order {
         variantId: number;
         promotionId?: number | null;
         promotionName?: string | null;
+        offer?: boolean | null;
         image?: (number | null) | Media;
         id?: string | null;
       }[]
@@ -1740,6 +1741,7 @@ export interface OrdersSelect<T extends boolean = true> {
         variantId?: T;
         promotionId?: T;
         promotionName?: T;
+        offer?: T;
         image?: T;
         id?: T;
       };

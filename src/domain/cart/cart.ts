@@ -16,7 +16,20 @@ export interface CartLine {
   quantity: number;
   /** Rappen: the price the customer saw when adding, to say when it changed (edge case). */
   seenPrice: number;
+  /**
+   * F-014 D-10: sold from the lots on offer. A line is its variant and its pool: the same variant
+   * may be in the cart twice, once of each.
+   */
+  offer?: boolean;
 }
+
+/** F-014 D-10: a line's unique key, for the page and its forms. */
+export const lineKey = (line: { variantId: number; offer?: boolean }): string =>
+  line.offer ? `${line.variantId}-offer` : String(line.variantId);
+
+/** F-014 D-10: the line of `variantId` in that pool. */
+export const isLine = (line: CartLine, variantId: number, offer = false): boolean =>
+  line.variantId === variantId && (line.offer === true) === offer;
 
 export interface Cart {
   lines: readonly CartLine[];
@@ -51,8 +64,9 @@ function encode(value: unknown): string {
 }
 
 /**
- * The cookie's value: `{ v: 1, l: [[variantId, quantity, seenPrice]], c: country, p: packaging }`
- * in base64url. Anything that does not fit is dropped without a word; a broken cookie or another
+ * The cookie's value: `{ v: 1, l: [[variantId, quantity, seenPrice, offer?]], c: country,
+ * p: packaging }` in base64url; `offer` is `1` on a line from «Ofertas» and absent otherwise
+ * (F-014 D-10). Anything that does not fit is dropped without a word; a broken cookie or another
  * version is an empty cart.
  */
 export function parseCart(raw: string | null | undefined): Cart {
@@ -66,12 +80,15 @@ export function parseCart(raw: string | null | undefined): Cart {
   for (const entry of Array.isArray(record.l) ? (record.l as unknown[]) : []) {
     if (lines.length === MAX_LINES) break;
     if (!Array.isArray(entry)) continue;
-    const [variantId, quantity, seenPrice] = entry as unknown[];
+    const [variantId, quantity, seenPrice, pool] = entry as unknown[];
     if (!isId(variantId) || !isId(quantity) || quantity > MAX_QUANTITY || !isRappen(seenPrice)) {
       continue;
     }
-    if (lines.some((line) => line.variantId === variantId)) continue;
-    lines.push({ variantId, quantity, seenPrice });
+    const offer = pool === 1;
+    if (lines.some((line) => isLine(line, variantId, offer))) continue;
+    lines.push(
+      offer ? { variantId, quantity, seenPrice, offer } : { variantId, quantity, seenPrice },
+    );
   }
   const country = typeof record.c === "string" && /^[A-Z]{2}$/.test(record.c) ? record.c : null;
   const packaging = isId(record.p) ? record.p : null;
@@ -81,7 +98,11 @@ export function parseCart(raw: string | null | undefined): Cart {
 export function serializeCart(cart: Cart): string {
   return encode({
     v: VERSION,
-    l: cart.lines.map((line) => [line.variantId, line.quantity, line.seenPrice]),
+    l: cart.lines.map((line) =>
+      line.offer
+        ? [line.variantId, line.quantity, line.seenPrice, 1]
+        : [line.variantId, line.quantity, line.seenPrice],
+    ),
     c: cart.country,
     p: cart.packaging,
   });
@@ -105,7 +126,7 @@ const ceiling = (available: number) => Math.min(Math.max(0, available), MAX_QUAN
 
 /**
  * CA-1, CA-3, HU-1: adds `quantity` units at `price` (Rappen). An existing line grows, and the
- * stock counts what is already in the cart.
+ * stock counts what is already in the cart. `offer`: the line of «Ofertas» (F-014 D-10).
  */
 export function addLine(
   cart: Cart,
@@ -113,8 +134,9 @@ export function addLine(
   quantity: number,
   price: number,
   available: number,
+  offer = false,
 ): CartChange {
-  const existing = cart.lines.find((line) => line.variantId === variantId);
+  const existing = cart.lines.find((line) => isLine(line, variantId, offer));
   const inCart = existing?.quantity ?? 0;
   const limit = ceiling(available);
   if (available <= 0) return { ok: false, reason: "soldOut", available: 0 };
@@ -123,11 +145,14 @@ export function addLine(
   }
   if (!existing && cart.lines.length >= MAX_LINES)
     return { ok: false, reason: "full", available: 0 };
+  const pool = offer ? { offer } : {};
   const lines = existing
     ? cart.lines.map((line) =>
-        line === existing ? { variantId, quantity: inCart + quantity, seenPrice: price } : line,
+        line === existing
+          ? { variantId, quantity: inCart + quantity, seenPrice: price, ...pool }
+          : line,
       )
-    : [...cart.lines, { variantId, quantity, seenPrice: price }];
+    : [...cart.lines, { variantId, quantity, seenPrice: price, ...pool }];
   return { ok: true, cart: { ...cart, lines } };
 }
 
@@ -137,23 +162,24 @@ export function setQuantity(
   variantId: number,
   quantity: number,
   available: number,
+  offer = false,
 ): CartChange {
-  if (!cart.lines.some((line) => line.variantId === variantId)) {
+  if (!cart.lines.some((line) => isLine(line, variantId, offer))) {
     return { ok: false, reason: "missing", available: 0 };
   }
-  if (quantity === 0) return { ok: true, cart: removeLine(cart, variantId) };
+  if (quantity === 0) return { ok: true, cart: removeLine(cart, variantId, offer) };
   const limit = ceiling(available);
   if (limit === 0) return { ok: false, reason: "soldOut", available: 0 };
   if (quantity > limit) return { ok: false, reason: "tooMany", available: limit };
   const lines = cart.lines.map((line) =>
-    line.variantId === variantId ? { ...line, quantity } : line,
+    isLine(line, variantId, offer) ? { ...line, quantity } : line,
   );
   return { ok: true, cart: { ...cart, lines } };
 }
 
 /** CA-2. */
-export function removeLine(cart: Cart, variantId: number): Cart {
-  return { ...cart, lines: cart.lines.filter((line) => line.variantId !== variantId) };
+export function removeLine(cart: Cart, variantId: number, offer = false): Cart {
+  return { ...cart, lines: cart.lines.filter((line) => !isLine(line, variantId, offer)) };
 }
 
 /** CA-4. */
@@ -167,14 +193,14 @@ export function setPackaging(cart: Cart, packaging: number | null): Cart {
 }
 
 /**
- * CA-1, D-2: the account's cart and the guest's, added up by variant (at most 99 a line and 50
+ * CA-1, D-2: the account's cart and the guest's, added up by variant and pool (F-014 D-10) (at most 99 a line and 50
  * lines). The account's country and packaging win when it has them. F-007 calls it on sign-in;
  * the stock is checked again by `reconcile` on the next read.
  */
 export function mergeCarts(account: Cart, guest: Cart): Cart {
   const lines = account.lines.map((line) => ({ ...line }));
   for (const line of guest.lines) {
-    const same = lines.find((own) => own.variantId === line.variantId);
+    const same = lines.find((own) => isLine(own, line.variantId, line.offer === true));
     if (same) same.quantity = Math.min(MAX_QUANTITY, same.quantity + line.quantity);
     else if (lines.length < MAX_LINES) lines.push({ ...line });
   }
@@ -208,6 +234,8 @@ export type LineStatus =
 
 export interface ReconciledLine {
   variantId: number;
+  /** F-014 D-10: a line of «Ofertas». */
+  offer: boolean;
   status: LineStatus;
   /** The quantity that counts (after clamping). */
   quantity: number;
@@ -230,19 +258,25 @@ export interface Reconciled {
   changed: boolean;
 }
 
-/** CA-3, CA-6, edge case: the cart against what the server read now. */
+/**
+ * CA-3, CA-6, edge case: the cart against what the server read now. A line of «Ofertas» is read
+ * in `offers`, its price and units from the lots on offer (F-014 D-11).
+ */
 export function reconcile(
   cart: Cart,
   catalog: ReadonlyMap<number, CatalogEntry | undefined>,
+  offers: ReadonlyMap<number, CatalogEntry | undefined> = new Map(),
 ): Reconciled {
   let changed = false;
   const corrected: CartLine[] = [];
   const lines = cart.lines.map((line): ReconciledLine => {
-    const entry = catalog.get(line.variantId);
+    const offer = line.offer === true;
+    const entry = (offer ? offers : catalog).get(line.variantId);
     if (!entry?.sellable) {
       corrected.push(line);
       return {
         variantId: line.variantId,
+        offer,
         status: "unavailable",
         quantity: line.quantity,
         requested: line.quantity,
@@ -257,9 +291,10 @@ export function reconcile(
     const quantity = status === "clamped" ? limit : line.quantity;
     const previousPrice = line.seenPrice === entry.price ? null : line.seenPrice;
     if (quantity !== line.quantity || previousPrice !== null) changed = true;
-    corrected.push({ variantId: line.variantId, quantity, seenPrice: entry.price });
+    corrected.push({ ...line, quantity, seenPrice: entry.price });
     return {
       variantId: line.variantId,
+      offer,
       status,
       quantity,
       requested: line.quantity,

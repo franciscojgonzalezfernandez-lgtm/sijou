@@ -4595,6 +4595,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "offer": {
+          "name": "offer",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
         "image_id": {
           "name": "image_id",
           "type": "integer",
@@ -12193,6 +12200,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "f0bf8b2a-8860-4382-9e0b-72bf14be3bc1",
+  "id": "0fe7bab8-34a6-436f-833f-b9095ebcad90",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
