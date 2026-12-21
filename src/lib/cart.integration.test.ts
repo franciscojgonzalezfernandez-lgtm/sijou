@@ -257,7 +257,7 @@ describe.runIf(url)("cart in Postgres (F-030)", () => {
     await payload.update({
       collection: "products",
       id: item.productId,
-      data: { offerDiscount: 35 } as never,
+      data: { offerDiscount: 35 },
       overrideAccess: true,
       context: { skipPublishCheck: true },
     });

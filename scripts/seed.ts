@@ -73,9 +73,18 @@ async function seedCustomer(payload: Payload, secret: string) {
   );
   if (rows.length === 0) {
     const { getAuth } = await import("../src/lib/auth/server");
-    const auth = await getAuth();
-    await auth.api.signUpEmail({
-      body: { email: SEED_CUSTOMER_EMAIL, password: secret, name: "Test", locale: "en" },
+    // Through Better Auth's own adapter: the password is hashed like any other, but the
+    // environment's secret need not meet the 12-character rule of the shop's forms.
+    const context = await (await getAuth()).$context;
+    const user = await context.internalAdapter.createUser(
+      { email: SEED_CUSTOMER_EMAIL, name: "Test", emailVerified: true, locale: "en" },
+      { method: "email-password" },
+    );
+    await context.internalAdapter.linkAccount({
+      userId: user.id,
+      providerId: "credential",
+      accountId: user.id,
+      password: await context.password.hash(secret),
     });
   }
   await payload.db.drizzle.execute(

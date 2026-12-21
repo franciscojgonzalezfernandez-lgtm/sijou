@@ -21,11 +21,21 @@ import { attemptKey, recordFailure, tooManyFailures } from "@/lib/auth/attempts"
 import { readAccountCart, saveAccountCart } from "@/lib/auth/customer";
 import { setAccountHint } from "@/lib/auth/hint";
 import { getAuth } from "@/lib/auth/server";
+import { finishSignUp, startSignUp } from "@/lib/auth/sign-up";
 import { readCart, writeCart } from "@/lib/cart";
 
 export type AccountState =
   | {
-      status: "idle" | "sent" | "done" | "limited" | "wrong" | "unverified" | "expired" | "failed";
+      status:
+        | "idle"
+        | "sent"
+        | "done"
+        | "limited"
+        | "wrong"
+        | "unverified"
+        | "expired"
+        | "exists"
+        | "failed";
     }
   | { status: "invalid"; errors: Partial<Record<AuthField, AuthError>> };
 
@@ -43,11 +53,17 @@ const text = (form: FormData, name: string) => {
  * The IP's key for one kind of attempt: sign-ins and sign-ups count apart from the requests
  * that send an email, so asking for a link does not lock anyone out of signing in.
  */
-async function ipKey(kind: "sign-in" | "email"): Promise<string> {
+async function ipKey(kind: "sign-in" | "sign-up" | "email"): Promise<string> {
   const request = await headers();
   const ip = clientIp(request.get("x-forwarded-for"), request.get("x-real-ip"));
   return attemptKey("ip", `${kind}:${ip}`);
 }
+
+/**
+ * F-070 CA-2: emails sent to one address, whoever asks (a key apart from the sign-in failures, so
+ * nobody locks a customer out by asking for emails in their name).
+ */
+const mailKey = (email: string) => attemptKey("email", `mail:${email}`);
 
 const accountPath = (locale: Locale) => getPathname({ locale, href: "/account" });
 
@@ -84,66 +100,56 @@ export async function signIn(_: AccountState, form: FormData): Promise<AccountSt
     throw error;
   }
 
+  await welcome(userId);
+  redirect(safeNext(form.get("next"), accountPath(locale)));
+}
+
+/** After signing in: the guest cart joins the account's (F-030 CA-1, D-9). */
+async function welcome(userId: string): Promise<void> {
   const merged = mergeCarts(await readAccountCart(userId), await readCart());
   await writeCart(merged);
   await saveAccountCart(userId, merged);
   await setAccountHint(true);
-  redirect(safeNext(form.get("next"), accountPath(locale)));
 }
 
-/** CA-2, D-6: the same answer whether or not the email already has an account. */
+/**
+ * CA-2, D-6 (changed 21-12-2026, F-070 H-12): the name and the email only; the email brings a
+ * link to choose the password, and the account exists from then on. The answer is the same
+ * whether or not the address already has an account. Every attempt counts, per IP and per
+ * address, so nobody floods an inbox in a loop (F-070 CA-2).
+ */
 export async function signUp(_: AccountState, form: FormData): Promise<AccountState> {
   const locale = localeOf(form);
   const check = checkSignUp((field) => form.get(field));
   if (!check.ok) return { status: "invalid", errors: check.errors };
   const now = new Date();
-  const keys = [await ipKey("sign-in")];
-  if (await tooManyFailures(keys, now)) return { status: "limited" };
-  const { email, password, name } = check.value;
-  const auth = await getAuth();
-  try {
-    await auth.api.signUpEmail({
-      body: { email, password, name, locale },
-      headers: await headers(),
-    });
-  } catch (error) {
-    if (!(error instanceof APIError)) throw error;
-    // Counted like a failed sign-in, so nobody can create accounts in a loop.
-    await recordFailure(keys, now);
-    return { status: "failed" };
-  }
-  return { status: "sent" };
-}
-
-/** Edge case: an expired or used link offers a new one; the answer never says if it exists. */
-export async function resendVerification(_: AccountState, form: FormData): Promise<AccountState> {
-  const check = checkEmailOnly((field) => form.get(field));
-  if (!check.ok) return { status: "invalid", errors: check.errors };
-  const now = new Date();
-  const keys = [await ipKey("email")];
+  const { email, name } = check.value;
+  const keys = [await ipKey("sign-up"), mailKey(email)];
   if (await tooManyFailures(keys, now)) return { status: "limited" };
   await recordFailure(keys, now);
-  const auth = await getAuth();
-  try {
-    await auth.api.sendVerificationEmail({ body: { email: check.value.email } });
-  } catch (error) {
-    if (!(error instanceof APIError)) throw error;
-  }
+  await startSignUp({ email, name, locale });
   return { status: "sent" };
 }
 
-/** CA-2: the button on the verification page. A good link signs the person in. */
-export async function verifyEmail(_: AccountState, form: FormData): Promise<AccountState> {
+/**
+ * CA-2: the page of the email's link. The password is checked before the link is used, so a
+ * short one can be fixed with the same link; then the account is created, confirmed, and the
+ * person is signed in.
+ */
+export async function createAccount(_: AccountState, form: FormData): Promise<AccountState> {
   const locale = localeOf(form);
-  const token = text(form, "token");
+  const check = checkNewPassword((field) => form.get(field));
+  if (!check.ok) return { status: "invalid", errors: check.errors };
+  const { password } = check.value;
+  const created = await finishSignUp(text(form, "token"), password);
+  if (created.status !== "created") return { status: created.status };
+
   const auth = await getAuth();
-  try {
-    await auth.api.verifyEmail({ query: { token }, headers: await headers() });
-  } catch (error) {
-    if (error instanceof APIError) return { status: "expired" };
-    throw error;
-  }
-  await setAccountHint(true);
+  await auth.api.signInEmail({
+    body: { email: created.email, password, rememberMe: true },
+    headers: await headers(),
+  });
+  await welcome(created.userId);
   redirect(`${accountPath(locale)}?verified=1`);
 }
 
@@ -152,7 +158,7 @@ export async function requestReset(_: AccountState, form: FormData): Promise<Acc
   const check = checkEmailOnly((field) => form.get(field));
   if (!check.ok) return { status: "invalid", errors: check.errors };
   const now = new Date();
-  const keys = [await ipKey("email")];
+  const keys = [await ipKey("email"), mailKey(check.value.email)];
   if (await tooManyFailures(keys, now)) return { status: "limited" };
   await recordFailure(keys, now);
   const auth = await getAuth();

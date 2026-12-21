@@ -8,19 +8,17 @@ import { TextField } from "@/components/ui/text-field";
 import type { AuthError, AuthField } from "@/domain/auth/auth";
 import {
   type AccountState,
+  createAccount,
   requestReset,
-  resendVerification,
   resetPassword,
   signIn,
   signUp,
-  verifyEmail,
 } from "@/lib/account-actions";
 
 const ACTIONS = {
   signIn,
   signUp,
-  resendVerification,
-  verifyEmail,
+  createAccount,
   requestReset,
   resetPassword,
 };
@@ -31,6 +29,8 @@ type Status = Exclude<AccountState["status"], "idle" | "invalid">;
 export interface AccountFormTexts {
   labels: Record<AuthField, string>;
   nameHint?: string;
+  /** For a new password: how long it has to be (CA-4). */
+  passwordHint?: string;
   submit: string;
   pending: string;
   /** The message for each answer this form can get. */
@@ -144,6 +144,7 @@ export function AccountForm({
           id={id("password")}
           name="password"
           label={texts.labels.password}
+          hint={passwordAutoComplete === "new-password" ? texts.passwordHint : undefined}
           error={error("password")}
           type="password"
           autoComplete={passwordAutoComplete}

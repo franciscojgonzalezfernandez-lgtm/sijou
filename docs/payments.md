@@ -71,8 +71,15 @@ El script pide las claves sin mostrarlas y no las escribe en el repositorio. Pro
 ## Métodos de pago
 Se activan en el panel de Stripe (Configuración → Métodos de pago), no en el código. En el *sandbox* están activos todos los que Stripe ofrece a la cuenta (decisión del 15-12-2026): Stripe enseña a cada cliente solo los que valen para su país, moneda e importe. Los de pago aplazado (adeudo SEPA, transferencia…) crean el pedido cuando llega el dinero (`checkout.session.async_payment_succeeded`), no al terminar el formulario. Al pasar a producción hay que repetir la activación en la cuenta real (F-072). TWINT solo aparece con CHF, dirección en Suiza e importes de hasta 5000 CHF.
 
+## Reembolsos (F-043)
+Se hacen desde la ficha del pedido en el panel, sección «Reembolsos»: líneas y unidades, el envío si se quiere, el importe (se propone lo que valen las unidades elegidas y se puede bajar) y, por línea, «Devolver al stock» en el lote de donde salió o en otro de la misma variante. El panel llama a Stripe con una clave de idempotencia que nace con el formulario: dos clics son un solo reembolso. Si Stripe lo rechaza no se guarda nada y el panel enseña el error. El cliente recibe un email con el importe y el plazo (5 a 10 días hábiles).
+
+Un reembolso hecho directamente en el panel de Stripe llega por el evento `charge.refunded` y se apunta en el pedido, sin líneas. **Paso manual:** hay que añadir `charge.refunded` al destino de eventos, en el *sandbox* y en producción (Developers → Webhooks → el destino → «Eventos que se envían»). La clave restringida necesita permiso de escritura en *Refunds* y de lectura en *Checkout Sessions*, *PaymentIntents* y *Charges*.
+
+Si al crear un pedido Stripe no pudo devolver las líneas sin stock (F-033), el pedido queda con «Reembolso pendiente» y la sección «Reembolsos» ofrece «Repetir el reembolso», con la misma clave: nunca se devuelve dos veces.
+
 ## Webhook
-Producción tiene un destino de eventos en Stripe que apunta a `https://<dominio>/api/webhooks/stripe`, con los eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded` y `checkout.session.async_payment_failed`, y la misma versión de la API que el código (`STRIPE_API_VERSION` en `src/lib/stripe.ts`).
+Producción tiene un destino de eventos en Stripe que apunta a `https://<dominio>/api/webhooks/stripe`, con los eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` y `charge.refunded` (F-043), y la misma versión de la API que el código (`STRIPE_API_VERSION` en `src/lib/stripe.ts`).
 
 En local:
 

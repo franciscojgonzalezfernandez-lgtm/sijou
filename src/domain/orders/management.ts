@@ -77,7 +77,7 @@ export type LineStatus = "allocated" | "shipped" | "refunded";
 export const LINE_STATUS_LABELS = {
   allocated: "Asignada",
   shipped: "Enviada",
-  refunded: "Reembolsada (sin stock)",
+  refunded: "Reembolsada",
 } as const satisfies Record<LineStatus, string>;
 
 export interface ManagedLine {

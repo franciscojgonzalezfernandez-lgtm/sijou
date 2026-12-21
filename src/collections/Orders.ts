@@ -1,6 +1,7 @@
 import type { CollectionConfig, Field, PayloadRequest } from "payload";
 
 import { EXCHANGE_KINDS, EXCHANGE_REASONS, EXCHANGE_STATUSES } from "@/domain/orders/exchanges";
+import { REFUND_SOURCES } from "@/domain/orders/refunds";
 import { LINE_STATUS_LABELS, ORDER_STATUS_LABELS, ordersCsv } from "@/domain/orders/management";
 import { resolveSettings } from "@/domain/settings/settings";
 import { locales } from "@/i18n/locales";
@@ -189,6 +190,14 @@ export const Orders: CollectionConfig = {
               admin: { components: { Field: NATIVE_SELECT } },
             },
             money("refundedAmount", "Reembolsado"),
+            // F-043: units given back, by any refund.
+            {
+              name: "refundedQuantity",
+              type: "number",
+              label: "Unidades reembolsadas",
+              required: true,
+              defaultValue: 0,
+            },
           ],
         },
         {
@@ -225,7 +234,7 @@ export const Orders: CollectionConfig = {
             components: { Cell: "/components/admin/MoneyCell#MoneyCell" },
           },
         } as Field,
-        money("refunded", "Reembolsado por falta de stock"),
+        money("refunded", "Reembolsado"),
       ],
     },
     {
@@ -385,6 +394,40 @@ export const Orders: CollectionConfig = {
       ],
     },
     {
+      // F-043: every refund, from the panel, from Stripe's dashboard or for lack of stock.
+      name: "refunds",
+      type: "array",
+      label: "Reembolsos",
+      labels: { singular: "Reembolso", plural: "Reembolsos" },
+      admin: { hidden: true },
+      fields: [
+        // Plan D-2, D-5: one row per Stripe refund, whichever way it arrived.
+        {
+          name: "stripeRefundId",
+          type: "text",
+          label: "Id en Stripe",
+          required: true,
+          unique: true,
+        },
+        { name: "amount", type: "number", label: "Importe (Rappen)", required: true },
+        { name: "shipping", type: "number", label: "Envío incluido (Rappen)", defaultValue: 0 },
+        { name: "lines", type: "json", label: "Líneas" },
+        { name: "restocked", type: "json", label: "Vuelto al stock" },
+        { name: "reason", type: "textarea", label: "Motivo" },
+        {
+          name: "source",
+          type: "select",
+          label: "Origen",
+          required: true,
+          options: options(REFUND_SOURCES),
+        },
+        { name: "exchangeId", type: "text", label: "Desistimiento" },
+        { name: "requestId", type: "text", label: "Formulario" },
+        { name: "createdAt", type: "date", label: "Fecha", required: true },
+        { name: "createdBy", type: "text", label: "Hecho por" },
+      ],
+    },
+    {
       name: "notes",
       type: "array",
       label: "Notas internas",
@@ -433,6 +476,7 @@ export const Orders: CollectionConfig = {
           const orders = await ordersForExport(
             req.payload,
             exportWhere(req.query.where, req.query.search),
+            req.user,
           );
           const day = new Date().toISOString().slice(0, 10);
           return new Response(ordersCsv(orders), {
@@ -590,6 +634,41 @@ export const Orders: CollectionConfig = {
             return Response.json(await closeExchange(req.payload, req.user, id, exchangeId));
           }
           return notFound();
+        } catch (error) {
+          return refused(error);
+        }
+      },
+    },
+    {
+      // F-043 CA-1…CA-6: a refund from the panel.
+      path: "/:id/refunds",
+      method: "post",
+      handler: async (req) => {
+        if (!req.user) return unauthorized();
+        const id = idOf(req.routeParams?.id);
+        if (id === undefined) return notFound();
+        try {
+          // Loaded on use: it reaches Stripe, which the Payload CLI has no business loading.
+          const { refundOrder } = await import("@/lib/refunds");
+          return Response.json(await refundOrder(req.payload, req.user, id, await body(req)), {
+            status: 201,
+          });
+        } catch (error) {
+          return refused(error);
+        }
+      },
+    },
+    {
+      // F-043 (F-033 note): repeats a failed out-of-stock refund with its own key.
+      path: "/:id/refunds/shortage",
+      method: "post",
+      handler: async (req) => {
+        if (!req.user) return unauthorized();
+        const id = idOf(req.routeParams?.id);
+        if (id === undefined) return notFound();
+        try {
+          const { retryShortageRefund } = await import("@/lib/refunds");
+          return Response.json(await retryShortageRefund(req.payload, req.user, id));
         } catch (error) {
           return refused(error);
         }

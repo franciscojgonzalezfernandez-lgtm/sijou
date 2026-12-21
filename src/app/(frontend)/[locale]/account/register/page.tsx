@@ -15,7 +15,10 @@ export async function generateMetadata({
   return { title: t("registerTitle"), robots: { index: false, follow: true } };
 }
 
-/** F-007 CA-1, CA-2, CA-7: a customer account with email and password (never an admin). */
+/**
+ * F-007 CA-1, CA-2, CA-7: a customer account (never an admin). The name and the email here; the
+ * password from the email's link (F-070 H-12).
+ */
 export default async function RegisterPage({ params }: PageProps<"/[locale]/account/register">) {
   const locale = await localeOf(params);
   const [t, texts] = await Promise.all([
@@ -23,21 +26,14 @@ export default async function RegisterPage({ params }: PageProps<"/[locale]/acco
     accountFormTexts(locale, {
       submit: "register",
       pending: "registering",
-      status: { sent: "sentSignUp", limited: "limited", failed: "failed" },
-      newPassword: true,
+      status: { sent: "sentSignUp", limited: "limited" },
     }),
   ]);
   return (
     <PageShell paths={fixedPaths("/account/register")}>
       <SimpleMain title={t("registerTitle")}>
         <p className="type-body measure">{t("registerIntro")}</p>
-        <AccountForm
-          kind="signUp"
-          fields={["name", "email", "password"]}
-          hidden={{ locale }}
-          texts={texts}
-          passwordAutoComplete="new-password"
-        />
+        <AccountForm kind="signUp" fields={["name", "email"]} hidden={{ locale }} texts={texts} />
         <AccountLinks locale={locale} links={["signIn"]} />
       </SimpleMain>
     </PageShell>

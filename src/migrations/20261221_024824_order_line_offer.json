@@ -4570,6 +4570,13 @@
           "notNull": false,
           "default": 0
         },
+        "refunded_quantity": {
+          "name": "refunded_quantity",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false,
+          "default": 0
+        },
         "variant_id": {
           "name": "variant_id",
           "type": "numeric",
@@ -4942,6 +4949,165 @@
         "orders_exchanges_parent_id_fk": {
           "name": "orders_exchanges_parent_id_fk",
           "tableFrom": "orders_exchanges",
+          "tableTo": "orders",
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.orders_refunds": {
+      "name": "orders_refunds",
+      "schema": "",
+      "columns": {
+        "_order": {
+          "name": "_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "_parent_id": {
+          "name": "_parent_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "varchar",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "stripe_refund_id": {
+          "name": "stripe_refund_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shipping": {
+          "name": "shipping",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false,
+          "default": 0
+        },
+        "lines": {
+          "name": "lines",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "restocked": {
+          "name": "restocked",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "enum_orders_refunds_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exchange_id": {
+          "name": "exchange_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "orders_refunds_order_idx": {
+          "name": "orders_refunds_order_idx",
+          "columns": [
+            {
+              "expression": "_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "orders_refunds_parent_id_idx": {
+          "name": "orders_refunds_parent_id_idx",
+          "columns": [
+            {
+              "expression": "_parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "orders_refunds_stripe_refund_id_idx": {
+          "name": "orders_refunds_stripe_refund_id_idx",
+          "columns": [
+            {
+              "expression": "stripe_refund_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "orders_refunds_parent_id_fk": {
+          "name": "orders_refunds_parent_id_fk",
+          "tableFrom": "orders_refunds",
           "tableTo": "orders",
           "columnsFrom": [
             "_parent_id"
@@ -11711,7 +11877,8 @@
         "account-reset",
         "account-exists",
         "restock",
-        "stock-digest"
+        "stock-digest",
+        "refund"
       ]
     },
     "public.enum_emails_locale": {
@@ -11765,6 +11932,16 @@
         "received",
         "replacementSent",
         "closed"
+      ]
+    },
+    "public.enum_orders_refunds_source": {
+      "name": "enum_orders_refunds_source",
+      "schema": "public",
+      "values": [
+        "panel",
+        "stripe",
+        "shortage",
+        "withdrawal"
       ]
     },
     "public.enum_orders_status": {
@@ -12016,6 +12193,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "7f12afa2-f194-42d9-a515-35332469fd2d",
+  "id": "e2d76df6-b682-496e-8f57-501287ae8127",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

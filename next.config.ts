@@ -16,11 +16,13 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const noindex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
 
 /**
- * Baseline security headers on every response (HSTS comes from Vercel). The strict CSP with
+ * Baseline security headers on every response. HSTS is sent here too (F-070, ASVS 14.4.5), not
+ * left to the host: browsers ignore it over http://localhost. The strict CSP with
  * nonces is F-070 CA-1; until then the CSP only sets the directives that need no nonce, so it
  * cannot block a script or a style.
  */
 const securityHeaders = [
+  { key: "Strict-Transport-Security", value: "max-age=63072000" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },

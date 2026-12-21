@@ -361,6 +361,8 @@ export interface Return {
   quantity: number;
   orderId: number;
   actor: { actorId: number | null; actorEmail: string | null };
+  /** F-043 D-4: a lot of the same variant chosen by the admin, instead of the sale's. */
+  lotId?: number | null;
 }
 
 /**
@@ -373,8 +375,19 @@ export async function returnToLots(
   payload: Payload,
   tx: Tx,
   back: Return,
-): Promise<{ ok: true; productId: number | null } | { ok: false; missing: number }> {
+): Promise<
+  { ok: true; productId: number | null } | { ok: false; missing: number; wrongLot?: true }
+> {
   const ref = String(back.orderId);
+  if (back.lotId) {
+    // F-043 D-4: any lot of the variant that has not expired.
+    const { rows: chosen } = await tx.execute<{ id: number }>(sql`
+      SELECT id FROM lots
+      WHERE id = ${back.lotId} AND variant_id = ${back.variantId}
+        AND (expires_at IS NULL OR expires_at > now())
+      FOR UPDATE`);
+    if (chosen.length === 0) return { ok: false, missing: back.quantity, wrongLot: true };
+  }
   const { rows: sold } = await tx.execute<{ lot_id: number; units: number }>(sql`
     SELECT lot_id, sum(-delta)::int AS units
     FROM stock_movements
@@ -383,6 +396,10 @@ export async function returnToLots(
     GROUP BY lot_id HAVING sum(-delta) > 0 ORDER BY lot_id`);
   let left = back.quantity;
   const plan: { lotId: number; quantity: number }[] = [];
+  if (back.lotId) {
+    plan.push({ lotId: back.lotId, quantity: left });
+    left = 0;
+  }
   for (const row of sold) {
     if (left === 0) break;
     const quantity = Math.min(left, Number(row.units));
