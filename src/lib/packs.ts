@@ -338,6 +338,8 @@ export interface Sale {
   refId?: string | null;
   /** F-044 CA-4: an exchange's replacement leaves as `exchange`, not as a sale. */
   reason?: "sale" | "exchange";
+  /** F-014 D-13: an offer line leaves only from the lots on offer. */
+  offer?: boolean;
 }
 
 export type SellResult = { ok: true; productIds: number[] } | { ok: false; missing: number };
@@ -365,13 +367,20 @@ export async function sell(payload: Payload, sale: Sale, tx?: Tx): Promise<SellR
     if (components === null) {
       const result = await consume(
         payload,
-        { variantId: sale.variantId, quantity: sale.quantity, ...order },
+        {
+          variantId: sale.variantId,
+          quantity: sale.quantity,
+          ...order,
+          ...(sale.offer ? { pool: "offer" as const } : {}),
+        },
         t,
       );
       return result.ok
         ? { ok: true, productIds: result.productId === null ? [] : [result.productId] }
         : result;
     }
+    // F-014 D-11: a pack has no lots of its own, so it is never on offer.
+    if (sale.offer) return { ok: false, missing: sale.quantity };
     const lines = components.map((c) => ({ variant: c.variant, quantity: c.quantity }));
     // CA-6: a component that cannot be sold leaves the pack unavailable.
     if (lines.length === 0 || components.some((c) => !c.sellable)) {

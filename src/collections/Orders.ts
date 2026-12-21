@@ -206,6 +206,8 @@ export const Orders: CollectionConfig = {
             { name: "variantId", type: "number", label: "Id de la variante", required: true },
             { name: "promotionId", type: "number", label: "Id de la promoción" },
             { name: "promotionName", type: "text", label: "Promoción" },
+            // F-014 D-12: sold from the lots on offer.
+            { name: "offer", type: "checkbox", label: "Vendida de Ofertas", defaultValue: false },
           ],
         },
         // F-041 CA-7 (plan D-10): the product's first photo when it was bought.
@@ -408,6 +410,8 @@ export const Orders: CollectionConfig = {
           unique: true,
         },
         { name: "amount", type: "number", label: "Importe (Rappen)", required: true },
+        // F-045 D-15: the part of the amount that went back as store credit.
+        { name: "credit", type: "number", label: "De ello, como saldo (Rappen)", defaultValue: 0 },
         { name: "shipping", type: "number", label: "Envío incluido (Rappen)", defaultValue: 0 },
         { name: "lines", type: "json", label: "Líneas" },
         { name: "restocked", type: "json", label: "Vuelto al stock" },

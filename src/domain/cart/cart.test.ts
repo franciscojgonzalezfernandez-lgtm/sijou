@@ -7,6 +7,8 @@ import {
   cartTotals,
   type CatalogEntry,
   EMPTY_CART,
+  isLine,
+  lineKey,
   lineTotal,
   MAX_LINES,
   MAX_QUANTITY,
@@ -266,6 +268,7 @@ describe("reconcile (CA-3, CA-6, edge case)", () => {
     expect(result.lines).toEqual([
       {
         variantId: 1,
+        offer: false,
         status: "ok",
         quantity: 2,
         requested: 2,
@@ -356,5 +359,140 @@ describe("totals (CA-4, CA-5)", () => {
 
   it("is zero for an empty cart", () => {
     expect(cartTotals(merchandise([]), 0, null).total).toBe(0);
+  });
+});
+
+describe("F-014 D-10, D-11: lines of «Ofertas»", () => {
+  const offerLine = (variantId: number, quantity: number, seenPrice: number) => ({
+    variantId,
+    quantity,
+    seenPrice,
+    offer: true,
+  });
+  const entry = (available: number, price: number, original = price): CatalogEntry => ({
+    sellable: true,
+    available,
+    price,
+    original,
+  });
+
+  it("keeps a variant twice, once of each pool, through the cookie", () => {
+    const normal = cart([[3, 2, 1000]]);
+    const both: Cart = { ...normal, lines: [...normal.lines, offerLine(3, 1, 700)] };
+    expect(parseCart(serializeCart(both))).toEqual(both);
+  });
+
+  it("reads a line without a fourth value as normal and any other value as normal too", () => {
+    const parsed = parseCart(
+      b64({
+        v: 1,
+        l: [
+          [1, 1, 100],
+          [2, 1, 100, 0],
+          [3, 1, 100, 1],
+          [3, 2, 100, 1],
+        ],
+      }),
+    );
+    expect(parsed.lines).toEqual([
+      { variantId: 1, quantity: 1, seenPrice: 100 },
+      { variantId: 2, quantity: 1, seenPrice: 100 },
+      offerLine(3, 1, 100),
+    ]);
+  });
+
+  it("names each line by variant and pool", () => {
+    expect(lineKey({ variantId: 4 })).toBe("4");
+    expect(lineKey({ variantId: 4, offer: true })).toBe("4-offer");
+    expect(isLine(offerLine(4, 1, 1), 4, true)).toBe(true);
+    expect(isLine(offerLine(4, 1, 1), 4)).toBe(false);
+  });
+
+  it("adds, changes and removes the offer line apart from the normal one", () => {
+    const added = addLine(cart([[5, 2, 1000]]), 5, 1, 700, 3, true);
+    expect(added).toEqual({
+      ok: true,
+      cart: {
+        ...cart([[5, 2, 1000]]),
+        lines: [...cart([[5, 2, 1000]]).lines, offerLine(5, 1, 700)],
+      },
+    });
+    if (!added.ok) return;
+    const grown = addLine(added.cart, 5, 2, 700, 3, true);
+    expect(grown.ok && grown.cart.lines).toEqual([
+      { variantId: 5, quantity: 2, seenPrice: 1000 },
+      offerLine(5, 3, 700),
+    ]);
+    // The offer's own units: two more do not fit in a pool of three.
+    expect(addLine(grown.ok ? grown.cart : EMPTY_CART, 5, 1, 700, 3, true)).toEqual({
+      ok: false,
+      reason: "tooMany",
+      available: 0,
+    });
+    const changed = setQuantity(added.cart, 5, 2, 3, true);
+    expect(changed.ok && changed.cart.lines).toEqual([
+      { variantId: 5, quantity: 2, seenPrice: 1000 },
+      offerLine(5, 2, 700),
+    ]);
+    expect(setQuantity(cart([[5, 2, 1000]]), 5, 1, 3, true)).toEqual({
+      ok: false,
+      reason: "missing",
+      available: 0,
+    });
+    expect(removeLine(added.cart, 5, true).lines).toEqual([
+      { variantId: 5, quantity: 2, seenPrice: 1000 },
+    ]);
+    const emptied = setQuantity(added.cart, 5, 0, 3, true);
+    expect(emptied.ok && emptied.cart.lines).toEqual([
+      { variantId: 5, quantity: 2, seenPrice: 1000 },
+    ]);
+  });
+
+  it("merges carts by variant and pool", () => {
+    const account: Cart = { ...EMPTY_CART, lines: [offerLine(6, 1, 500)] };
+    const guest: Cart = {
+      ...EMPTY_CART,
+      lines: [{ variantId: 6, quantity: 2, seenPrice: 900 }, offerLine(6, 2, 500)],
+    };
+    expect(mergeCarts(account, guest).lines).toEqual([
+      offerLine(6, 3, 500),
+      { variantId: 6, quantity: 2, seenPrice: 900 },
+    ]);
+  });
+
+  it("prices and limits an offer line from the offer pool, and a line without it is unavailable", () => {
+    const start: Cart = {
+      ...EMPTY_CART,
+      lines: [
+        { variantId: 7, quantity: 1, seenPrice: 1000 },
+        offerLine(7, 4, 700),
+        offerLine(8, 1, 1),
+      ],
+    };
+    const result = reconcile(
+      start,
+      new Map([
+        [7, entry(10, 1000)],
+        [8, entry(10, 1000)],
+      ]),
+      new Map([[7, entry(2, 650, 1000)]]),
+    );
+    expect(
+      result.lines.map((line) => [line.offer, line.status, line.quantity, line.price]),
+    ).toEqual([
+      [false, "ok", 1, 1000],
+      [true, "clamped", 2, 650],
+      [true, "unavailable", 1, 0],
+    ]);
+    expect(result.lines[1]?.previousPrice).toBe(700);
+    expect(result.cart.lines).toEqual([
+      { variantId: 7, quantity: 1, seenPrice: 1000 },
+      offerLine(7, 2, 650),
+      offerLine(8, 1, 1),
+    ]);
+    // The saving shows as a discount, as a promotion's does.
+    expect(merchandise(result.lines)).toEqual({ subtotal: 3000, discounts: 700 });
+    // Without an offers map every offer line is unavailable.
+    expect(reconcile(start, new Map([[7, entry(10, 1000)]])).lines[1]?.status).toBe("unavailable");
   });
 });

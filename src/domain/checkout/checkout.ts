@@ -63,6 +63,8 @@ export interface CheckoutLine {
   /** Rappen per unit before the promotion. */
   original: number;
   promotionId: number | null;
+  /** F-014 D-13: sold from the lots on offer. */
+  offer?: boolean;
 }
 
 export interface CheckoutPackaging {
@@ -139,6 +141,7 @@ export function sessionParams(input: CheckoutInput): Params {
           variant: String(line.variantId),
           original: String(line.original),
           ...(line.promotionId === null ? {} : { promotion: String(line.promotionId) }),
+          ...(line.offer ? { pool: "offer" } : {}),
         },
       },
     },
@@ -259,8 +262,11 @@ export function cartFingerprint(
 ): string {
   const canonical = JSON.stringify([
     [...input.lines]
-      .sort((a, b) => a.variantId - b.variantId)
-      .map((line) => [line.variantId, line.quantity, line.price, line.original, line.promotionId]),
+      .sort((a, b) => a.variantId - b.variantId || Number(a.offer ?? 0) - Number(b.offer ?? 0))
+      .map((line) => {
+        const own = [line.variantId, line.quantity, line.price, line.original, line.promotionId];
+        return line.offer ? [...own, "offer"] : own;
+      }),
     input.packaging ? [input.packaging.variantId, input.packaging.price] : null,
     [input.shipping.zone, input.shipping.charged],
     input.country,

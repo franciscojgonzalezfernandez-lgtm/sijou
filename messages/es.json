@@ -407,7 +407,8 @@
     "maxQuantity": "Como máximo {count, plural, one {# unidad} other {# unidades}}.",
     "error": "No se ha podido actualizar el carrito. Inténtalo de nuevo.",
     "changed": "Tu carrito ha cambiado. Revísalo antes de pagar.",
-    "paymentUnavailable": "Ahora mismo no se puede iniciar el pago. Inténtalo de nuevo en unos minutos."
+    "paymentUnavailable": "Ahora mismo no se puede iniciar el pago. Inténtalo de nuevo en unos minutos.",
+    "offerLine": "Oferta · caduca el {date}"
   },
   "Checkout": {
     "credit": "Saldo a favor",
@@ -440,7 +441,8 @@
     "cancelledTitle": "Tu pedido se ha agotado",
     "cancelledText": "Lo que pediste se agotó mientras pagabas. Te hemos devuelto el importe completo por el mismo medio de pago.",
     "partlyRefunded": "Algún artículo se agotó mientras pagabas: te hemos devuelto su importe. Los detalles van en el email.",
-    "legalNotice": "Al pagar aceptas nuestras <terms>condiciones generales</terms>. Así tratamos tus datos: <privacy>política de privacidad</privacy>."
+    "legalNotice": "Al pagar aceptas nuestras <terms>condiciones generales</terms>. Así tratamos tus datos: <privacy>política de privacidad</privacy>.",
+    "offerLine": "Oferta · caduca el {date}"
   },
   "AllProducts": {
     "title": "Todos los productos",
@@ -457,7 +459,9 @@
     "intro": "Productos cuyo lote caduca pronto, a mejor precio. Cada uno muestra su fecha de caducidad.",
     "listLabel": "Productos en oferta",
     "bestBefore": "Caduca el {date}",
-    "units": "Unidades en oferta: {count}"
+    "units": "Unidades en oferta: {count}",
+    "add": "Añadir al carrito",
+    "addLabel": "Añadir al carrito: {name}, en oferta"
   },
   "Error": {
     "title": "Algo ha fallado",
@@ -566,7 +570,9 @@
     "restockBody": "{name} vuelve a estar disponible. Las unidades son limitadas: si lo quieres, no tardes.",
     "restockButton": "Ver el producto",
     "restockOnce": "Este aviso solo se envía una vez. Si se vuelve a agotar, puedes pedir otro aviso en la ficha del producto.",
-    "restockFooterWhy": "Recibes este email porque pediste que te avisáramos cuando volviera este producto."
+    "restockFooterWhy": "Recibes este email porque pediste que te avisáramos cuando volviera este producto.",
+    "refundCreditIntro": "Hemos devuelto {amount} del pedido {number} a tu saldo a favor. Ya puedes usarlo en tu próxima compra.",
+    "refundCreditPart": "De ello, {credit} vuelve a tu saldo a favor, porque lo pagaste con saldo; ya puedes usarlo en tu próxima compra. El resto vuelve al medio de pago que usaste."
   },
   "PackingSlip": {
     "title": "Albarán",

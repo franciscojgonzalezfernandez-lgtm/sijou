@@ -40,6 +40,8 @@ export interface RefundOrder {
         id: string;
         stripeRefundId: string;
         amount: number;
+        /** F-045 D-15: the part that went back as store credit. */
+        credit?: number | null;
         shipping?: number | null;
         lines?: { lineId: string; quantity: number; amount: number }[] | null;
         reason?: string | null;
@@ -297,6 +299,7 @@ export function RefundPanel({
               <p>
                 <strong>{money(refund.amount)}</strong> · {REFUND_SOURCES[refund.source]}
                 {refund.shipping ? ` · incluye el envío (${money(refund.shipping)})` : ""}
+                {refund.credit ? ` · de ello, ${money(refund.credit)} como saldo a favor` : ""}
               </p>
               {(refund.lines ?? []).length > 0 && (
                 <p>

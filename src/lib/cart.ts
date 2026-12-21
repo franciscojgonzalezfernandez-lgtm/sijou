@@ -28,6 +28,7 @@ import { toRappen } from "@/domain/products/price";
 import { responsiveImage, type ResponsiveImage } from "@/domain/products/images";
 import { isVisibleInStore } from "@/domain/products/status";
 import { ATTRIBUTES } from "@/domain/products/variant-options";
+import { DEFAULT_OFFER_DISCOUNT, isValidOfferDiscount, offerPrice } from "@/domain/stock/offers";
 import { countryName, HOME_COUNTRY } from "@/domain/shipping/countries";
 import {
   type CountryChoice,
@@ -38,6 +39,7 @@ import {
 import type { Locale } from "@/i18n/locales";
 
 import { CART_COUNT_COOKIE } from "./cart-count";
+import { offerStock } from "./offers";
 import { offeredPackaging, type PackagingOption } from "./packaging";
 import { availabilityOf } from "./packs";
 import { pricesFor } from "./promotions";
@@ -102,9 +104,21 @@ export interface LineDetails {
   promotionId: number | null;
 }
 
+/** F-014 D-11, D-12: a variant's line of «Ofertas». */
+export interface OfferDetails {
+  /** CHF struck through and percent off: the offer's saving. */
+  compareAt: number;
+  discountPercent: number;
+  /** `YYYY-MM-DD`: the earliest expiry of its lots on offer. */
+  expiresAt: string;
+}
+
 export interface CartCatalog {
   entries: Map<number, CatalogEntry>;
   details: Map<number, LineDetails>;
+  /** F-014 D-11: the variants' offer lines, only when they have units on offer. */
+  offers: Map<number, CatalogEntry>;
+  offerDetails: Map<number, OfferDetails>;
 }
 
 /**
@@ -118,8 +132,11 @@ export async function readCartCatalog(
 ): Promise<CartCatalog> {
   const entries = new Map<number, CatalogEntry>();
   const details = new Map<number, LineDetails>();
-  const ids = cart.lines.map((line) => line.variantId);
-  if (ids.length === 0) return { entries, details };
+  const offers = new Map<number, CatalogEntry>();
+  const offerDetails = new Map<number, OfferDetails>();
+  const ids = [...new Set(cart.lines.map((line) => line.variantId))];
+  if (ids.length === 0) return { entries, details, offers, offerDetails };
+  const offerIds = [...new Set(cart.lines.filter((l) => l.offer).map((l) => l.variantId))];
 
   const { docs: variants } = await payload.find({
     collection: "variants",
@@ -130,17 +147,26 @@ export async function readCartCatalog(
   const productIds = [...new Set(variants.map((variant) => idOf(variant.product)))].filter(
     (id): id is number => id !== null,
   );
-  const [{ docs: products }, stock, prices] = await Promise.all([
+  const [{ docs: products }, stock, prices, onOffer] = await Promise.all([
     payload.find({
       collection: "products",
       locale,
       where: { id: { in: productIds } },
-      select: { name: true, slug: true, status: true, kind: true, options: true, gallery: true },
+      select: {
+        name: true,
+        slug: true,
+        status: true,
+        kind: true,
+        options: true,
+        gallery: true,
+        offerDiscount: true,
+      },
       depth: 1,
       pagination: false,
     }),
     availabilityOf(payload, variants),
     pricesFor(payload, variants),
+    offerStock(payload, offerIds),
   ]);
 
   const origin = serverEnv().NEXT_PUBLIC_SITE_URL;
@@ -155,6 +181,24 @@ export async function readCartCatalog(
       price: toRappen(price.price),
       original: toRappen(price.original),
     });
+    // F-014 D-11: the offer is the discount, never on top of a promotion.
+    const offered = onOffer.get(variant.id);
+    if (offered && product.kind !== "pack") {
+      const discount = isValidOfferDiscount(product.offerDiscount)
+        ? product.offerDiscount
+        : DEFAULT_OFFER_DISCOUNT;
+      offers.set(variant.id, {
+        sellable,
+        available: offered.units,
+        price: toRappen(offerPrice(price.original, discount)),
+        original: toRappen(price.original),
+      });
+      offerDetails.set(variant.id, {
+        compareAt: price.original,
+        discountPercent: discount,
+        expiresAt: offered.expiresAt,
+      });
+    }
 
     const labels = ATTRIBUTES.flatMap((attribute) => {
       const code = variant[attribute];
@@ -180,17 +224,23 @@ export async function readCartCatalog(
       promotionId: price.promotion?.id ?? null,
     });
   }
-  return { entries, details };
+  return { entries, details, offers, offerDetails };
 }
 
 /** D-4: the cart corrected against the catalogue now (quantities clamped, prices seen). */
 export async function reconcileCart(payload: Payload, cart: Cart, locale: Locale) {
   const catalog = await readCartCatalog(payload, cart, locale);
-  return { ...reconcile(cart, catalog.entries), details: catalog.details };
+  return {
+    ...reconcile(cart, catalog.entries, catalog.offers),
+    details: catalog.details,
+    offerDetails: catalog.offerDetails,
+  };
 }
 
 export interface CartLineView extends ReconciledLine {
   details: LineDetails | null;
+  /** F-014 D-12: set on a line of «Ofertas» that still has units on offer. */
+  offerDetails: OfferDetails | null;
 }
 
 export interface CartView {
@@ -233,6 +283,7 @@ export async function cartView(locale: Locale, options?: { fresh?: boolean }): P
   const lines = reconciled.lines.map((line) => ({
     ...line,
     details: reconciled.details.get(line.variantId) ?? null,
+    offerDetails: line.offer ? (reconciled.offerDetails.get(line.variantId) ?? null) : null,
   }));
   const goods = merchandise(lines);
 
