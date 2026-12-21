@@ -6,6 +6,7 @@ import {
   creditEmail,
   keepsPositive,
   parseAdjustment,
+  refundParts,
   splitRefund,
 } from "./credit";
 
@@ -83,5 +84,35 @@ describe("a refund of an order paid with credit (CA-10)", () => {
     });
     // Never more than what is left of either.
     expect(splitRefund(9000, paid, { money: 3500, credit: 2500 })).toEqual({ money: 0, credit: 0 });
+  });
+});
+
+describe("refundParts (D-14)", () => {
+  // 50 CHF order, 20 paid with credit: Stripe charged 30.
+  const order = { total: 5000, credit: 2000, refunded: 0, creditTaken: 2000, creditBack: 0 };
+
+  it("sends the card first, then the credit", () => {
+    expect(refundParts(order, 1000)).toEqual({ money: 1000, credit: 0 });
+    expect(refundParts(order, 5000)).toEqual({ money: 3000, credit: 2000 });
+  });
+
+  it("counts what already went back to each side", () => {
+    // 35 back: 30 to the card, 5 as credit (an out-of-stock line, say).
+    const later = { ...order, refunded: 3500, creditBack: 500 };
+    expect(refundParts(later, 1500)).toEqual({ money: 0, credit: 1500 });
+    expect(refundParts({ ...order, refunded: 1000 }, 3000)).toEqual({ money: 2000, credit: 1000 });
+  });
+
+  it("refuses an amount the card and the credit taken cannot hold", () => {
+    expect(refundParts({ ...order, creditTaken: 1500 }, 5000)).toBeNull();
+    expect(refundParts({ ...order, creditTaken: 1500 }, 4500)).toEqual({
+      money: 3000,
+      credit: 1500,
+    });
+  });
+
+  it("is all card for an order without credit", () => {
+    const plain = { total: 5000, credit: 0, refunded: 1000, creditTaken: 0, creditBack: 0 };
+    expect(refundParts(plain, 4000)).toEqual({ money: 4000, credit: 0 });
   });
 });

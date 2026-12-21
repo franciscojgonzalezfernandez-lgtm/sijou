@@ -9,6 +9,8 @@ import { StripeCheckout } from "@/components/checkout/stripe-checkout";
 import { PageShell } from "@/components/shell/page-shell";
 import { Link } from "@/components/ui/link";
 import { lineTotal } from "@/domain/cart/cart";
+import { expiryTimestamp } from "@/domain/stock/lots";
+import { formatDate } from "@/i18n/formats";
 import { getPathname } from "@/i18n/navigation";
 import { fixedPaths, localeOf } from "@/i18n/paths";
 import { prepareCheckout, readCheckoutCookie, reusableSession } from "@/lib/checkout";
@@ -87,6 +89,14 @@ export default async function CheckoutPage({ params }: PageProps<"/[locale]/chec
                   : (line.details?.name ?? ""),
                 quantity: line.quantity,
                 amount: lineTotal(line),
+                note:
+                  line.offerDetails &&
+                  t("offerLine", {
+                    date: formatDate(
+                      new Date(expiryTimestamp(line.offerDetails.expiresAt)),
+                      locale,
+                    ),
+                  }),
               })),
               ...(packaging.kind === "chosen"
                 ? [

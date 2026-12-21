@@ -569,6 +569,7 @@ export interface Order {
         variantId: number;
         promotionId?: number | null;
         promotionName?: string | null;
+        offer?: boolean | null;
         image?: (number | null) | Media;
         id?: string | null;
       }[]
@@ -678,6 +679,7 @@ export interface Order {
     | {
         stripeRefundId: string;
         amount: number;
+        credit?: number | null;
         shipping?: number | null;
         lines?:
           | {
@@ -1739,6 +1741,7 @@ export interface OrdersSelect<T extends boolean = true> {
         variantId?: T;
         promotionId?: T;
         promotionName?: T;
+        offer?: T;
         image?: T;
         id?: T;
       };
@@ -1802,6 +1805,7 @@ export interface OrdersSelect<T extends boolean = true> {
     | {
         stripeRefundId?: T;
         amount?: T;
+        credit?: T;
         shipping?: T;
         lines?: T;
         restocked?: T;

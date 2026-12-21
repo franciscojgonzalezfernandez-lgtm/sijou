@@ -11,6 +11,7 @@ import config from "@/payload.config";
 import { siteOrigin } from "./checkout";
 import { OrderError } from "./order-management";
 import { handleStripeEvent, type CheckoutEvent, type StripeApi } from "./orders";
+import { addMovement, creditBalance } from "./credit";
 import { refundOrder, retryShortageRefund } from "./refunds";
 import { receiveLot } from "./stock";
 
@@ -90,11 +91,33 @@ function fakeStripe() {
 
 type Fake = ReturnType<typeof fakeStripe>;
 
-/** An order created the way the webhook creates it (F-033). */
-async function order(stripe: Fake, lines: Line[]) {
+/**
+ * An order created the way the webhook creates it (F-033). With `credit`, part of it is paid
+ * with that email's store credit, as F-045 phase 2 does: a coupon and the shipping as a line.
+ */
+async function order(stripe: Fake, lines: Line[], credit?: { amount: number; email: string }) {
   const id = `cs_test_${tag}_${n++}`;
   const shipping = 790;
   const total = lines.reduce((sum, line) => sum + line.unit * line.quantity, shipping);
+  type Item = { amount_total: number; [key: string]: unknown };
+  // F-045 D-9: the shipping becomes a line and the coupon takes the credit off the lines.
+  const withCredit = (items: Item[]) => {
+    if (!credit) return items;
+    let left = credit.amount;
+    return [
+      ...items,
+      {
+        description: "Schweiz",
+        quantity: 1,
+        amount_total: shipping,
+        price: { unit_amount: shipping, product: { metadata: { kind: "shipping" } } },
+      },
+    ].map((item) => {
+      const off = Math.min(left, item.amount_total);
+      left -= off;
+      return { ...item, amount_discount: off, amount_total: item.amount_total - off };
+    });
+  };
   stripe.sessions.set(id, {
     session: {
       id,
@@ -113,22 +136,35 @@ async function order(stripe: Fake, lines: Line[]) {
       custom_fields: [],
       total_details: { amount_shipping: shipping },
     } as PaidSession,
-    items: lines.map((line) => ({
-      description: `Line ${line.variant}`,
-      quantity: line.quantity,
-      amount_total: line.unit * line.quantity,
-      price: {
-        unit_amount: line.unit,
-        product: {
-          metadata: {
-            kind: line.kind ?? "product",
-            variant: String(line.variant),
-            original: String(line.unit),
+    items: withCredit(
+      lines.map((line) => ({
+        description: `Line ${line.variant}`,
+        quantity: line.quantity,
+        amount_total: line.unit * line.quantity,
+        price: {
+          unit_amount: line.unit,
+          product: {
+            metadata: {
+              kind: line.kind ?? "product",
+              variant: String(line.variant),
+              original: String(line.unit),
+            },
           },
         },
-      },
-    })),
+      })),
+    ),
   });
+  if (credit) {
+    const entry = stripe.sessions.get(id)!;
+    entry.session.metadata = {
+      ...entry.session.metadata,
+      credit: String(credit.amount),
+      credit_email: credit.email,
+    };
+    entry.session.total_details = { amount_shipping: 0 };
+    entry.session.amount_total = total - credit.amount;
+    if (entry.session.amount_total === 0) entry.session.payment_intent = null;
+  }
   const event: CheckoutEvent = {
     id: `evt_${tag}_${n++}`,
     type: "checkout.session.completed",
@@ -142,6 +178,7 @@ async function order(stripe: Fake, lines: Line[]) {
   return {
     id: outcome.orderId,
     paymentIntent: `pi_${id}`,
+    sessionId: id,
     total,
     lineIds: rows.map((row) => row.id),
   };
@@ -529,5 +566,123 @@ describe.runIf(url)("refunds in Postgres (F-043)", () => {
       ),
     );
     expect(unknown.message).toMatch(/no existe/);
+  });
+  describe("F-045 D-14…D-16: an order paid partly with store credit", () => {
+    const customer = () => `${tag}-${n++}@credit.example`;
+    const give = (email: string, amount: number) =>
+      payload.db.drizzle.transaction((tx) =>
+        addMovement(tx, { email, amount, reason: "manual", comment: "test", author: "test" }),
+      );
+    const creditRefundsOf = async (id: number) =>
+      (
+        await payload.db.drizzle.execute<{ amount: string | number; author: string }>(
+          sql`SELECT amount, author FROM credit_movements
+              WHERE order_id = ${id} AND reason = 'purchaseReturn' ORDER BY id`,
+        )
+      ).rows.map((row) => [Number(row.amount), row.author]);
+    const refundRows = async (id: number) =>
+      (
+        await payload.db.drizzle.execute<{ id: string; amount: string; credit: string }>(
+          sql`SELECT stripe_refund_id AS id, amount, credit FROM orders_refunds
+              WHERE _parent_id = ${id} ORDER BY _order`,
+        )
+      ).rows.map((row) => [
+        row.id.startsWith("credit-") ? "credit" : "stripe",
+        Number(row.amount),
+        Number(row.credit),
+      ]);
+
+    it("the card gets back at most what Stripe charged; the rest goes back as credit", async () => {
+      const stripe = fakeStripe();
+      const email = customer();
+      await give(email, 2000);
+      const soap = await stocked(5);
+      // 2 × 8 + 7.90 shipping = 23.90, of which 20 with credit: Stripe charged 3.90.
+      const placed = await order(stripe, [{ variant: soap, unit: 800, quantity: 2 }], {
+        amount: 2000,
+        email,
+      });
+      expect(await creditBalance(payload, email)).toBe(0);
+
+      const first = await refundOrder(
+        payload,
+        admin,
+        placed.id,
+        { requestId: randomUUID(), lines: [{ lineId: placed.lineIds[0], quantity: 1 }] },
+        stripe.api,
+      );
+      expect(first.amount).toBe(800);
+      expect(stripe.made.map((refund) => refund.amount)).toEqual([390]);
+      expect(await creditRefundsOf(placed.id)).toEqual([[410, admin.email]]);
+      expect(await creditBalance(payload, email)).toBe(410);
+
+      // The rest is all credit: no new Stripe refund.
+      const rest = await refundOrder(
+        payload,
+        admin,
+        placed.id,
+        {
+          requestId: randomUUID(),
+          lines: [{ lineId: placed.lineIds[0], quantity: 1 }],
+          shipping: true,
+        },
+        stripe.api,
+      );
+      expect(rest.status).toBe("refunded");
+      expect(stripe.made).toHaveLength(1);
+      expect(await creditBalance(payload, email)).toBe(2000);
+      expect(await refundRows(placed.id)).toEqual([
+        ["stripe", 800, 410],
+        ["credit", 1590, 1590],
+      ]);
+      expect(Number((await orderRow(placed.id))?.refunded)).toBe(placed.total);
+      const emails = await refundEmails(placed.id);
+      expect(emails.map((email) => (email.data as { credit: number }).credit)).toEqual([410, 1590]);
+    });
+
+    it("an order paid all with credit has no Stripe payment and is still refunded, as credit", async () => {
+      const stripe = fakeStripe();
+      const email = customer();
+      await give(email, 5000);
+      const soap = await stocked(5);
+      const placed = await order(stripe, [{ variant: soap, unit: 800, quantity: 1 }], {
+        amount: 1590,
+        email,
+      });
+      expect(await creditBalance(payload, email)).toBe(5000 - 1590);
+      const requestId = randomUUID();
+      const form = { requestId, amount: "10" };
+      const done = await refundOrder(payload, admin, placed.id, form, stripe.api);
+      expect(done).toMatchObject({ refundId: `credit-${requestId}`, amount: 1000 });
+      expect(stripe.state.calls).toBe(0);
+      expect(await creditBalance(payload, email)).toBe(5000 - 590);
+      // The same form again is the same refund.
+      expect(await refundOrder(payload, admin, placed.id, form, stripe.api)).toEqual(done);
+      expect(await creditBalance(payload, email)).toBe(5000 - 590);
+    });
+
+    it("D-16: a pending out-of-stock refund repeated from the panel asks Stripe only for the money part", async () => {
+      const stripe = fakeStripe();
+      const email = customer();
+      await give(email, 2000);
+      const soap = await stocked(5);
+      const gone = await stocked(0);
+      stripe.state.failRefunds = true;
+      // 8 + 15 + 7.90 = 30.90, 20 with credit: Stripe charged 10.90.
+      const placed = await order(
+        stripe,
+        [
+          { variant: soap, unit: 800, quantity: 1 },
+          { variant: gone, unit: 1500, quantity: 1 },
+        ],
+        { amount: 2000, email },
+      );
+      expect(await orderRow(placed.id)).toMatchObject({ refund_status: "pending" });
+      stripe.state.failRefunds = false;
+      await retryShortageRefund(payload, admin, placed.id, stripe.api);
+      // 15 out of stock: 10.90 to the card, 4.10 back as credit in the order's transaction.
+      expect(stripe.made.map((refund) => refund.amount)).toEqual([1090]);
+      expect(await creditBalance(payload, email)).toBe(410);
+    });
   });
 });

@@ -5,6 +5,7 @@ import type { Payload } from "payload";
 
 import { expireProductStock } from "@/collections/shared";
 import { describeActor } from "@/domain/audit/diff";
+import { refundParts, splitRefund } from "@/domain/credit/credit";
 import { myOrdersUrl } from "@/domain/orders/lifecycle-emails";
 import type { LineStatus, OrderStatus } from "@/domain/orders/management";
 import {
@@ -18,6 +19,7 @@ import {
   type RefundSource,
 } from "@/domain/orders/refunds";
 
+import { addMovement } from "./credit";
 import { enqueueEmail } from "./email/outbox";
 import {
   type Actor,
@@ -60,6 +62,12 @@ interface Withdrawal {
 interface Locked extends OrderForRefund {
   id: number;
   number: string;
+  /** F-045 D-14: the credit the checkout applied, and what the ledger shows for this order. */
+  credit: number;
+  creditTaken: number;
+  creditBack: number;
+  /** The balance the order's credit came from. */
+  creditEmail: string | null;
   paymentIntentId: string | null;
   refundStatus: string;
   lines: LockedLine[];
@@ -85,12 +93,21 @@ async function lock(
     refunded: string | number;
     refund_status: string;
     stripe_payment_intent_id: string | null;
+    credit: string | number | null;
   }>(sql`
-    SELECT id, number, status, total, shipping, refunded, refund_status, stripe_payment_intent_id
+    SELECT id, number, status, total, shipping, refunded, refund_status, stripe_payment_intent_id,
+           credit
     FROM orders WHERE ${condition} FOR UPDATE`);
   const order = rows[0];
   if (!order) return null;
   const id = Number(order.id);
+  const ledger = await tx.execute<{ email: string; reason: string; amount: string | number }>(sql`
+    SELECT email, reason, amount FROM credit_movements
+    WHERE order_id = ${id} AND reason IN ('purchase', 'purchaseReturn')`);
+  const sumOf = (reason: string) =>
+    ledger.rows
+      .filter((row) => row.reason === reason)
+      .reduce((sum, row) => sum + Math.abs(Number(row.amount)), 0);
   const lines = await tx.execute<{
     id: string;
     name: string;
@@ -128,6 +145,10 @@ async function lock(
     total: Number(order.total),
     shipping: Number(order.shipping),
     refunded: Number(order.refunded),
+    credit: Number(order.credit ?? 0),
+    creditTaken: sumOf("purchase"),
+    creditBack: sumOf("purchaseReturn"),
+    creditEmail: ledger.rows.find((row) => row.reason === "purchase")?.email ?? null,
     refundStatus: order.refund_status,
     paymentIntentId: order.stripe_payment_intent_id,
     lines: lines.rows.map((line) => ({
@@ -161,6 +182,8 @@ async function lock(
 export interface NewRefund {
   stripeRefundId: string;
   amount: number;
+  /** F-045 D-15: the part of `amount` that went back as credit. */
+  credit?: number;
   source: RefundSource;
   by: string | null;
   shipping?: number;
@@ -179,11 +202,11 @@ export interface NewRefund {
 export async function insertRefund(tx: Tx, orderId: number, refund: NewRefund): Promise<boolean> {
   const { rows } = await tx.execute(sql`
     INSERT INTO orders_refunds
-      (_order, _parent_id, id, stripe_refund_id, amount, shipping, lines, restocked, reason,
+      (_order, _parent_id, id, stripe_refund_id, amount, credit, shipping, lines, restocked, reason,
        source, exchange_id, request_id, created_at, created_by)
     VALUES (
       (SELECT coalesce(max(_order), 0) + 1 FROM orders_refunds WHERE _parent_id = ${orderId}),
-      ${orderId}, ${randomUUID()}, ${refund.stripeRefundId}, ${refund.amount},
+      ${orderId}, ${randomUUID()}, ${refund.stripeRefundId}, ${refund.amount}, ${refund.credit ?? 0},
       ${refund.shipping ?? 0}, ${JSON.stringify(refund.lines ?? [])}::jsonb,
       ${JSON.stringify(refund.restocked ?? [])}::jsonb, ${refund.reason ?? null},
       ${refund.source}, ${refund.exchangeId ?? null}, ${refund.requestId ?? null},
@@ -222,7 +245,13 @@ async function queueRefundEmail(
   payload: Payload,
   tx: Tx,
   order: Locked,
-  refund: { id: string; amount: number; lines: { lineId: string; quantity: number }[] },
+  refund: {
+    id: string;
+    amount: number;
+    lines: { lineId: string; quantity: number }[];
+    /** F-045 D-15: the part that went back as credit. */
+    credit?: number;
+  },
   whole: boolean,
 ): Promise<void> {
   const customer = await lifecycleOrder(tx, order.id);
@@ -239,6 +268,7 @@ async function queueRefundEmail(
       data: {
         number: order.number,
         amount: refund.amount,
+        credit: refund.credit ?? 0,
         whole,
         lines: refund.lines.map((line) => ({
           name: names.get(line.lineId) ?? "",
@@ -292,7 +322,15 @@ export async function refundOrder(
       throw new OrderError(planned.errors, status);
     }
     const plan = planned.plan;
-    if (!order.paymentIntentId) {
+    // F-045 D-14: the card gets back at most what Stripe charged; the rest goes back as credit.
+    const parts = refundParts(order, plan.amount);
+    if (!parts) {
+      throw refuse(
+        "amount",
+        "El pago se hizo en parte con saldo y no se usó todo el saldo previsto: este importe no cabe entre lo cobrado por Stripe y el saldo usado.",
+      );
+    }
+    if (parts.money > 0 && !order.paymentIntentId) {
       throw refuse("status", "Este pedido no tiene un pago de Stripe que reembolsar.", 409);
     }
 
@@ -331,22 +369,37 @@ export async function refundOrder(
       });
     }
 
+    // F-045 D-15: the credit part goes back to the balance it came from, before Stripe is asked.
+    if (parts.credit > 0 && order.creditEmail) {
+      await addMovement(tx, {
+        email: order.creditEmail,
+        amount: parts.credit,
+        reason: "purchaseReturn",
+        orderId,
+        author: actor.email ?? "Panel",
+        at: now,
+      });
+    }
+
     // CA-3, CA-6: Stripe, with a key born with the form. A refusal undoes everything above.
-    let stripeRefundId: string;
-    try {
-      const done = await stripe.refund(
-        {
-          payment_intent: order.paymentIntentId,
-          amount: plan.amount,
-          reason: "requested_by_customer",
-          metadata: { order: order.number, request: form.requestId },
-        },
-        `order-${orderId}-refund-${form.requestId}`,
-      );
-      stripeRefundId = done.id;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw refuse("stripe", `Stripe no ha hecho el reembolso: ${message}`, 502);
+    let stripeRefundId = `credit-${form.requestId}`;
+    if (parts.money > 0) {
+      try {
+        const done = await stripe.refund(
+          {
+            // Checked above: money to give back means a Stripe payment.
+            payment_intent: order.paymentIntentId ?? "",
+            amount: parts.money,
+            reason: "requested_by_customer",
+            metadata: { order: order.number, request: form.requestId },
+          },
+          `order-${orderId}-refund-${form.requestId}`,
+        );
+        stripeRefundId = done.id;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw refuse("stripe", `Stripe no ha hecho el reembolso: ${message}`, 502);
+      }
     }
 
     const source: RefundSource = form.exchangeId ? "withdrawal" : "panel";
@@ -354,6 +407,7 @@ export async function refundOrder(
     await insertRefund(tx, orderId, {
       stripeRefundId,
       amount: plan.amount,
+      credit: parts.credit,
       shipping: plan.shipping,
       lines,
       restocked,
@@ -369,7 +423,7 @@ export async function refundOrder(
       payload,
       tx,
       order,
-      { id: stripeRefundId, amount: plan.amount, lines },
+      { id: stripeRefundId, amount: plan.amount, lines, credit: parts.credit },
       status === "refunded",
     );
     return { refundId: stripeRefundId, amount: plan.amount, status };
@@ -391,8 +445,10 @@ export async function retryShortageRefund(
     refunded: string | number;
     refund_status: string;
     stripe_payment_intent_id: string | null;
+    total: string | number;
+    credit: string | number | null;
   }>(sql`
-    SELECT number, refunded, refund_status, stripe_payment_intent_id FROM orders
+    SELECT number, refunded, refund_status, stripe_payment_intent_id, total, credit FROM orders
     WHERE id = ${orderId}`);
   const order = rows[0];
   if (!order) throw refuse("id", "El pedido no existe.", 404);
@@ -404,7 +460,14 @@ export async function retryShortageRefund(
   const { rows: others } = await payload.db.drizzle.execute<{ amount: string | number | null }>(sql`
     SELECT sum(amount) AS amount FROM orders_refunds
     WHERE _parent_id = ${orderId} AND source <> 'shortage'`);
-  const amount = Number(order.refunded) - Number(others[0]?.amount ?? 0);
+  const shortage = Number(order.refunded) - Number(others[0]?.amount ?? 0);
+  // F-045 D-16: the credit part went back in the order's transaction; Stripe owes the money part.
+  const credit = Number(order.credit ?? 0);
+  const amount = splitRefund(
+    shortage,
+    { money: Number(order.total) - credit, credit },
+    { money: 0, credit: 0 },
+  ).money;
   try {
     await shortageRefund(
       payload,

@@ -108,3 +108,34 @@ export function splitRefund(
   const credit = Math.min(amount - money, Math.max(0, paid.credit - back.credit));
   return { money, credit };
 }
+
+/** F-045 D-14: an order's money and the credit its ledger shows. */
+export interface OrderMoney {
+  /** Rappen the order is worth (`orders.total`). */
+  total: number;
+  /** Rappen the checkout applied as credit (`orders.credit`): Stripe charged `total − credit`. */
+  credit: number;
+  /** Rappen given back so far, card and credit together (`orders.refunded`). */
+  refunded: number;
+  /** Rappen the `purchase` movement took from the balance. */
+  creditTaken: number;
+  /** Rappen the `purchaseReturn` movements gave back. */
+  creditBack: number;
+}
+
+/**
+ * F-045 D-14 (CA-10): how a refund of `amount` goes back: card first, up to what Stripe charged
+ * and has not given back, then as credit, up to what was taken and has not come back. Null when
+ * both together cannot hold `amount` (only if the checkout took less credit than it applied).
+ */
+export function refundParts(
+  order: OrderMoney,
+  amount: number,
+): { money: number; credit: number } | null {
+  const parts = splitRefund(
+    amount,
+    { money: order.total - order.credit, credit: order.creditTaken },
+    { money: order.refunded - order.creditBack, credit: order.creditBack },
+  );
+  return parts.money + parts.credit === amount ? parts : null;
+}

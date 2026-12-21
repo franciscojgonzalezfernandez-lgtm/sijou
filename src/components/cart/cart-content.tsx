@@ -7,8 +7,9 @@ import { Link } from "@/components/ui/link";
 import { Price } from "@/components/ui/price";
 import { Checkbox, RadioGroup } from "@/components/ui/choice";
 import { Select } from "@/components/ui/select";
-import { lineTotal } from "@/domain/cart/cart";
-import { formatPrice } from "@/i18n/formats";
+import { lineKey, lineTotal } from "@/domain/cart/cart";
+import { expiryTimestamp } from "@/domain/stock/lots";
+import { formatDate, formatPrice } from "@/i18n/formats";
 import type { Locale } from "@/i18n/locales";
 import { type CartLineView, cartView, type CartView } from "@/lib/cart";
 import { submitCart } from "@/lib/cart-actions";
@@ -64,19 +65,26 @@ function Line({
   t: CartT;
   l: ListingT;
 }) {
-  const { details } = line;
+  const { details, offerDetails } = line;
   const name = details?.name ?? t("unavailable");
   const counted = line.status === "ok" || line.status === "clamped";
+  // F-014 D-11: a line of «Ofertas» strikes through the normal price.
+  const saving = offerDetails ?? details;
   const price = {
     amount: line.price / 100,
     from: false,
-    compareAt: details?.compareAt ?? null,
+    compareAt: saving?.compareAt ?? null,
     unit: null,
-    discountPercent: details?.discountPercent ?? null,
+    discountPercent: saving?.discountPercent ?? null,
   };
-  const quantityId = `quantity-${line.variantId}`;
+  const key = lineKey(line);
+  const quantityId = `quantity-${key}`;
   return (
-    <li data-line={line.variantId} className="border-line flex gap-4 border-b py-5 first:pt-0">
+    <li
+      data-line={key}
+      data-offer-line={line.offer ? "" : undefined}
+      className="border-line flex gap-4 border-b py-5 first:pt-0"
+    >
       <div className="bg-surface size-20 shrink-0 overflow-hidden rounded-md sm:size-24">
         {details?.image && (
           // F-010 D-2: Payload already generates WebP sizes; Vercel image optimization would use quota.
@@ -109,12 +117,20 @@ function Line({
             )}
           </h3>
           {details?.variant && <p className="type-body-sm text-ink-muted">{details.variant}</p>}
+          {offerDetails && (
+            <p className="type-body-sm text-ink-muted">
+              {t("offerLine", {
+                date: formatDate(new Date(expiryTimestamp(offerDetails.expiresAt)), locale),
+              })}
+            </p>
+          )}
         </div>
         {counted && <Price price={price} labels={priceLabels(price, locale, l)} />}
         <LineNotice line={line} locale={locale} t={t} />
         <form action={submitCart} data-cart-form className="flex flex-wrap items-end gap-3">
           <Hidden locale={locale} />
           <input type="hidden" name="variant" value={line.variantId} />
+          {line.offer && <input type="hidden" name="offer" value="1" />}
           {counted && (
             <>
               <div className="flex w-20 flex-col gap-1">
@@ -421,7 +437,7 @@ export async function CartContent({ locale, notice }: { locale: Locale; notice?:
               </h2>
               <ul className="flex flex-col">
                 {view.lines.map((line) => (
-                  <Line key={line.variantId} line={line} locale={locale} t={t} l={l} />
+                  <Line key={lineKey(line)} line={line} locale={locale} t={t} l={l} />
                 ))}
               </ul>
             </section>
