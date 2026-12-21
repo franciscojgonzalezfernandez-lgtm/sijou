@@ -18,6 +18,7 @@ import { StockMovements } from "./collections/StockMovements";
 import { CreditMovements } from "./collections/CreditMovements";
 import { DiscountCodes, DiscountCodeUses } from "./collections/DiscountCodes";
 import { Emails } from "./collections/Emails";
+import { OrderPayments } from "./collections/OrderPayments";
 import { Orders } from "./collections/Orders";
 import { Promotions } from "./collections/Promotions";
 import { ProductCollections } from "./collections/ProductCollections";
@@ -83,6 +84,7 @@ export default buildConfig({
     SlugHistory,
     Emails,
     Orders,
+    OrderPayments,
     // Shop content (F-050): listed last so the admin menu keeps its group order (F-019).
     Pages,
     Ingredients,

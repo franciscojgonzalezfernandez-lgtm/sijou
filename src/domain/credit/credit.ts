@@ -127,6 +127,12 @@ export interface OrderMoney {
    */
   editCredit?: number;
   editCard?: number;
+  /**
+   * F-042 D-16: Rappen dearer edits added to `total` (credit used, charged apart and waived), and
+   * the part of it taken from the balance. Neither was charged on the order's payment.
+   */
+  editCharged?: number;
+  editCreditUsed?: number;
 }
 
 /**
@@ -141,8 +147,13 @@ export function refundParts(
   const parts = splitRefund(
     amount,
     {
-      money: order.total - order.credit + (order.editCredit ?? 0) + (order.editCard ?? 0),
-      credit: order.creditTaken,
+      money:
+        order.total -
+        order.credit +
+        (order.editCredit ?? 0) +
+        (order.editCard ?? 0) -
+        (order.editCharged ?? 0),
+      credit: order.creditTaken + (order.editCreditUsed ?? 0),
     },
     { money: order.refunded - order.creditBack + (order.editCard ?? 0), credit: order.creditBack },
   );

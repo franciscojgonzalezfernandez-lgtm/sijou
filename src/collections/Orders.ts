@@ -456,6 +456,11 @@ export const Orders: CollectionConfig = {
         },
         { name: "credit", type: "number", label: "Abonado como saldo (Rappen)", defaultValue: 0 },
         { name: "card", type: "number", label: "Devuelto a la tarjeta (Rappen)", defaultValue: 0 },
+        // F-042 plan D-10: a dearer edit.
+        { name: "creditUsed", type: "number", label: "Tomado del saldo (Rappen)", defaultValue: 0 },
+        { name: "due", type: "number", label: "Por cobrar (Rappen)", defaultValue: 0 },
+        { name: "waived", type: "number", label: "No cobrado (Rappen)", defaultValue: 0 },
+        { name: "revertedAt", type: "date", label: "Revertida el" },
         { name: "stripeRefundId", type: "text", label: "Reembolso en Stripe" },
         { name: "createdAt", type: "date", label: "Fecha", required: true },
         { name: "createdBy", type: "text", label: "Hecho por" },
@@ -690,6 +695,39 @@ export const Orders: CollectionConfig = {
         } catch (error) {
           return refused(error);
         }
+      },
+    },
+    {
+      // F-042 plan D-11: the payments of the order's edits, for the panel (never their links).
+      path: "/:id/payments",
+      method: "get",
+      handler: async (req) => {
+        if (!req.user) return unauthorized();
+        const id = idOf(req.routeParams?.id);
+        if (id === undefined) return notFound();
+        const { paymentsOfOrder } = await import("@/lib/order-payments");
+        return Response.json({ payments: await paymentsOfOrder(req.payload, id) });
+      },
+    },
+    {
+      // F-042 plan D-14: closes a payment that could not be undone, without charging it.
+      path: "/:id/payments/close",
+      method: "post",
+      handler: async (req) => {
+        if (!req.user) return unauthorized();
+        const id = idOf(req.routeParams?.id);
+        if (id === undefined) return notFound();
+        const input = await body(req);
+        const paymentId = idOf(input.paymentId);
+        if (paymentId === undefined) return notFound();
+        const { closePayment } = await import("@/lib/order-payments");
+        const result = await closePayment(req.payload, req.user, id, paymentId);
+        return result.ok
+          ? Response.json(result)
+          : Response.json(
+              { errors: [{ path: "status", message: result.message }] },
+              { status: 409 },
+            );
       },
     },
     {
