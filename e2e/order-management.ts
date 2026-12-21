@@ -175,7 +175,10 @@ export async function manageOrder(page: Page, number: string, product: string, a
   // CA-6: an internal note.
   await region.getByLabel("Nota nueva").fill("Lleva muestra de regalo");
   await region.getByRole("button", { name: "Añadir la nota" }).click();
-  await expect(region.getByText("Lleva muestra de regalo")).toBeVisible();
+  // The textarea still holds the text until the answer clears it: look for the saved note.
+  await expect(
+    region.getByRole("paragraph").filter({ hasText: "Lleva muestra de regalo" }),
+  ).toBeVisible();
 
   // CA-2: an invalid transition is refused (a shipped order cannot go back to «Pagado»).
   const invalid = await call(page.request, "post", `/api/orders/${order.id}/status`, {
