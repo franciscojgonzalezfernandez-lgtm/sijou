@@ -149,8 +149,12 @@ test.describe("F-006 emails in the panel", () => {
         return found?.status;
       })
       .toBe("captured");
-    // The secret link is gone once captured.
-    expect(found?.data).toBeNull();
+    // F-070: the template data (the secret link) never comes out of the API.
+    expect(found).not.toHaveProperty("data");
+    const preview = await page.request.get(`/api/emails/${found!.id}/preview`, {
+      headers: { Authorization: `JWT ${token}` },
+    });
+    expect(preview.status()).toBe(410);
 
     await visit(page, `/admin/collections/emails/${found!.id}`, {
       ready: (p) => p.getByText("no se puede reenviar", { exact: false }).first(),

@@ -50,6 +50,14 @@ export function cleanQuery(query: string | null | undefined): string {
   return (query ?? "").trim().slice(0, MAX_QUERY_LENGTH);
 }
 
+/**
+ * F-070: the query as the caches see it, its distinct normalized words. «Crème», «creme» and
+ * «CREME!» share one entry, so a stream of variants of a query cannot fill the cache.
+ */
+export function searchKey(query: string | null | undefined): string {
+  return tokens(cleanQuery(query)).join(" ");
+}
+
 /** Edge case: an empty or one-character query is not run. */
 export function isSearchable(query: string | null | undefined): boolean {
   return normalize(cleanQuery(query)).replace(/ /g, "").length >= 2;

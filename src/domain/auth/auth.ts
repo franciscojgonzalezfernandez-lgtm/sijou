@@ -1,7 +1,7 @@
 /** F-007: what the account forms accept, where a sign-in may lead and who may open the panel. */
 
 export type AuthField = "email" | "password" | "name";
-export type AuthError = "required" | "email" | "tooLong";
+export type AuthError = "required" | "email" | "tooShort" | "tooLong";
 
 export type Checked<T> =
   { ok: true; value: T } | { ok: false; errors: Partial<Record<AuthField, AuthError>> };
@@ -9,7 +9,9 @@ export type Checked<T> =
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_EMAIL = 254;
 const MAX_NAME = 100;
-/** Long enough for any passphrase; it only stops absurd bodies (CA-4 asks for no minimum). */
+/** CA-4 (changed 21-12-2026, F-070 H-11, ASVS 2.1.1): a new password has at least 12 characters. */
+export const PASSWORD_MIN = 12;
+/** Long enough for any passphrase; it only stops absurd bodies. */
 const MAX_PASSWORD = 1000;
 
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
@@ -21,10 +23,20 @@ function checkEmail(raw: string): AuthError | null {
   return EMAIL.test(email) ? null : "email";
 }
 
-/** CA-4: the password only needs to be there. It is never trimmed: spaces may be part of it. */
+/**
+ * Signing in only needs a password (one chosen before the 12-character rule still works). It is
+ * never trimmed: spaces may be part of it.
+ */
 function checkPassword(password: string): AuthError | null {
   if (password.length === 0) return "required";
   return password.length > MAX_PASSWORD ? "tooLong" : null;
+}
+
+/** CA-4: a new password (sign-up, reset) has at least `PASSWORD_MIN` characters. */
+function checkNewPasswordValue(password: string): AuthError | null {
+  const error = checkPassword(password);
+  if (error) return error;
+  return [...password].length < PASSWORD_MIN ? "tooShort" : null;
 }
 
 function result<T>(errors: Partial<Record<AuthField, AuthError | null>>, value: T): Checked<T> {
@@ -43,14 +55,17 @@ export function checkSignIn(get: (name: AuthField) => FormDataEntryValue | null)
   );
 }
 
+/**
+ * CA-2 (changed 21-12-2026, F-070 H-12): signing up asks for the name and the email only; the
+ * password is chosen from the link of the email, so nobody can register someone else's address.
+ */
 export function checkSignUp(get: (name: AuthField) => FormDataEntryValue | null) {
   const name = text(get("name")).trim();
-  const signIn = checkSignIn(get);
-  const errors = {
-    ...(signIn.ok ? {} : signIn.errors),
-    name: name.length > MAX_NAME ? ("tooLong" as const) : null,
-  };
-  return result(errors, { ...(signIn.ok ? signIn.value : { email: "", password: "" }), name });
+  const email = text(get("email"));
+  return result(
+    { email: checkEmail(email), name: name.length > MAX_NAME ? "tooLong" : null },
+    { email: email.trim().toLowerCase(), name },
+  );
 }
 
 export function checkEmailOnly(get: (name: AuthField) => FormDataEntryValue | null) {
@@ -60,7 +75,7 @@ export function checkEmailOnly(get: (name: AuthField) => FormDataEntryValue | nu
 
 export function checkNewPassword(get: (name: AuthField) => FormDataEntryValue | null) {
   const password = text(get("password"));
-  return result({ password: checkPassword(password) }, { password });
+  return result({ password: checkNewPasswordValue(password) }, { password });
 }
 
 /**
@@ -71,7 +86,10 @@ export function safeNext(value: unknown, fallback: string): string {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) {
     return fallback;
   }
-  if (value.includes("\\") || /^\/(admin|api)(\/|$|\?)/.test(value)) return fallback;
+  // F-070: browsers drop tabs and line breaks from a URL, so «/\t/evil.example» would become
+  // «//evil.example», another host.
+  if (value.includes("\\") || /[\u0000-\u001f\u007f]/.test(value)) return fallback;
+  if (/^\/(admin|api)(\/|$|\?)/.test(value)) return fallback;
   return value;
 }
 

@@ -176,7 +176,8 @@ export async function processOutbox(
       outcome = { ok: false, error: `Render error: ${String(error)}` };
     }
     const state = afterAttempt(Number(row.attempts), outcome, now);
-    const clearData = row.sensitive && (state.status === "sent" || state.status === "captured");
+    // F-070: a secret link is forgotten once it is sent, and also once sending gives up.
+    const clearData = row.sensitive && state.status !== "pending";
     await payload.db.drizzle.execute(sql`
       UPDATE emails SET
         status = ${state.status}, attempts = ${state.attempts},
@@ -240,6 +241,9 @@ async function storedRow(payload: Payload, id: number): Promise<StoredRow> {
   return rows[0];
 }
 
+export const SENSITIVE_HIDDEN =
+  "Este email lleva un enlace secreto: su contenido no se muestra en el panel.";
+
 export const SENSITIVE_NOT_RESENDABLE =
   "Este email llevaba un enlace secreto: no se puede reenviar. Pide uno nuevo.";
 
@@ -291,11 +295,10 @@ export async function sendTestEmail(
 /** The panel's preview: the email as it was (or would be) sent. */
 export async function renderStoredEmail(payload: Payload, id: number): Promise<RenderedEmail> {
   const row = await storedRow(payload, id);
-  if (row.data === null) {
-    throw new EmailError(
-      "El contenido de este email se borró al enviarlo porque llevaba un enlace secreto.",
-      410,
-    );
+  // F-070: a secret link (password reset, verification) is never shown in the panel, not even
+  // before it is sent: whoever reads it could use it.
+  if (row.sensitive || row.data === null) {
+    throw new EmailError(SENSITIVE_HIDDEN, 410);
   }
   return renderRow(row as unknown as ClaimedRow, await readSettings(payload));
 }

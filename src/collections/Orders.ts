@@ -431,6 +431,7 @@ export const Orders: CollectionConfig = {
           const orders = await ordersForExport(
             req.payload,
             exportWhere(req.query.where, req.query.search),
+            req.user,
           );
           const day = new Date().toISOString().slice(0, 10);
           return new Response(ordersCsv(orders), {

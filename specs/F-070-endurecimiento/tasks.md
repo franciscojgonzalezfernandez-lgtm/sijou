@@ -4,10 +4,16 @@
 - [x] Prueba de acceso del panel sobre colecciones, globales y endpoints propios (CA-4)
 - [x] `overrides` para las alertas altas de `pnpm audit --prod` (CA-5)
 
+## Fase 2a (sin pagos)
+- [x] CA-3 y CA-9: revisión ASVS nivel 1 y análisis asistido por IA de todo lo que no son pagos ([asvs.md](./asvs.md))
+- [x] Arreglos H-1 a H-3 y H-5 a H-10, con sus pruebas
+- [x] CA-2 búsqueda (D-3)
+- [x] H-11 (12 caracteres) y H-12 (contraseña después de verificar), decididos por el responsable el 21-12-2026
+
 ## Fase 2 (al cerrar los pagos)
 - [ ] CA-1 CSP con nonces (medir Lighthouse antes)
-- [ ] CA-2 límites que faltan (búsqueda, sesiones de checkout)
-- [ ] CA-3 revisión ASVS nivel 1
+- [ ] CA-2 sesiones de checkout
+- [ ] CA-3 revisión ASVS nivel 1 del checkout y los pagos
 - [ ] CA-6 restauración en una rama de Neon, documentada
 - [ ] CA-8 webhooks de pagos
 - [ ] CA-9 análisis de seguridad asistido por IA

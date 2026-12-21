@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { sql } from "@payloadcms/db-postgres";
-import type { Payload, Where } from "payload";
+import type { Payload, PayloadRequest, Where } from "payload";
 
 import {
   ORDER_STATUS_LABELS,
@@ -376,15 +376,24 @@ interface OrderDoc {
   shipments?: { trackingNumber?: string | null }[] | null;
 }
 
-/** CA-7: the filtered orders, newest first, ready for `ordersCsv`. */
-export async function ordersForExport(payload: Payload, where: Where): Promise<CsvOrder[]> {
+/**
+ * CA-7: the filtered orders, newest first, ready for `ordersCsv`. The filter comes from the
+ * browser, so it runs with the admin's own access (F-070): a field nobody can read, like the
+ * order's secret link token, cannot be filtered on, nor guessed a character at a time.
+ */
+export async function ordersForExport(
+  payload: Payload,
+  where: Where,
+  user: PayloadRequest["user"],
+): Promise<CsvOrder[]> {
   const { docs, totalDocs } = await payload.find({
     collection: "orders",
     where,
     sort: "-createdAt",
     limit: EXPORT_LIMIT,
     depth: 0,
-    overrideAccess: true,
+    overrideAccess: false,
+    user,
   });
   if (totalDocs > EXPORT_LIMIT) {
     throw refuse(

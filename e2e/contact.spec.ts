@@ -99,16 +99,28 @@ test.describe("F-052 contact", () => {
     });
 
     const { docs } = await api<{
-      docs: { template: string; to: string; locale: string; data: { email?: string } | null }[];
+      docs: { id: number; template: string; to: string; locale: string }[];
     }>(
       page.request,
       "get",
-      "/api/emails?depth=0&sort=id&limit=200&where[template][in]=contact-message,contact-received",
+      "/api/emails?depth=0&sort=-id&limit=50&where[template][in]=contact-message,contact-received",
     );
-    const mine = docs.filter((doc) => doc.to === customer || doc.data?.email === customer);
-    expect(mine.map(({ template, to, locale }) => ({ template, to, locale }))).toEqual([
-      { template: "contact-message", to: expect.any(String) as unknown, locale: "es" },
-      { template: "contact-received", to: customer, locale: "es" },
-    ]);
+    // The stored data is not served (F-070 H-6): the shop's copy is found by what it shows.
+    const copy = docs.find((doc) => doc.template === "contact-received" && doc.to === customer);
+    expect(copy).toMatchObject({ locale: "es" });
+    let found = false;
+    for (const doc of docs.filter((entry) => entry.template === "contact-message")) {
+      const preview = await api<{ html: string }>(
+        page.request,
+        "get",
+        `/api/emails/${doc.id}/preview`,
+      );
+      if (preview.html.includes(customer)) {
+        expect(doc.locale).toBe("es");
+        found = true;
+        break;
+      }
+    }
+    expect(found).toBe(true);
   });
 });

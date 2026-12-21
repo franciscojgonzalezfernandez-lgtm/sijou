@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { sql } from "@payloadcms/db-postgres";
-import { getPayload, type Payload } from "payload";
+import { getPayload, type Payload, type PayloadRequest } from "payload";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ordersCsv } from "@/domain/orders/management";
@@ -28,6 +28,8 @@ const admin = { email: "admin@example.test" };
 const other = { email: "ayudante@example.test" };
 let payload: Payload;
 let n = 0;
+/** The admin the export runs as (F-070: with the admin's access, not over it). */
+let exporter: PayloadRequest["user"];
 
 interface Seed {
   status?: string;
@@ -109,10 +111,19 @@ const refusal = async (action: Promise<unknown>): Promise<OrderError> => {
 describe.skipIf(!url)("F-040 order management", () => {
   beforeAll(async () => {
     payload = await getPayload({ config });
+    const user = await payload.create({
+      collection: "users",
+      data: { email: `${tag}-export@example.test`, password: randomUUID() },
+    });
+    exporter = { ...user, collection: "users" };
   });
 
   afterAll(async () => {
     await payload.db.drizzle.execute(sql`DELETE FROM orders WHERE number LIKE ${`T-${tag}-%`}`);
+    await payload.delete({
+      collection: "users",
+      where: { email: { equals: `${tag}-export@example.test` } },
+    });
     await payload.db.destroy?.();
   });
 
@@ -286,6 +297,7 @@ describe.skipIf(!url)("F-040 order management", () => {
     const pending = await ordersForExport(
       payload,
       exportWhere({ and: [mine, { status: { in: ["paid", "preparing"] } }] }, `Zoe ${tag}`),
+      exporter,
     );
     expect(pending.map((entry) => entry.number)).toEqual([old.number]);
 
@@ -295,12 +307,18 @@ describe.skipIf(!url)("F-040 order management", () => {
         { and: [mine, { createdAt: { greater_than_equal: "2027-02-01T00:00:00.000Z" } }] },
         `Zoe ${tag}`,
       ),
+      exporter,
     );
     expect(february.map((entry) => entry.number)).toEqual([recent.number]);
     expect(february[0]).toMatchObject({ status: "shipped", tracking: ["99.77"], total: 2790 });
 
     // Search by number; newest first.
-    const both = await ordersForExport(payload, exportWhere(mine, `T-${tag}`));
+    const both = await ordersForExport(payload, exportWhere(mine, `T-${tag}`), exporter);
+
+    // F-070: the secret link token cannot be filtered on, so it cannot be guessed either.
+    await expect(
+      ordersForExport(payload, exportWhere({ accessToken: { like: "a" } }, ""), exporter),
+    ).rejects.toThrow();
     const numbers = both.map((entry) => entry.number);
     expect(numbers.indexOf(recent.number)).toBeLessThan(numbers.indexOf(old.number));
 
