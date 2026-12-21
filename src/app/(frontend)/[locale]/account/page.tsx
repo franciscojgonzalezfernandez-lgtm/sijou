@@ -19,6 +19,7 @@ import { OrderDetails, STATUS_TEXT } from "@/components/orders/order-details";
 import { PageShell } from "@/components/shell/page-shell";
 import { SimpleMain } from "@/components/shell/simple-main";
 import { Button } from "@/components/ui/button";
+import { pageHref } from "@/components/shell/hrefs";
 import { Link } from "@/components/ui/link";
 import { ADDRESS_FIELDS, addressLines } from "@/domain/account/address";
 import { safeNext } from "@/domain/auth/auth";
@@ -35,6 +36,7 @@ import { noticesOf } from "@/lib/restock-notices";
 import { wishlist } from "@/lib/wishlist";
 import { signOut } from "@/lib/account-actions";
 import { type Customer, currentCustomer } from "@/lib/auth/customer";
+import { getLegalLinks } from "@/lib/pages";
 import { getSettings } from "@/lib/settings";
 import { shippingCountries } from "@/lib/shipping";
 
@@ -106,17 +108,21 @@ export default async function AccountPage({
 /** F-034: the account of a signed-in customer (CA-1, CA-4, CA-5, CA-7, CA-8, CA-11). */
 async function SignedIn({ locale, customer }: { locale: Locale; customer: Customer }) {
   const payload = await getPayload({ config });
-  const [t, o, names, orders, settings, wishes, notices, addresses, shipping] = await Promise.all([
-    getTranslations({ locale, namespace: "Account" }),
-    getTranslations({ locale, namespace: "MyOrders" }),
-    getTranslations({ locale, namespace: "LocaleSwitcher" }),
-    accountOrders(payload, customer),
-    getSettings(),
-    wishlist(payload, customer.id, locale),
-    noticesOf(payload, customer.id, locale),
-    addressesOf(payload, customer.id),
-    shippingCountries(locale),
-  ]);
+  const [t, o, names, orders, settings, wishes, notices, addresses, shipping, legal] =
+    await Promise.all([
+      getTranslations({ locale, namespace: "Account" }),
+      getTranslations({ locale, namespace: "MyOrders" }),
+      getTranslations({ locale, namespace: "LocaleSwitcher" }),
+      accountOrders(payload, customer),
+      getSettings(),
+      wishlist(payload, customer.id, locale),
+      noticesOf(payload, customer.id, locale),
+      addressesOf(payload, customer.id),
+      shippingCountries(locale),
+      getLegalLinks(locale),
+    ]);
+  // F-044 CA-6: the exchanges policy, once its legal page is published (F-053).
+  const returns = legal.find((page) => page.legal === "returns");
   // CA-2: the countries the shop sends to, plus any a saved address still has.
   const countries = [
     ...shipping,
@@ -180,6 +186,11 @@ async function SignedIn({ locale, customer }: { locale: Locale; customer: Custom
               {t("helpForm")}
             </a>
           </li>
+          {returns && (
+            <li>
+              <Link href={pageHref(returns.slug)}>{t("helpReturns")}</Link>
+            </li>
+          )}
         </ul>
       </div>
     </div>
