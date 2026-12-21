@@ -14,8 +14,15 @@ export function attemptKey(kind: "ip" | "email", value: string): string {
     .digest("base64url");
 }
 
-/** CA-5: true when any of these keys has failed too often in the last 15 minutes. */
-export async function tooManyFailures(keys: readonly string[], now: Date): Promise<boolean> {
+/**
+ * CA-5: true when any of these keys has failed too often in the last 15 minutes (or, with
+ * `limit`, has reached that many counted events, F-070 CA-2).
+ */
+export async function tooManyFailures(
+  keys: readonly string[],
+  now: Date,
+  limit?: number,
+): Promise<boolean> {
   const payload = await getPayload({ config });
   const since = new Date(now.getTime() - ATTEMPT_WINDOW_MS).toISOString();
   const { rows } = await payload.db.drizzle.execute<{ key: string; count: number }>(sql`
@@ -26,10 +33,10 @@ export async function tooManyFailures(keys: readonly string[], now: Date): Promi
     )})
       AND at > ${since}
     GROUP BY key`);
-  return rows.some((row) => isLimited(Number(row.count)));
+  return rows.some((row) => isLimited(Number(row.count), limit));
 }
 
-/** One failure for each key; rows older than a day are dropped on the way. */
+/** One counted event (a failure, or a new checkout session) for each key; rows older than a day are dropped on the way. */
 export async function recordFailure(keys: readonly string[], now: Date): Promise<void> {
   const payload = await getPayload({ config });
   const at = now.toISOString();

@@ -97,8 +97,14 @@ export function safeNext(value: unknown, fallback: string): string {
 export const ATTEMPT_LIMIT = 5;
 export const ATTEMPT_WINDOW_MS = 15 * 60_000;
 
-export function isLimited(failuresInWindow: number): boolean {
-  return failuresInWindow >= ATTEMPT_LIMIT;
+/**
+ * F-070 CA-2: new Stripe checkout sessions one IP may open in the same window. Changing the cart
+ * opens a new one, so a customer who hesitates needs room; a script that loops does not get it.
+ */
+export const CHECKOUT_SESSION_LIMIT = 20;
+
+export function isLimited(countInWindow: number, limit: number = ATTEMPT_LIMIT): boolean {
+  return countInWindow >= limit;
 }
 
 /** CA-6: the panel is for the admin collection only. */
