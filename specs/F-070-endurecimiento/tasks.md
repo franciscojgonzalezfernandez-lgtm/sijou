@@ -17,6 +17,6 @@
 - [x] CA-2 sesiones de checkout (D-7)
 - [x] CA-3 revisión ASVS nivel 1 del checkout y los pagos ([asvs.md](./asvs.md), P-1 a P-6)
 - [ ] CA-6 restauración en una rama de Neon, documentada
-- [ ] CA-8 webhooks de pagos
+- [x] CA-8 webhooks de pagos ([asvs.md](./asvs.md))
 - [x] CA-9 análisis de seguridad asistido por IA (pagos incluidos)
 - [ ] `pnpm audit` antes del lanzamiento (F-071)
