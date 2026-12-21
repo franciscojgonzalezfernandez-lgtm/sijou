@@ -18,9 +18,9 @@ Los clientes crean cuenta con Google, Apple o email. Los dos administradores ent
 
 ## Criterios de aceptación
 - **CA-1** Registro e inicio de sesión con Google, Apple y email + contraseña.
-- **CA-2** El registro con email envía un enlace de verificación (F-006) en el idioma activo. Hasta verificarlo, la cuenta tiene el estado `no verificada`.
+- **CA-2** El registro pide el nombre (opcional) y el email, y envía un enlace (F-006) en el idioma activo. La cuenta se crea, ya verificada, cuando la persona abre el enlace y elige ahí su contraseña. Un registro sin confirmar no deja ninguna cuenta. *(Cambiado el 21-12-2026 por decisión del responsable, F-070 H-12: antes se pedía la contraseña al registrarse, y cualquiera podía registrar una dirección ajena con su contraseña y esperar a que la dueña confirmase el email.)*
 - **CA-3** La recuperación de contraseña envía un enlace de un solo uso que caduca en 1 hora.
-- **CA-4** Sin requisitos de longitud ni de complejidad en la contraseña, para reducir fricción (decisión de negocio). Solo se exige que no esté vacía. Se guarda con hash.
+- **CA-4** Una contraseña nueva (al crear la cuenta o al cambiarla) tiene al menos 12 caracteres, sin más reglas de complejidad. Una contraseña anterior más corta sigue sirviendo para entrar. Se guarda con hash. *(Cambiado el 21-12-2026 por decisión del responsable, F-070 H-11, ASVS 2.1.1: antes bastaba con que no estuviera vacía.)* Comprar sigue sin necesitar cuenta ni verificar el email.
 - **CA-5** Después de 5 intentos fallidos en 15 minutos, se limitan los intentos por IP y por cuenta.
 - **CA-6** Hay dos roles: `customer` y `admin`. Solo `admin` puede entrar en `/admin` y en las acciones del panel. Esto se comprueba en el servidor.
 - **CA-7** Los administradores no se pueden registrar desde la web. Se crean con un script o desde el panel.

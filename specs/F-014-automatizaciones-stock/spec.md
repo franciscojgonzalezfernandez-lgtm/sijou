@@ -18,7 +18,7 @@ Cuando un lote se acerca a su caducidad, sale del catálogo normal y pasa a la s
 
 ## Criterios de aceptación
 - **CA-1** **Paso a oferta:** cuando a un lote le quedan N días o menos para caducar (N es un ajuste general configurable), sus unidades salen del stock normal de la variante y pasan a estar "en oferta". El cambio queda registrado como movimiento de stock.
-- **CA-2** Las unidades en oferta aparecen en la sección **Ofertas** (F-021) como el mismo producto y variante, con un precio de oferta y la fecha de caducidad bien visible. [DUDA: ¿descuento general en % o por producto?]
+- **CA-2** Las unidades en oferta aparecen en la sección **Ofertas** (F-021) como el mismo producto y variante, con un precio de oferta y la fecha de caducidad bien visible. El descuento es un porcentaje **por producto** (decisión del cliente, 17-12-2026).
 - **CA-3** Las ventas normales solo consumen lotes que no están en oferta (FEFO entre ellos). Las ventas de Ofertas solo consumen lotes en oferta (FEFO entre ellos).
 - **CA-4** **Retirada:** el día de la caducidad, el lote (en oferta o no) se da de baja con el motivo `caducidad` y autor `sistema`.
 - **CA-5** Cada día se envía un email al administrador con los lotes que caducan en los próximos 30 días (configurable), y con los que han pasado a oferta. Si no hay ninguno, no se envía.
@@ -38,5 +38,5 @@ Cuando un lote se acerca a su caducidad, sale del catálogo normal y pasa a la s
 ## Fuera de alcance
 - Retirada de lotes por alerta sanitaria (se hace con un ajuste manual).
 
-## Dudas
-- [DUDA: descuento de las ofertas: ¿% general configurable o por producto?]
+## Dudas resueltas
+- Descuento de las ofertas: porcentaje por producto (cliente, 17-12-2026).

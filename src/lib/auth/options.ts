@@ -2,6 +2,8 @@ import type { BetterAuthOptions } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import type { Pool } from "pg";
 
+import { PASSWORD_MIN } from "@/domain/auth/auth";
+
 /** The three emails Better Auth asks the shop to send (plan D-4, D-6). */
 export type AccountEmail = "account-verify" | "account-reset" | "account-exists";
 
@@ -83,8 +85,9 @@ export function authOptions(deps: {
     },
     emailAndPassword: {
       enabled: true,
-      // CA-4: any password that is not empty.
-      minPasswordLength: 1,
+      // CA-4 (changed 21-12-2026, F-070 H-11): a new password has at least 12 characters. The
+      // shop's own forms check it first (with a clear message); this is the last line.
+      minPasswordLength: PASSWORD_MIN,
       maxPasswordLength: 1000,
       // CA-2: no session until the email is verified.
       requireEmailVerification: true,
@@ -98,7 +101,9 @@ export function authOptions(deps: {
         deps.send({ kind: "account-exists", user: accountUser(user), token: null }),
     },
     emailVerification: {
-      sendOnSignUp: true,
+      // F-070 H-12: the shop's own sign-up sends the link (`lib/auth/sign-up.ts`); Better Auth's
+      // sign-up endpoint is not exposed.
+      sendOnSignUp: false,
       expiresIn: VERIFY_SECONDS,
       sendVerificationEmail: ({ user, token }) =>
         deps.send({ kind: "account-verify", user: accountUser(user), token }),

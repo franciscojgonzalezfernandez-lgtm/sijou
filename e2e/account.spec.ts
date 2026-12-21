@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
   SEED_CUSTOMER_EMAIL,
@@ -68,23 +68,41 @@ test.describe("F-007 customer accounts", () => {
     );
   });
 
-  test("CA-2, CA-4, D-6: signing up asks to confirm the email, in the active language", async ({
+  test("CA-2, CA-4, D-6: signing up sends a link to choose the password, in the active language", async ({
     page,
   }) => {
     await visit(page, "/de/konto/registrieren");
     await expect(page.getByRole("heading", { level: 1, name: "Konto erstellen" })).toBeVisible();
+    // F-070 H-12: no password here; it is chosen from the email's link.
+    await expect(page.getByLabel(/Passwort/)).toHaveCount(0);
     await expectAccessible(page);
     await page.getByLabel("E-Mail").fill(`${tag}@example.com`);
-    await page.getByLabel("Neues Passwort").fill("a");
     await page.getByRole("button", { name: "Konto erstellen" }).click();
     await expect(
-      page.getByRole("main").getByRole("status").filter({ hasText: "E-Mail" }),
+      page.getByRole("main").getByRole("status").filter({ hasText: "Passwort" }),
     ).toBeVisible();
 
-    // Not confirmed yet: signing in waits for the link.
+    // No account until the link is used: signing in finds nothing.
     await visit(page, "/en/account");
-    await signIn(page, `${tag}@example.com`, "a");
-    await expect(page.getByRole("main").getByRole("alert")).toContainText("confirm your email");
+    await signIn(page, `${tag}@example.com`, "any-password-at-all");
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+      "The email or password is not correct.",
+    );
+
+    // The link's page: the password needs 12 characters (CA-4, H-11), then the link is checked.
+    await visit(page, "/en/account/verify?token=broken");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Choose your password" }),
+    ).toBeVisible();
+    const choose = page.getByLabel("New password");
+    await expect(choose).toHaveAccessibleDescription(/At least 12 characters/);
+    await choose.fill("too-short");
+    await page.getByRole("button", { name: "Create my account" }).click();
+    await expect(choose).toHaveAccessibleDescription(/Use at least 12 characters\./);
+    await expectAccessible(page);
+    await choose.fill("a-long-enough-password");
+    await page.getByRole("button", { name: "Create my account" }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("expired");
   });
 
   test("CA-3, D-5: asking for a reset link never says whether the account exists", async ({
@@ -99,7 +117,7 @@ test.describe("F-007 customer accounts", () => {
     ).toBeVisible();
 
     await visit(page, "/en/account/reset?token=broken");
-    await page.getByLabel("New password").fill("new");
+    await page.getByLabel("New password").fill("a-long-enough-password");
     await page.getByRole("button", { name: "Save password" }).click();
     await expect(page.getByRole("main").getByRole("alert")).toHaveText(
       "This link has expired or was already used. Please ask for another one.",
@@ -172,10 +190,10 @@ test.describe("F-007 customer accounts", () => {
 
       // CA-5: the language of the emails.
       await page.getByRole("main").getByLabel("Language", { exact: true }).selectOption("de");
-      await page.getByRole("main").getByRole("button", { name: "Save" }).click();
-      await expect(page.getByText("Saved.")).toBeVisible();
+      await page.getByRole("main").getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
       await page.getByRole("main").getByLabel("Language", { exact: true }).selectOption("en");
-      await page.getByRole("main").getByRole("button", { name: "Save" }).click();
+      await page.getByRole("main").getByRole("button", { name: "Save", exact: true }).click();
 
       // CA-7: the export, only with the session.
       const exported = await page.request.get("/api/account/export");
@@ -198,6 +216,92 @@ test.describe("F-007 customer accounts", () => {
       await page.getByRole("button", { name: "Sign out" }).click();
       await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
       expect((await page.request.get("/api/account/export")).status()).toBe(401);
+    });
+  });
+
+  test("F-034 CA-2: the account adds, edits, chooses the default and deletes addresses", async ({
+    page,
+  }) => {
+    test.skip(!hasTestCustomer, "Needs the seeded test customer (previews and CI only)");
+    await withLock("seed-customer", async () => {
+      await visit(page, "/en/account");
+      await signIn(page, SEED_CUSTOMER_EMAIL, password);
+      const section = page.getByRole("region", { name: "My addresses" });
+      await expect(section).toBeVisible();
+      // Start from no addresses, whatever an earlier run left.
+      const saved = section.locator("[data-address]");
+      for (let left = await saved.count(); left > 0; left -= 1) {
+        await saved
+          .first()
+          .getByRole("button", { name: /^Delete/ })
+          .click();
+        await expect(saved).toHaveCount(left - 1);
+      }
+      await expect(section.getByText("You have not saved any address yet.")).toBeVisible();
+
+      // An incomplete address: every wrong field is named and described.
+      const add = section.getByRole("region", { name: "Add an address" });
+      await add.getByRole("button", { name: "Save address" }).click();
+      await expect(add.getByRole("alert")).toContainText("Please check 5 fields:");
+      await expect(add.getByLabel("Full name")).toBeFocused();
+      await expect(add.getByLabel("Full name")).toHaveAccessibleDescription(
+        "This field is required.",
+      );
+      await expectAccessible(page);
+
+      const fill = async (where: Locator, line1: string) => {
+        await where.getByLabel("Full name").fill("Ana Muster");
+        await where.getByLabel("Street and number").fill(line1);
+        await where.getByLabel("Postcode").fill("3000");
+        await where.getByLabel("City").fill("Bern");
+        await where.getByLabel("Country").selectOption("CH");
+        await where.getByRole("button", { name: "Save address" }).click();
+      };
+      await fill(add, "Bahnhofweg 9");
+      await expect(saved).toHaveCount(1);
+      await expect(saved.first()).toContainText("Default");
+      await expect(saved.first()).toContainText("Switzerland");
+
+      // A second one, then made the default.
+      await expect(add.getByRole("status")).toHaveText("Address saved.");
+      await expect(add.getByLabel("Full name")).toHaveValue("");
+      await fill(add, "Marktgasse 1");
+      await expect(saved).toHaveCount(2);
+      await section.getByRole("button", { name: /^Use as default/ }).click();
+      await expect(saved.first()).toContainText("Marktgasse 1");
+      await expect(saved.first()).toContainText("Default");
+
+      // Edited in place.
+      const first = saved.first();
+      await first.locator("summary").click();
+      await first.getByLabel("City").fill("Thun");
+      await first.getByRole("button", { name: "Save address" }).click();
+      await expect(first.getByRole("status")).toHaveText("Address saved.");
+      await expect(first.locator("address")).toContainText("3000 Thun");
+      await expectAccessible(page);
+
+      // CA-7: in the export.
+      const data = (await (await page.request.get("/api/account/export")).json()) as {
+        addresses: { line1: string; isDefault: boolean }[];
+      };
+      expect(data.addresses).toEqual([
+        expect.objectContaining({ line1: "Marktgasse 1", isDefault: true }),
+        expect.objectContaining({ line1: "Bahnhofweg 9", isDefault: false }),
+      ]);
+
+      // Deleting the default leaves the other as the default.
+      await first.getByRole("button", { name: /^Delete/ }).click();
+      await expect(saved).toHaveCount(1);
+      await expect(saved.first()).toContainText("Bahnhofweg 9");
+      await expect(saved.first()).toContainText("Default");
+      await saved
+        .first()
+        .getByRole("button", { name: /^Delete/ })
+        .click();
+      await expect(saved).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Sign out" }).click();
+      await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     });
   });
 

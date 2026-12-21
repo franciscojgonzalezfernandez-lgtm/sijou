@@ -9,6 +9,7 @@ const PATHS = {
   layers: ["M12 3 21 8l-9 5-9-5z", "M3 12.5l9 5 9-5", "M3 16.5l9 5 9-5"],
   plus: ["M12 5v14", "M5 12h14"],
   minus: ["M5 12h14"],
+  tag: ["M3 12V3h9l9 9-9 9z", "M7.5 7.5h.01"],
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -71,6 +71,7 @@ export interface Config {
     variants: Variant;
     lots: Lot;
     'stock-movements': StockMovement;
+    'credit-movements': CreditMovement;
     categories: Category;
     'product-collections': ProductCollection;
     promotions: Promotion;
@@ -101,6 +102,7 @@ export interface Config {
     variants: VariantsSelect<false> | VariantsSelect<true>;
     lots: LotsSelect<false> | LotsSelect<true>;
     'stock-movements': StockMovementsSelect<false> | StockMovementsSelect<true>;
+    'credit-movements': CreditMovementsSelect<false> | CreditMovementsSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     'product-collections': ProductCollectionsSelect<false> | ProductCollectionsSelect<true>;
     promotions: PromotionsSelect<false> | PromotionsSelect<true>;
@@ -187,6 +189,10 @@ export interface Product {
    */
   publishedAt?: string | null;
   restockType?: ('replenishable' | 'limited') | null;
+  /**
+   * Cuando a un lote le quedan pocos días para caducar, se vende en Ofertas con este descuento.
+   */
+  offerDiscount?: number | null;
   categories?: (number | Category)[] | null;
   name: string;
   /**
@@ -476,6 +482,10 @@ export interface Lot {
    * Opcional. Se vende hasta ese día incluido.
    */
   expiresAt?: string | null;
+  /**
+   * Vacío: stock normal. Con fecha: sus unidades solo se venden en Ofertas.
+   */
+  offerSince?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -494,7 +504,8 @@ export interface StockMovement {
   lotCode?: string | null;
   delta: number;
   quantityAfter: number;
-  reason: 'receipt' | 'breakage' | 'gift' | 'correction' | 'other' | 'sale' | 'expiry';
+  reason:
+    'receipt' | 'breakage' | 'gift' | 'correction' | 'other' | 'sale' | 'expiry' | 'offer' | 'return' | 'exchange';
   refType: 'lot' | 'adjustment' | 'order' | 'expiry';
   refId?: string | null;
   comment?: string | null;
@@ -503,6 +514,217 @@ export interface StockMovement {
    */
   actorEmail?: string | null;
   actorId?: number | null;
+}
+/**
+ * Abonos y consumos del saldo a favor de cada cliente (por email). Busca un email para ver su saldo. Solo se añaden movimientos: una corrección es un ajuste de signo contrario.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "credit-movements".
+ */
+export interface CreditMovement {
+  id: number;
+  email: string;
+  /**
+   * En céntimos: positivo es un abono, negativo un consumo.
+   */
+  amount: number;
+  reason: 'orderEdit' | 'manual' | 'purchase' | 'purchaseReturn';
+  order?: (number | null) | Order;
+  comment?: string | null;
+  author?: string | null;
+  createdAt: string;
+}
+/**
+ * Los pedidos pagados. Los crea el pago; aquí se preparan, se envían y se marcan como entregados.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders".
+ */
+export interface Order {
+  id: number;
+  number: string;
+  status?: ('paid' | 'reserved' | 'preparing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded' | 'exchange') | null;
+  email: string;
+  locale: 'en' | 'de' | 'es';
+  lines?:
+    | {
+        name: string;
+        sku?: string | null;
+        kind: 'product' | 'packaging';
+        quantity: number;
+        /**
+         * En céntimos (Rappen).
+         */
+        unitPrice: number;
+        /**
+         * En céntimos (Rappen).
+         */
+        originalPrice: number;
+        status: 'allocated' | 'shipped' | 'refunded';
+        /**
+         * En céntimos (Rappen).
+         */
+        refundedAmount: number;
+        refundedQuantity: number;
+        variantId: number;
+        promotionId?: number | null;
+        promotionName?: string | null;
+        image?: (number | null) | Media;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * En céntimos (Rappen).
+   */
+  subtotal: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  discount: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  packagingAmount: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  shipping: number;
+  /**
+   * En céntimos (Rappen). Lo cobrado por Stripe es el total menos el saldo a favor.
+   */
+  total: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  refunded: number;
+  /**
+   * En céntimos (Rappen).
+   */
+  credit: number;
+  /**
+   * «Pendiente»: Stripe no pudo devolver el dinero; hay que repetirlo.
+   */
+  refundStatus: 'none' | 'pending' | 'done';
+  currency: string;
+  shippingName: string;
+  addressLine1: string;
+  addressLine2?: string | null;
+  postalCode: string;
+  city: string;
+  state?: string | null;
+  country: string;
+  phone?: string | null;
+  company?: string | null;
+  vatId?: string | null;
+  shippingZone?: string | null;
+  /**
+   * Versión y fecha de las condiciones generales vigentes al pagar.
+   */
+  termsVersion?: string | null;
+  stripeSessionId: string;
+  stripePaymentIntentId?: string | null;
+  /**
+   * Como lo llama Stripe: card, twint…
+   */
+  paymentMethod?: string | null;
+  accessToken: string;
+  shipments?:
+    | {
+        carrier: string;
+        trackingNumber?: string | null;
+        trackingUrl?: string | null;
+        paidByShop?: boolean | null;
+        lineIds?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        shippedAt: string;
+        deliveredAt?: string | null;
+        createdBy?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  exchanges?:
+    | {
+        kind: 'exchange' | 'withdrawal';
+        reason?: ('defective' | 'wrongItem' | 'other') | null;
+        comment?: string | null;
+        status: 'requested' | 'received' | 'replacementSent' | 'closed';
+        lines?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        returnCost?: number | null;
+        refundDue?: number | null;
+        shipmentId?: string | null;
+        createdAt: string;
+        createdBy?: string | null;
+        receivedAt?: string | null;
+        closedAt?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  refunds?:
+    | {
+        stripeRefundId: string;
+        amount: number;
+        shipping?: number | null;
+        lines?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        restocked?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        reason?: string | null;
+        source: 'panel' | 'stripe' | 'shortage' | 'withdrawal';
+        exchangeId?: string | null;
+        requestId?: string | null;
+        createdAt: string;
+        createdBy?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  notes?:
+    | {
+        text: string;
+        author?: string | null;
+        at: string;
+        id?: string | null;
+      }[]
+    | null;
+  history?:
+    | {
+        from?: string | null;
+        to: string;
+        by?: string | null;
+        at: string;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -741,7 +963,9 @@ export interface Email {
     | 'account-verify'
     | 'account-reset'
     | 'account-exists'
-    | 'restock';
+    | 'restock'
+    | 'stock-digest'
+    | 'refund';
   locale: 'es' | 'en' | 'de';
   attempts: number;
   nextAttemptAt?: string | null;
@@ -766,136 +990,6 @@ export interface Email {
     | null;
   lockedUntil?: string | null;
   sensitive?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Los pedidos pagados. Los crea el pago; aquí se preparan, se envían y se marcan como entregados.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "orders".
- */
-export interface Order {
-  id: number;
-  number: string;
-  status?: ('paid' | 'reserved' | 'preparing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded' | 'exchange') | null;
-  email: string;
-  locale: 'en' | 'de' | 'es';
-  lines?:
-    | {
-        name: string;
-        sku?: string | null;
-        kind: 'product' | 'packaging';
-        quantity: number;
-        /**
-         * En céntimos (Rappen).
-         */
-        unitPrice: number;
-        /**
-         * En céntimos (Rappen).
-         */
-        originalPrice: number;
-        status: 'allocated' | 'shipped' | 'refunded';
-        /**
-         * En céntimos (Rappen).
-         */
-        refundedAmount: number;
-        variantId: number;
-        promotionId?: number | null;
-        promotionName?: string | null;
-        image?: (number | null) | Media;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * En céntimos (Rappen).
-   */
-  subtotal: number;
-  /**
-   * En céntimos (Rappen).
-   */
-  discount: number;
-  /**
-   * En céntimos (Rappen).
-   */
-  packagingAmount: number;
-  /**
-   * En céntimos (Rappen).
-   */
-  shipping: number;
-  /**
-   * En céntimos (Rappen).
-   */
-  total: number;
-  /**
-   * En céntimos (Rappen).
-   */
-  refunded: number;
-  /**
-   * «Pendiente»: Stripe no pudo devolver el dinero; hay que repetirlo.
-   */
-  refundStatus: 'none' | 'pending' | 'done';
-  currency: string;
-  shippingName: string;
-  addressLine1: string;
-  addressLine2?: string | null;
-  postalCode: string;
-  city: string;
-  state?: string | null;
-  country: string;
-  phone?: string | null;
-  company?: string | null;
-  vatId?: string | null;
-  shippingZone?: string | null;
-  /**
-   * Versión y fecha de las condiciones generales vigentes al pagar.
-   */
-  termsVersion?: string | null;
-  stripeSessionId: string;
-  stripePaymentIntentId?: string | null;
-  /**
-   * Como lo llama Stripe: card, twint…
-   */
-  paymentMethod?: string | null;
-  accessToken: string;
-  shipments?:
-    | {
-        carrier: string;
-        trackingNumber?: string | null;
-        trackingUrl?: string | null;
-        paidByShop?: boolean | null;
-        lineIds?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
-        shippedAt: string;
-        deliveredAt?: string | null;
-        createdBy?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  notes?:
-    | {
-        text: string;
-        author?: string | null;
-        at: string;
-        id?: string | null;
-      }[]
-    | null;
-  history?:
-    | {
-        from?: string | null;
-        to: string;
-        by?: string | null;
-        at: string;
-        id?: string | null;
-      }[]
-    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1249,6 +1343,7 @@ export interface ProductsSelect<T extends boolean = true> {
   status?: T;
   publishedAt?: T;
   restockType?: T;
+  offerDiscount?: T;
   categories?: T;
   name?: T;
   slug?: T;
@@ -1330,6 +1425,7 @@ export interface LotsSelect<T extends boolean = true> {
   quantityAvailable?: T;
   receivedAt?: T;
   expiresAt?: T;
+  offerSince?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1351,6 +1447,19 @@ export interface StockMovementsSelect<T extends boolean = true> {
   comment?: T;
   actorEmail?: T;
   actorId?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "credit-movements_select".
+ */
+export interface CreditMovementsSelect<T extends boolean = true> {
+  email?: T;
+  amount?: T;
+  reason?: T;
+  order?: T;
+  comment?: T;
+  author?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1626,6 +1735,7 @@ export interface OrdersSelect<T extends boolean = true> {
         originalPrice?: T;
         status?: T;
         refundedAmount?: T;
+        refundedQuantity?: T;
         variantId?: T;
         promotionId?: T;
         promotionName?: T;
@@ -1638,6 +1748,7 @@ export interface OrdersSelect<T extends boolean = true> {
   shipping?: T;
   total?: T;
   refunded?: T;
+  credit?: T;
   refundStatus?: T;
   currency?: T;
   shippingName?: T;
@@ -1666,6 +1777,39 @@ export interface OrdersSelect<T extends boolean = true> {
         lineIds?: T;
         shippedAt?: T;
         deliveredAt?: T;
+        createdBy?: T;
+        id?: T;
+      };
+  exchanges?:
+    | T
+    | {
+        kind?: T;
+        reason?: T;
+        comment?: T;
+        status?: T;
+        lines?: T;
+        returnCost?: T;
+        refundDue?: T;
+        shipmentId?: T;
+        createdAt?: T;
+        createdBy?: T;
+        receivedAt?: T;
+        closedAt?: T;
+        id?: T;
+      };
+  refunds?:
+    | T
+    | {
+        stripeRefundId?: T;
+        amount?: T;
+        shipping?: T;
+        lines?: T;
+        restocked?: T;
+        reason?: T;
+        source?: T;
+        exchangeId?: T;
+        requestId?: T;
+        createdAt?: T;
         createdBy?: T;
         id?: T;
       };

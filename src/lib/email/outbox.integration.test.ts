@@ -141,6 +141,20 @@ describe.runIf(url)("email outbox in Postgres (F-006)", () => {
     expect(reportAlert).toHaveBeenCalledTimes(1);
   });
 
+  it("F-070: a secret link is forgotten when sending gives up for good", async () => {
+    const { id } = await enqueueEmail(payload, {
+      key: key(),
+      template: "admin-password-reset",
+      locale: "es",
+      to: "admin@example.test",
+      data: { url: "https://shop.example/admin/reset/secret-token" },
+      sensitive: true,
+    });
+    const fake = provider(() => ({ ok: false, status: 422, error: "Resend 422" }));
+    await processOutbox(payload, { provider: fake });
+    expect(await row(id)).toMatchObject({ status: "failed", data: null });
+  });
+
   it("a worker that died mid-send leaves a lease that another worker takes over", async () => {
     const { id } = await queue();
     await db.execute(sql`
@@ -200,7 +214,7 @@ describe.runIf(url)("email outbox in Postgres (F-006)", () => {
     await expect(resendEmail(payload, 999_999_999, null)).rejects.toThrow(EmailError);
   });
 
-  it("D-6: a sensitive email loses its body once captured and cannot be resent", async () => {
+  it("D-6, F-070: a sensitive email is never shown, loses its body once captured and cannot be resent", async () => {
     const { id } = await enqueueEmail(payload, {
       key: key(),
       template: "admin-password-reset",
@@ -209,7 +223,7 @@ describe.runIf(url)("email outbox in Postgres (F-006)", () => {
       data: { url: "https://shop.example/admin/reset/secret-token" },
       sensitive: true,
     });
-    expect((await renderStoredEmail(payload, id)).text).toContain("secret-token");
+    await expect(renderStoredEmail(payload, id)).rejects.toMatchObject({ status: 410 });
     await processOutbox(payload, {
       provider: provider(() => ({ ok: true, providerId: null, captured: true })),
     });

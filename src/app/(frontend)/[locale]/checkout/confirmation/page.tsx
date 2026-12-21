@@ -92,6 +92,7 @@ export default async function ConfirmationPage({
           title={t("summaryTitle")}
           lines={summary.lines}
           shipping={summary.shipping}
+          credit={summary.credit}
           total={summary.total}
         />
         <p>

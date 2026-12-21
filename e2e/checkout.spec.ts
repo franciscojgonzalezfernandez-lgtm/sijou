@@ -12,7 +12,7 @@ import {
   useToken,
 } from "./catalog-helpers";
 import { expect, expectAccessible, test, visit } from "./fixtures";
-import { manageOrder } from "./order-management";
+import { manageOrder, refundOneUnit } from "./order-management";
 
 // F-032: the checkout, against Stripe's test mode (constitution V). Needs the seeded test admin
 // (it makes its own products) and the sandbox keys; without them the payment tests skip.
@@ -260,9 +260,19 @@ test.describe("F-032 checkout", () => {
         expect(lots.docs.reduce((sum, lot) => sum + lot.quantityAvailable, 0)).toBe(3);
       });
 
+      const number = await page.locator("[data-order-number]").getAttribute("data-order-number");
       await test.step("F-040: the admin prepares, ships and delivers the order", async () => {
-        const number = await page.locator("[data-order-number]").getAttribute("data-order-number");
         await manageOrder(page, number!, cream.name.es, email!);
+      });
+
+      await test.step("F-043: one unit refunded through Stripe, back to its lot", async () => {
+        await refundOneUnit(page, number!, cream.name.es, "24.90");
+        const lots = await api<{ docs: { quantityAvailable: number }[] }>(
+          page.request,
+          "get",
+          `/api/lots?where[variant][equals]=${cream.variantId}&depth=0`,
+        );
+        expect(lots.docs.reduce((sum, lot) => sum + lot.quantityAvailable, 0)).toBe(4);
       });
 
       // F-033 CA-9: the cart is empty after the payment.

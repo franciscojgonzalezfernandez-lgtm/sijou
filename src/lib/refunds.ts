@@ -1,0 +1,484 @@
+import { randomUUID } from "node:crypto";
+
+import { sql } from "@payloadcms/db-postgres";
+import type { Payload } from "payload";
+
+import { expireProductStock } from "@/collections/shared";
+import { describeActor } from "@/domain/audit/diff";
+import { myOrdersUrl } from "@/domain/orders/lifecycle-emails";
+import type { LineStatus, OrderStatus } from "@/domain/orders/management";
+import {
+  afterRefund,
+  missingRefunds,
+  parseRefund,
+  planRefund,
+  type OrderForRefund,
+  type RecordedRefund,
+  type RefundLine,
+  type RefundSource,
+} from "@/domain/orders/refunds";
+
+import { enqueueEmail } from "./email/outbox";
+import {
+  type Actor,
+  OrderError,
+  lifecycleOrder,
+  recordHistory,
+  siteOrigin,
+} from "./order-management";
+import {
+  liveStripe,
+  shortageRefund,
+  type CheckoutEvent,
+  type EventOutcome,
+  type StripeApi,
+} from "./orders";
+import { packParts } from "./packs";
+import { returnToLots, type Tx } from "./stock";
+
+/**
+ * F-043: refunds. A refund from the panel is one transaction that locks the order, checks the form
+ * against what is left (`src/domain/orders/refunds.ts`), puts the units back on the shelf, asks
+ * Stripe and, only once Stripe has said yes, writes the refund, the lines, the status and the
+ * email (plan D-3). Stripe is asked last, so a refusal of ours never leaves money given back.
+ */
+
+const refuse = (path: string, message: string, status: 400 | 404 | 409 | 502 = 400) =>
+  new OrderError([{ path, message }], status);
+
+interface LockedLine extends RefundLine {
+  variantId: number;
+}
+
+interface Withdrawal {
+  id: string;
+  kind: string;
+  status: string;
+  refundDue: number | null;
+}
+
+interface Locked extends OrderForRefund {
+  id: number;
+  number: string;
+  paymentIntentId: string | null;
+  refundStatus: string;
+  lines: LockedLine[];
+  refunds: (RecordedRefund & { requestId: string | null })[];
+  exchanges: Withdrawal[];
+}
+
+/** The order, locked until the transaction ends, with its lines and refunds. */
+async function lock(
+  tx: Tx,
+  where: { id: number } | { paymentIntentId: string },
+): Promise<Locked | null> {
+  const condition =
+    "id" in where
+      ? sql`id = ${where.id}`
+      : sql`stripe_payment_intent_id = ${where.paymentIntentId}`;
+  const { rows } = await tx.execute<{
+    id: number;
+    number: string;
+    status: OrderStatus;
+    total: string | number;
+    shipping: string | number;
+    refunded: string | number;
+    refund_status: string;
+    stripe_payment_intent_id: string | null;
+  }>(sql`
+    SELECT id, number, status, total, shipping, refunded, refund_status, stripe_payment_intent_id
+    FROM orders WHERE ${condition} FOR UPDATE`);
+  const order = rows[0];
+  if (!order) return null;
+  const id = Number(order.id);
+  const lines = await tx.execute<{
+    id: string;
+    name: string;
+    kind: LockedLine["kind"];
+    status: LineStatus;
+    quantity: number;
+    unit_price: string | number;
+    refunded_quantity: string | number | null;
+    refunded_amount: string | number | null;
+    variant_id: number;
+  }>(sql`
+    SELECT id, name, kind, status, quantity, unit_price, refunded_quantity, refunded_amount,
+           variant_id
+    FROM orders_lines WHERE _parent_id = ${id} ORDER BY _order`);
+  const refunds = await tx.execute<{
+    stripe_refund_id: string;
+    amount: string | number;
+    shipping: string | number | null;
+    source: RefundSource;
+    exchange_id: string | null;
+    request_id: string | null;
+  }>(sql`
+    SELECT stripe_refund_id, amount, shipping, source, exchange_id, request_id
+    FROM orders_refunds WHERE _parent_id = ${id} ORDER BY _order`);
+  const exchanges = await tx.execute<{
+    id: string;
+    kind: string;
+    status: string;
+    refund_due: string | number | null;
+  }>(sql`SELECT id, kind, status, refund_due FROM orders_exchanges WHERE _parent_id = ${id}`);
+  return {
+    id,
+    number: order.number,
+    status: order.status,
+    total: Number(order.total),
+    shipping: Number(order.shipping),
+    refunded: Number(order.refunded),
+    refundStatus: order.refund_status,
+    paymentIntentId: order.stripe_payment_intent_id,
+    lines: lines.rows.map((line) => ({
+      id: line.id,
+      name: line.name,
+      kind: line.kind,
+      status: line.status,
+      quantity: Number(line.quantity),
+      unitPrice: Number(line.unit_price),
+      refundedQuantity: Number(line.refunded_quantity ?? 0),
+      refundedAmount: Number(line.refunded_amount ?? 0),
+      variantId: Number(line.variant_id),
+    })),
+    refunds: refunds.rows.map((refund) => ({
+      stripeRefundId: refund.stripe_refund_id,
+      amount: Number(refund.amount),
+      shipping: Number(refund.shipping ?? 0),
+      source: refund.source,
+      exchangeId: refund.exchange_id,
+      requestId: refund.request_id,
+    })),
+    exchanges: exchanges.rows.map((exchange) => ({
+      id: exchange.id,
+      kind: exchange.kind,
+      status: exchange.status,
+      refundDue: exchange.refund_due === null ? null : Number(exchange.refund_due),
+    })),
+  };
+}
+
+export interface NewRefund {
+  stripeRefundId: string;
+  amount: number;
+  source: RefundSource;
+  by: string | null;
+  shipping?: number;
+  lines?: { lineId: string; quantity: number; amount: number }[];
+  restocked?: { lineId: string; lotId: number | null; quantity: number }[];
+  reason?: string | null;
+  exchangeId?: string | null;
+  requestId?: string | null;
+  at?: Date;
+}
+
+/**
+ * Plan D-2, D-5: one row per Stripe refund. True when it is new: the same refund arriving twice
+ * (the panel and the webhook, or Stripe's retry) is written once.
+ */
+export async function insertRefund(tx: Tx, orderId: number, refund: NewRefund): Promise<boolean> {
+  const { rows } = await tx.execute(sql`
+    INSERT INTO orders_refunds
+      (_order, _parent_id, id, stripe_refund_id, amount, shipping, lines, restocked, reason,
+       source, exchange_id, request_id, created_at, created_by)
+    VALUES (
+      (SELECT coalesce(max(_order), 0) + 1 FROM orders_refunds WHERE _parent_id = ${orderId}),
+      ${orderId}, ${randomUUID()}, ${refund.stripeRefundId}, ${refund.amount},
+      ${refund.shipping ?? 0}, ${JSON.stringify(refund.lines ?? [])}::jsonb,
+      ${JSON.stringify(refund.restocked ?? [])}::jsonb, ${refund.reason ?? null},
+      ${refund.source}, ${refund.exchangeId ?? null}, ${refund.requestId ?? null},
+      ${(refund.at ?? new Date()).toISOString()}, ${refund.by})
+    ON CONFLICT (stripe_refund_id) DO NOTHING
+    RETURNING id`);
+  return rows.length > 0;
+}
+
+/** CA-4: the order's totals and lines after a refund; its status when everything is back. */
+async function saveTotals(
+  tx: Tx,
+  order: Locked,
+  refund: { amount: number; lines: { lineId: string; quantity: number; amount: number }[] },
+  by: string | null,
+  now: Date,
+): Promise<OrderStatus> {
+  const after = afterRefund(order, refund);
+  for (const line of after.lines) {
+    await tx.execute(sql`
+      UPDATE orders_lines SET refunded_quantity = ${line.refundedQuantity},
+        refunded_amount = ${line.refundedAmount}, status = ${line.status}
+      WHERE _parent_id = ${order.id} AND id = ${line.lineId}`);
+  }
+  const status = after.status ?? order.status;
+  await tx.execute(sql`
+    UPDATE orders SET refunded = ${after.refunded}, status = ${status},
+      updated_at = ${now.toISOString()}
+    WHERE id = ${order.id}`);
+  if (after.status) await recordHistory(tx, order.id, order.status, after.status, by, now);
+  return status;
+}
+
+/** CA-5, plan D-7: the customer's email, once per Stripe refund. */
+async function queueRefundEmail(
+  payload: Payload,
+  tx: Tx,
+  order: Locked,
+  refund: { id: string; amount: number; lines: { lineId: string; quantity: number }[] },
+  whole: boolean,
+): Promise<void> {
+  const customer = await lifecycleOrder(tx, order.id);
+  if (!customer) return;
+  const names = new Map(order.lines.map((line) => [line.id, line.name]));
+  await enqueueEmail(
+    payload,
+    {
+      key: `refund:${refund.id}`,
+      template: "refund",
+      locale: customer.locale,
+      to: customer.email,
+      orderId: order.id,
+      data: {
+        number: order.number,
+        amount: refund.amount,
+        whole,
+        lines: refund.lines.map((line) => ({
+          name: names.get(line.lineId) ?? "",
+          quantity: line.quantity,
+        })),
+        myOrdersUrl: myOrdersUrl(siteOrigin(), customer.locale, customer.accessToken),
+      },
+    },
+    tx,
+  );
+}
+
+export interface RefundResult {
+  refundId: string;
+  amount: number;
+  status: OrderStatus;
+}
+
+/** CA-1…CA-6: a refund from the panel. */
+export async function refundOrder(
+  payload: Payload,
+  actor: Actor,
+  orderId: number,
+  input: Record<string, unknown>,
+  stripe: StripeApi = liveStripe(),
+  now = new Date(),
+): Promise<RefundResult> {
+  const parsed = parseRefund(input);
+  if (!parsed.ok) throw new OrderError(parsed.errors);
+  const form = parsed.refund;
+  const productIds = new Set<number>();
+  const result = await payload.db.drizzle.transaction(async (tx) => {
+    const order = await lock(tx, { id: orderId });
+    if (!order) throw refuse("id", "El pedido no existe.", 404);
+    // Plan D-2: the same form sent twice is the refund it already made.
+    const again = order.refunds.find((refund) => refund.requestId === form.requestId);
+    if (again)
+      return { refundId: again.stripeRefundId, amount: again.amount, status: order.status };
+    if (form.exchangeId) {
+      const withdrawal = order.exchanges.find((exchange) => exchange.id === form.exchangeId);
+      if (!withdrawal || withdrawal.kind !== "withdrawal" || withdrawal.refundDue === null) {
+        throw refuse("exchangeId", "El desistimiento no existe o aún no se ha recibido.");
+      }
+      if (order.refunds.some((refund) => refund.exchangeId === form.exchangeId)) {
+        throw refuse("exchangeId", "Este desistimiento ya está reembolsado.", 409);
+      }
+    }
+    const planned = planRefund(order, form);
+    if (!planned.ok) {
+      const status = planned.errors.some((error) => error.path === "status") ? 409 : 400;
+      throw new OrderError(planned.errors, status);
+    }
+    const plan = planned.plan;
+    if (!order.paymentIntentId) {
+      throw refuse("status", "Este pedido no tiene un pago de Stripe que reembolsar.", 409);
+    }
+
+    // CA-2, plan D-4: the units go back before Stripe is asked, so a refusal costs nothing.
+    const byId = new Map(order.lines.map((line) => [line.id, line]));
+    const who = describeActor(actor);
+    const restocked: NonNullable<NewRefund["restocked"]> = [];
+    for (const entry of plan.lines) {
+      const line = byId.get(entry.lineId);
+      if (!entry.restock || !line) continue;
+      const pack = await packParts(tx, line.variantId);
+      const parts = pack ?? [{ variant: line.variantId, quantity: 1 }];
+      for (const part of parts) {
+        const back = await returnToLots(payload, tx, {
+          variantId: part.variant,
+          quantity: part.quantity * entry.quantity,
+          orderId,
+          actor: who,
+          // A pack goes back to its components' lots: a chosen lot is the line's own variant.
+          lotId: pack ? null : entry.lotId,
+        });
+        if (!back.ok) {
+          throw refuse(
+            "lines",
+            back.wrongLot
+              ? `El lote elegido para «${line.name}» no es de ese producto o ya ha caducado.`
+              : `No se sabe de qué lote salió «${line.name}»: elige un lote o no lo devuelvas al stock.`,
+          );
+        }
+        if (back.productId !== null) productIds.add(back.productId);
+      }
+      restocked.push({
+        lineId: line.id,
+        lotId: pack ? null : entry.lotId,
+        quantity: entry.quantity,
+      });
+    }
+
+    // CA-3, CA-6: Stripe, with a key born with the form. A refusal undoes everything above.
+    let stripeRefundId: string;
+    try {
+      const done = await stripe.refund(
+        {
+          payment_intent: order.paymentIntentId,
+          amount: plan.amount,
+          reason: "requested_by_customer",
+          metadata: { order: order.number, request: form.requestId },
+        },
+        `order-${orderId}-refund-${form.requestId}`,
+      );
+      stripeRefundId = done.id;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw refuse("stripe", `Stripe no ha hecho el reembolso: ${message}`, 502);
+    }
+
+    const source: RefundSource = form.exchangeId ? "withdrawal" : "panel";
+    const lines = plan.lines.map(({ lineId, quantity, amount }) => ({ lineId, quantity, amount }));
+    await insertRefund(tx, orderId, {
+      stripeRefundId,
+      amount: plan.amount,
+      shipping: plan.shipping,
+      lines,
+      restocked,
+      reason: form.reason,
+      source,
+      exchangeId: form.exchangeId,
+      requestId: form.requestId,
+      by: actor.email,
+      at: now,
+    });
+    const status = await saveTotals(tx, order, { amount: plan.amount, lines }, actor.email, now);
+    await queueRefundEmail(
+      payload,
+      tx,
+      order,
+      { id: stripeRefundId, amount: plan.amount, lines },
+      status === "refunded",
+    );
+    return { refundId: stripeRefundId, amount: plan.amount, status };
+  });
+  // F-021 D-3: after the commit, so the shop sees the units at once.
+  for (const id of productIds) expireProductStock(id);
+  return result;
+}
+
+/** F-033's note: the panel repeats an out-of-stock refund that Stripe refused. */
+export async function retryShortageRefund(
+  payload: Payload,
+  actor: Actor,
+  orderId: number,
+  stripe: StripeApi = liveStripe(),
+): Promise<{ refundStatus: "done" }> {
+  const { rows } = await payload.db.drizzle.execute<{
+    number: string;
+    refunded: string | number;
+    refund_status: string;
+    stripe_payment_intent_id: string | null;
+  }>(sql`
+    SELECT number, refunded, refund_status, stripe_payment_intent_id FROM orders
+    WHERE id = ${orderId}`);
+  const order = rows[0];
+  if (!order) throw refuse("id", "El pedido no existe.", 404);
+  if (order.refund_status !== "pending") {
+    throw refuse("refundStatus", "Este pedido no tiene un reembolso pendiente.", 409);
+  }
+  // What F-033 could not give back: `refunded` counts it from the start, and no other refund
+  // happens before it is done.
+  const { rows: others } = await payload.db.drizzle.execute<{ amount: string | number | null }>(sql`
+    SELECT sum(amount) AS amount FROM orders_refunds
+    WHERE _parent_id = ${orderId} AND source <> 'shortage'`);
+  const amount = Number(order.refunded) - Number(others[0]?.amount ?? 0);
+  try {
+    await shortageRefund(
+      payload,
+      stripe,
+      {
+        orderId,
+        number: order.number,
+        amount,
+        paymentIntentId: order.stripe_payment_intent_id,
+      },
+      actor.email,
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw refuse("stripe", `Stripe no ha hecho el reembolso: ${message}`, 502);
+  }
+  return { refundStatus: "done" };
+}
+
+/**
+ * CA-7, plan D-5: a charge was refunded. Stripe is asked for the payment's refunds and each one
+ * the order does not have is written, adds to what was given back and tells the customer. Ours
+ * are already there (the order is locked while the panel's transaction is open), so they do
+ * nothing; a refund of ours whose transaction failed after Stripe said yes is saved here.
+ */
+export async function chargeRefunded(
+  payload: Payload,
+  event: CheckoutEvent,
+  stripe: StripeApi,
+  now: Date,
+): Promise<EventOutcome> {
+  const charge = event.data.object as { payment_intent?: string | { id?: string } | null } | null;
+  const intent = charge?.payment_intent;
+  const paymentIntentId = typeof intent === "string" ? intent : (intent?.id ?? null);
+  if (!paymentIntentId || !stripe.refunds) return { result: "ignored" };
+  const { rows } = await payload.db.drizzle.execute(
+    sql`SELECT id FROM orders WHERE stripe_payment_intent_id = ${paymentIntentId}`,
+  );
+  // A payment of another environment sharing the Stripe account, or one that is not an order.
+  if (rows.length === 0) return { result: "ignored" };
+  const refunds = await stripe.refunds(paymentIntentId);
+  const recorded = await payload.db.drizzle.transaction(async (tx) => {
+    const order = await lock(tx, { paymentIntentId });
+    if (!order) return 0;
+    const known = new Set(order.refunds.map((refund) => refund.stripeRefundId));
+    let state = order;
+    let count = 0;
+    for (const refund of missingRefunds(refunds, known)) {
+      const isNew = await insertRefund(tx, order.id, {
+        stripeRefundId: refund.id,
+        amount: refund.amount,
+        source: refund.source,
+        by: "Stripe",
+        at: now,
+      });
+      if (!isNew || !refund.counts) continue;
+      count += 1;
+      const status = await saveTotals(
+        tx,
+        state,
+        { amount: refund.amount, lines: [] },
+        "Stripe",
+        now,
+      );
+      await queueRefundEmail(
+        payload,
+        tx,
+        state,
+        { id: refund.id, amount: refund.amount, lines: [] },
+        status === "refunded",
+      );
+      state = { ...state, status, refunded: state.refunded + refund.amount };
+    }
+    return count;
+  });
+  return { result: "refunds", recorded };
+}

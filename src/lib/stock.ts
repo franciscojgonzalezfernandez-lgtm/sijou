@@ -8,9 +8,11 @@ import {
   expiryDay,
   expiryTimestamp,
   type Lot,
+  type Pool,
   type Take,
   zurichToday,
 } from "@/domain/stock/lots";
+import { goesOnOffer, mustRetire } from "@/domain/stock/offers";
 import { restocked } from "@/domain/stock/restock";
 import {
   type FieldError,
@@ -19,6 +21,8 @@ import {
   validateAdjustment,
   validateLotEntry,
 } from "@/domain/stock/movements";
+
+import { resolveSettings } from "@/domain/settings/settings";
 
 import { notifyRestocked, unitsAvailable } from "./restock-notices";
 
@@ -57,6 +61,7 @@ interface LotRow extends Record<string, unknown> {
   quantity_available: number;
   received_at: Date | string;
   expires_at: Date | string | null;
+  offer_since: Date | string | null;
 }
 
 const iso = (value: Date | string) =>
@@ -71,10 +76,11 @@ function toLot(row: LotRow): StockLot {
     quantityAvailable: Number(row.quantity_available),
     receivedAt: iso(row.received_at),
     expiresAt: row.expires_at === null ? null : expiryDay(iso(row.expires_at)),
+    onOffer: row.offer_since !== null,
   };
 }
 
-const LOT_COLUMNS = sql`id, variant_id, code, quantity_initial, quantity_available, received_at, expires_at`;
+const LOT_COLUMNS = sql`id, variant_id, code, quantity_initial, quantity_available, received_at, expires_at, offer_since`;
 
 /** CA-3 in SQL: the same order as `fefoOrder`, so rows are always locked in one order. */
 const FEFO = sql`expires_at ASC NULLS LAST, received_at ASC, id ASC`;
@@ -138,13 +144,45 @@ export interface LotEntry {
   receivedAt?: string;
 }
 
+/** F-014 D-6: the `offerDaysBeforeExpiry` setting, in plain SQL like the rest of this module. */
+async function offerDays(tx: Tx): Promise<number> {
+  const { rows } = await tx.execute<{ days: number | string | null }>(
+    sql`SELECT offer_days_before_expiry AS days FROM settings LIMIT 1`,
+  );
+  const days = rows[0]?.days;
+  return resolveSettings({
+    offerDaysBeforeExpiry: days === null || days === undefined ? null : Number(days),
+  }).offerDaysBeforeExpiry;
+}
+
+/** F-014 D-2: a lot moves, whole, to «Ofertas»; the movement keeps its quantity (delta 0). */
+async function putOnOffer(tx: Tx, lot: StockLot, sku: string, refType: Reference) {
+  await tx.execute(
+    sql`UPDATE lots SET offer_since = now(), updated_at = now() WHERE id = ${lot.id}`,
+  );
+  await insertMovement(tx, {
+    variantId: lot.variantId,
+    variantSku: sku,
+    lotId: lot.id,
+    lotCode: lot.code,
+    delta: 0,
+    quantityAfter: lot.quantityAvailable,
+    reason: "offer",
+    comment: `${lot.quantityAvailable} uds. pasan a Ofertas`,
+    refType,
+    refId: String(lot.id),
+    actor: { actorId: null, actorEmail: null },
+  });
+}
+
 /** HU-1, CA-1, CA-1b, CA-6: a new lot and its receipt movement. */
 export async function receiveLot(
   payload: Payload,
   user: unknown,
   entry: LotEntry,
-): Promise<{ lot: StockLot; expired: boolean }> {
-  const { errors, expired } = validateLotEntry(entry, zurichToday());
+): Promise<{ lot: StockLot; expired: boolean; onOffer: boolean }> {
+  const today = zurichToday();
+  const { errors, expired } = validateLotEntry(entry, today);
   if (errors.length > 0) throw new StockError(errors);
   const code = String(entry.code).trim();
   const quantity = entry.quantity as number;
@@ -190,14 +228,17 @@ export async function receiveLot(
       refId: String(lot.id),
       actor: describeActor(user),
     });
+    // F-014 D-6: a lot already within the offer window goes straight to «Ofertas».
+    const onOffer = goesOnOffer(lot, today, await offerDays(tx));
+    if (onOffer) await putOnOffer(tx, lot, sku, "lot");
     if (restocked(before, await unitsAvailable(tx, entry.variantId))) {
       await notifyRestocked(payload, tx, entry.variantId);
     }
-    return { lot, expired, productId: variant.productId };
+    return { lot: { ...lot, onOffer }, expired, onOffer, productId: variant.productId };
   });
   // F-021 D-3: after the commit, so a listing rebuilt at once already sees the new units.
   expireProductStock(result.productId);
-  return { lot: result.lot, expired: result.expired };
+  return { lot: result.lot, expired: result.expired, onOffer: result.onOffer };
 }
 
 export interface Adjustment {
@@ -255,9 +296,11 @@ export async function adjustLot(
 export interface Consumption {
   variantId: number;
   quantity: number;
-  reason: Extract<Reason, "sale" | "expiry">;
+  reason: Extract<Reason, "sale" | "expiry" | "exchange">;
   refType: Extract<Reference, "order" | "expiry">;
   refId?: string | null;
+  /** F-014 D-3: normal lots by default; «Ofertas» sells from offer lots only (phase 2). */
+  pool?: Pool;
 }
 
 export type ConsumeResult =
@@ -281,7 +324,7 @@ export async function consume(
       WHERE variant_id = ${consumption.variantId} AND quantity_available > 0
       ORDER BY ${FEFO} FOR UPDATE`);
     const lots = rows.map(toLot);
-    const allocation = allocate(lots, consumption.quantity, zurichToday());
+    const allocation = allocate(lots, consumption.quantity, zurichToday(), consumption.pool);
     if (!allocation.ok) return allocation;
     const variant = await variantInfo(t, consumption.variantId);
     const sku = variant?.sku ?? "";
@@ -310,6 +353,152 @@ export async function consume(
   const result = await payload.db.drizzle.transaction(run);
   if (result.ok) expireProductStock(result.productId);
   return result;
+}
+
+/** F-044 CA-3: units of a returned order line put back where they came from. */
+export interface Return {
+  variantId: number;
+  quantity: number;
+  orderId: number;
+  actor: { actorId: number | null; actorEmail: string | null };
+  /** F-043 D-4: a lot of the same variant chosen by the admin, instead of the sale's. */
+  lotId?: number | null;
+}
+
+/**
+ * F-044 CA-3, plan D-2: puts returned units back into the lots that the order's sale took them
+ * from (its `sale` movements for the variant, less what was already returned), one `return`
+ * movement per lot. Refused (`missing`) when the sale left fewer units than that. Joins the
+ * caller's transaction, which expires `stockTag` of `productId` after its commit.
+ */
+export async function returnToLots(
+  payload: Payload,
+  tx: Tx,
+  back: Return,
+): Promise<
+  { ok: true; productId: number | null } | { ok: false; missing: number; wrongLot?: true }
+> {
+  const ref = String(back.orderId);
+  if (back.lotId) {
+    // F-043 D-4: any lot of the variant that has not expired.
+    const { rows: chosen } = await tx.execute<{ id: number }>(sql`
+      SELECT id FROM lots
+      WHERE id = ${back.lotId} AND variant_id = ${back.variantId}
+        AND (expires_at IS NULL OR expires_at > now())
+      FOR UPDATE`);
+    if (chosen.length === 0) return { ok: false, missing: back.quantity, wrongLot: true };
+  }
+  const { rows: sold } = await tx.execute<{ lot_id: number; units: number }>(sql`
+    SELECT lot_id, sum(-delta)::int AS units
+    FROM stock_movements
+    WHERE ref_type = 'order' AND ref_id = ${ref} AND variant_id = ${back.variantId}
+      AND reason IN ('sale', 'return')
+    GROUP BY lot_id HAVING sum(-delta) > 0 ORDER BY lot_id`);
+  let left = back.quantity;
+  const plan: { lotId: number; quantity: number }[] = [];
+  if (back.lotId) {
+    plan.push({ lotId: back.lotId, quantity: left });
+    left = 0;
+  }
+  for (const row of sold) {
+    if (left === 0) break;
+    const quantity = Math.min(left, Number(row.units));
+    plan.push({ lotId: Number(row.lot_id), quantity });
+    left -= quantity;
+  }
+  if (left > 0) return { ok: false, missing: left };
+  const variant = await variantInfo(tx, back.variantId);
+  const before = await unitsAvailable(tx, back.variantId);
+  for (const step of plan) {
+    const { rows } = await tx.execute<{ code: string; quantity_available: number }>(sql`
+      UPDATE lots SET quantity_available = quantity_available + ${step.quantity}, updated_at = now()
+      WHERE id = ${step.lotId} RETURNING code, quantity_available`);
+    const lot = rows[0];
+    if (!lot) return { ok: false, missing: step.quantity };
+    await insertMovement(tx, {
+      variantId: back.variantId,
+      variantSku: variant?.sku ?? "",
+      lotId: step.lotId,
+      lotCode: lot.code,
+      delta: step.quantity,
+      quantityAfter: Number(lot.quantity_available),
+      reason: "return",
+      refType: "order",
+      refId: ref,
+      actor: back.actor,
+    });
+  }
+  // F-063: a sold-out variant that comes back tells the customers waiting for it.
+  if (restocked(before, await unitsAvailable(tx, back.variantId))) {
+    await notifyRestocked(payload, tx, back.variantId);
+  }
+  return { ok: true, productId: variant?.productId ?? null };
+}
+
+/** F-014: what the daily job did to one lot. */
+export interface LotChange {
+  lot: StockLot;
+  sku: string;
+  productId: number | null;
+}
+
+/**
+ * F-014 CA-4, CA-7, D-4: writes off a lot whose expiry day is over (on offer or not). Locked and
+ * checked again inside its transaction, so a second run finds nothing to do. Null when there was
+ * nothing to retire.
+ */
+export async function retireLot(payload: Payload, lotId: number): Promise<LotChange | null> {
+  const change = await payload.db.drizzle.transaction(async (tx) => {
+    const { rows } = await tx.execute<LotRow>(
+      sql`SELECT ${LOT_COLUMNS} FROM lots WHERE id = ${lotId} FOR UPDATE`,
+    );
+    const lot = rows[0] ? toLot(rows[0]) : null;
+    if (lot === null || !mustRetire(lot, zurichToday())) return null;
+    const variant = await variantInfo(tx, lot.variantId);
+    const sku = variant?.sku ?? "";
+    await tx.execute(
+      sql`UPDATE lots SET quantity_available = 0, updated_at = now() WHERE id = ${lot.id}`,
+    );
+    await insertMovement(tx, {
+      variantId: lot.variantId,
+      variantSku: sku,
+      lotId: lot.id,
+      lotCode: lot.code,
+      delta: -lot.quantityAvailable,
+      quantityAfter: 0,
+      reason: "expiry",
+      refType: "expiry",
+      refId: String(lot.id),
+      actor: { actorId: null, actorEmail: null },
+    });
+    return { lot, sku, productId: variant?.productId ?? null };
+  });
+  if (change) expireProductStock(change.productId);
+  return change;
+}
+
+/**
+ * F-014 CA-1, CA-7, D-2: moves a lot near its expiry, whole, to «Ofertas». Locked and checked
+ * again inside its transaction. Null when the lot no longer qualifies.
+ */
+export async function offerLot(
+  payload: Payload,
+  lotId: number,
+  days: number,
+): Promise<LotChange | null> {
+  const change = await payload.db.drizzle.transaction(async (tx) => {
+    const { rows } = await tx.execute<LotRow>(
+      sql`SELECT ${LOT_COLUMNS} FROM lots WHERE id = ${lotId} FOR UPDATE`,
+    );
+    const lot = rows[0] ? toLot(rows[0]) : null;
+    if (lot === null || !goesOnOffer(lot, zurichToday(), days)) return null;
+    const variant = await variantInfo(tx, lot.variantId);
+    const sku = variant?.sku ?? "";
+    await putOnOffer(tx, lot, sku, "expiry");
+    return { lot: { ...lot, onOffer: true }, sku, productId: variant?.productId ?? null };
+  });
+  if (change) expireProductStock(change.productId);
+  return change;
 }
 
 /** CA-7: a variant's lots, in FEFO order. */

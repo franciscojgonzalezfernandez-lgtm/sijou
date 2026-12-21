@@ -25,6 +25,12 @@ import {
 import { MAX_PHOTOS, TOO_MANY_PHOTOS } from "@/domain/products/gallery";
 import { isValidPrice } from "@/domain/products/price";
 import {
+  DEFAULT_OFFER_DISCOUNT,
+  isValidOfferDiscount,
+  MAX_OFFER_DISCOUNT,
+  MIN_OFFER_DISCOUNT,
+} from "@/domain/stock/offers";
+import {
   formatMissing,
   publishReadiness,
   type Readiness,
@@ -564,6 +570,26 @@ export const Products: CollectionConfig = {
         // F-015 CA-7: a pack is never restocked or reserved. F-016: packaging is not in the shop.
         condition: (data) => isStandard(data),
         components: { Field: NATIVE_SELECT },
+      },
+    },
+    {
+      // F-014 D-1: what lots near their expiry cost in «Ofertas».
+      name: "offerDiscount",
+      type: "number",
+      label: "Descuento en Ofertas (%)",
+      required: true,
+      defaultValue: DEFAULT_OFFER_DISCOUNT,
+      min: MIN_OFFER_DISCOUNT,
+      max: MAX_OFFER_DISCOUNT,
+      validate: (value: unknown) =>
+        isValidOfferDiscount(value) ||
+        `Un número entero entre ${MIN_OFFER_DISCOUNT} y ${MAX_OFFER_DISCOUNT}.`,
+      admin: {
+        position: "sidebar",
+        step: 1,
+        condition: (data) => isStandard(data),
+        description:
+          "Cuando a un lote le quedan pocos días para caducar, se vende en Ofertas con este descuento.",
       },
     },
     {

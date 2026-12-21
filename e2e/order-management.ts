@@ -108,16 +108,14 @@ export async function manageOrder(page: Page, number: string, product: string, a
     (entry) => entry.template === "order-shipped",
   );
   expect(shipped).toHaveLength(1);
-  const sent = await api<{
-    locale: string;
-    data: { trackingNumber: string; myOrdersUrl: string; lines: { name: string }[] };
-  }>(page.request, "get", `/api/emails/${shipped[0]!.id}?depth=0`);
-  // CA-3: in the order's language, with the tracking and the «Mis pedidos» link.
+  const sent = await api<{ locale: string }>(
+    page.request,
+    "get",
+    `/api/emails/${shipped[0]!.id}?depth=0`,
+  );
+  // CA-3: in the order's language, with the tracking and the «Mis pedidos» link. The stored data
+  // is not served (F-070 H-6): the preview shows what was sent.
   expect(sent.locale).toBe("es");
-  expect(sent.data.trackingNumber).toBe(tracking);
-  expect(sent.data.lines.map((line) => line.name)).toEqual([product]);
-  const myOrders = new URL(sent.data.myOrdersUrl).pathname;
-  expect(myOrders).toMatch(/^\/es\/mis-pedidos\/[A-Za-z0-9_-]{43}$/);
   const preview = await api<{ subject: string; html: string }>(
     page.request,
     "get",
@@ -125,7 +123,10 @@ export async function manageOrder(page: Page, number: string, product: string, a
   );
   expect(preview.subject).toBe(`Tu pedido ${number} está en camino`);
   expect(preview.html).toContain(tracking);
-  expect(preview.html).toContain(sent.data.myOrdersUrl);
+  expect(preview.html).toContain(product);
+  const link = /href="(https?:\/\/[^"]+\/es\/mis-pedidos\/[A-Za-z0-9_-]{43})"/.exec(preview.html);
+  expect(link).not.toBeNull();
+  const myOrders = new URL(link![1]!).pathname;
   // CA-7: the product's photo, in the JPEG size mail clients can draw.
   expect(preview.html).toMatch(/<img[^>]+src="[^"]+\.jpg"/);
 
@@ -174,7 +175,10 @@ export async function manageOrder(page: Page, number: string, product: string, a
   // CA-6: an internal note.
   await region.getByLabel("Nota nueva").fill("Lleva muestra de regalo");
   await region.getByRole("button", { name: "Añadir la nota" }).click();
-  await expect(region.getByText("Lleva muestra de regalo")).toBeVisible();
+  // The textarea still holds the text until the answer clears it: look for the saved note.
+  await expect(
+    region.getByRole("paragraph").filter({ hasText: "Lleva muestra de regalo" }),
+  ).toBeVisible();
 
   // CA-2: an invalid transition is refused (a shipped order cannot go back to «Pagado»).
   const invalid = await call(page.request, "post", `/api/orders/${order.id}/status`, {
@@ -246,4 +250,39 @@ export async function manageOrder(page: Page, number: string, product: string, a
   expect(rows[1]).toContain(`${number};`);
   expect(rows[1]).toContain(";Entregado;");
   expect(rows[1]).toContain(tracking);
+}
+
+/**
+ * F-043, on an order paid in Stripe's sandbox: one unit refunded from the panel, back to the
+ * lot it came from. The refund goes through Stripe's test mode; the stock, the order and the
+ * customer's email show it.
+ */
+export async function refundOneUnit(page: Page, number: string, product: string, price: string) {
+  const found = await api<{ docs: OrderDoc[] }>(
+    page.request,
+    "get",
+    `/api/orders?where[number][equals]=${number}&depth=0`,
+  );
+  const order = found.docs[0]!;
+  await visit(page, `/admin/collections/orders/${order.id}`, {
+    ready: (p) => panel(p, number).getByRole("group", { name: "Reembolsar" }),
+  });
+  const region = panel(page, number);
+  const form = region.getByRole("group", { name: "Reembolsar" });
+  await form.getByLabel(`Unidades de ${product}`).fill("1");
+  await form.getByLabel("Devolver al stock").check();
+  await expect(form.getByLabel("Lote")).toHaveValue("");
+  await expectAccessible(page);
+  // «CHF 24.90» or «24,90 CHF», depending on the runtime's locale data.
+  const amount = new RegExp(price.replace(".", "[.,]"));
+  await form.getByRole("button", { name: new RegExp(`^Reembolsar .*${amount.source}`) }).click();
+  await expect(region.getByText(/Reembolso hecho en Stripe/)).toBeVisible({ timeout: 30_000 });
+  // CA-4: part of the money is back; the order keeps its status.
+  await expect(region.locator("[data-refund-state=partial]")).toContainText(amount);
+  await expect(region.locator("[data-refund^=re_]")).toHaveCount(1);
+  // CA-5: the customer's email.
+  await expect
+    .poll(async () => (await emailsOf(page, order.id)).map((email) => email.template))
+    .toContain("refund");
+  return order.id;
 }

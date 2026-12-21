@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   cleanQuery,
+  searchKey,
   editDistance,
   entryWords,
   isSearchable,
@@ -51,6 +52,15 @@ describe("tokens", () => {
     expect(tokens(undefined)).toEqual([]);
     expect(tokens("")).toEqual([]);
     expect(tokens(" !! ")).toEqual([]);
+  });
+});
+
+describe("searchKey (F-070)", () => {
+  it("one cache entry per set of words, however it is written", () => {
+    expect(searchKey("  Crème  de ALOE! crème ")).toBe("creme de aloe");
+    expect(searchKey("creme de aloe")).toBe("creme de aloe");
+    expect(searchKey(null)).toBe("");
+    expect(searchKey("a".repeat(150))).toBe("a".repeat(MAX_QUERY_LENGTH));
   });
 });
 

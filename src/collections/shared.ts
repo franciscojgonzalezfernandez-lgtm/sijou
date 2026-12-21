@@ -23,9 +23,13 @@ export function stockTag(productId: number): string {
   return `stock:${productId}`;
 }
 
-/** Expire one product's stock tag after a committed stock change. */
+/** F-014 D-9: the «Ofertas» page, refreshed by any stock change. */
+export const OFFERS_TAG = "offers";
+
+/** Expire one product's stock tag (and «Ofertas») after a committed stock change. */
 export function expireProductStock(productId: number | null): void {
   if (productId === null) return;
+  expireTag(OFFERS_TAG);
   expireTag(stockTag(productId));
 }
 

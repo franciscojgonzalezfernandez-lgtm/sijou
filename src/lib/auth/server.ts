@@ -58,3 +58,8 @@ export function getAuth(): Promise<Auth> {
   instance ??= getPayload({ config }).then(create);
   return instance;
 }
+
+/** F-007 CA-2: an account email sent by the shop itself (the new sign-up flow, F-070 H-12). */
+export async function sendAccountMail(request: AccountEmailRequest): Promise<void> {
+  await sendAccountEmail(await getPayload({ config }), request);
+}

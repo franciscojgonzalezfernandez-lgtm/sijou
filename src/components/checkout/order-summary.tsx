@@ -18,12 +18,15 @@ export async function OrderSummary({
   title,
   lines,
   shipping,
+  credit = 0,
   total,
 }: {
   locale: Locale;
   title: string;
   lines: SummaryLine[];
   shipping: number;
+  /** F-045 CA-4: Rappen of store credit taken off; `total` is what is left to pay. */
+  credit?: number;
   total: number;
 }) {
   const t = await getTranslations({ locale, namespace: "Checkout" });
@@ -54,6 +57,12 @@ export async function OrderSummary({
           <dt>{t("shipping")}</dt>
           <dd className="tabular">{shipping === 0 ? t("free") : chf(shipping, locale)}</dd>
         </div>
+        {credit > 0 && (
+          <div className="flex justify-between gap-4" data-credit-applied={credit}>
+            <dt>{t("creditLine")}</dt>
+            <dd className="tabular">−{chf(credit, locale)}</dd>
+          </div>
+        )}
         <div className="border-line flex justify-between gap-4 border-t pt-3 font-semibold">
           <dt>{t("total")}</dt>
           <dd className="tabular" data-total>

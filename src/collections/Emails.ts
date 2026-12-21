@@ -159,7 +159,13 @@ export const Emails: CollectionConfig = {
         components: { Field: "/components/admin/NativeRelationship#NativeRelationship" },
       },
     },
-    { name: "data", type: "json", admin: { hidden: true } },
+    {
+      // F-070: the template's data can hold a secret link; the API never returns it.
+      name: "data",
+      type: "json",
+      access: { read: () => false },
+      admin: { hidden: true },
+    },
     { name: "lockedUntil", type: "date", admin: { hidden: true } },
     { name: "sensitive", type: "checkbox", defaultValue: false, admin: { hidden: true } },
   ],

@@ -20,6 +20,19 @@ Los pedidos se ven en el panel, en **Ventas → Pedidos** (solo lectura por ahor
 
 El cliente ve «Estamos confirmando tu pago» hasta que el pedido existe; la página se recarga sola.
 
+## Saldo a favor (F-045)
+Un cliente con cuenta y saldo ve en el carrito la casilla «Usar mi saldo a favor», marcada. Al pagar:
+
+1. El servidor calcula el saldo disponible (saldo menos lo **reservado** por otros pagos abiertos) y crea en Stripe un **cupón de un solo uso** por ese importe, que Stripe enseña como la línea «Saldo a favor». Con saldo, el envío va como una línea más para que el cupón también lo cubra.
+2. El saldo queda **reservado** mientras la sesión de Stripe puede pagarse (una hora más que la sesión; dos semanas si el método de pago es aplazado). Un ajuste manual negativo no puede tocar lo reservado.
+3. El webhook **consume** el saldo en la misma transacción que crea el pedido (movimiento «Uso en compra»). Un pago aplazado que falla suelta la reserva y no gasta nada.
+4. Si el saldo cubre todo, Stripe cobra 0 CHF: solo pide la dirección y el pedido se confirma igual. Si no lo cubre, el saldo se queda donde Stripe aún puede cobrar el resto (mínimo 0,50 CHF).
+5. Si a un pedido pagado en parte con saldo le falta stock, se devuelve primero a la tarjeta lo que pagó la tarjeta, y el resto vuelve como saldo («Devolución de uso»).
+
+El pedido guarda el **total** y, aparte, lo **pagado con saldo a favor**: Stripe cobró la diferencia.
+
+**Paso manual:** la clave restringida de Stripe necesita permiso de **escritura en Cupones** (Coupons), además de Checkout Sessions. Sin él, un cliente con saldo no puede pagar (vuelve al carrito con «pago no disponible») y llega la alerta de Sentry; quien no tiene saldo no se entera.
+
 ## Variables
 | Variable | Qué es | Secreta |
 |---|---|---|
@@ -58,8 +71,15 @@ El script pide las claves sin mostrarlas y no las escribe en el repositorio. Pro
 ## Métodos de pago
 Se activan en el panel de Stripe (Configuración → Métodos de pago), no en el código. En el *sandbox* están activos todos los que Stripe ofrece a la cuenta (decisión del 15-12-2026): Stripe enseña a cada cliente solo los que valen para su país, moneda e importe. Los de pago aplazado (adeudo SEPA, transferencia…) crean el pedido cuando llega el dinero (`checkout.session.async_payment_succeeded`), no al terminar el formulario. Al pasar a producción hay que repetir la activación en la cuenta real (F-072). TWINT solo aparece con CHF, dirección en Suiza e importes de hasta 5000 CHF.
 
+## Reembolsos (F-043)
+Se hacen desde la ficha del pedido en el panel, sección «Reembolsos»: líneas y unidades, el envío si se quiere, el importe (se propone lo que valen las unidades elegidas y se puede bajar) y, por línea, «Devolver al stock» en el lote de donde salió o en otro de la misma variante. El panel llama a Stripe con una clave de idempotencia que nace con el formulario: dos clics son un solo reembolso. Si Stripe lo rechaza no se guarda nada y el panel enseña el error. El cliente recibe un email con el importe y el plazo (5 a 10 días hábiles).
+
+Un reembolso hecho directamente en el panel de Stripe llega por el evento `charge.refunded` y se apunta en el pedido, sin líneas. **Paso manual:** hay que añadir `charge.refunded` al destino de eventos, en el *sandbox* y en producción (Developers → Webhooks → el destino → «Eventos que se envían»). La clave restringida necesita permiso de escritura en *Refunds* y de lectura en *Checkout Sessions*, *PaymentIntents* y *Charges*.
+
+Si al crear un pedido Stripe no pudo devolver las líneas sin stock (F-033), el pedido queda con «Reembolso pendiente» y la sección «Reembolsos» ofrece «Repetir el reembolso», con la misma clave: nunca se devuelve dos veces.
+
 ## Webhook
-Producción tiene un destino de eventos en Stripe que apunta a `https://<dominio>/api/webhooks/stripe`, con los eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded` y `checkout.session.async_payment_failed`, y la misma versión de la API que el código (`STRIPE_API_VERSION` en `src/lib/stripe.ts`).
+Producción tiene un destino de eventos en Stripe que apunta a `https://<dominio>/api/webhooks/stripe`, con los eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` y `charge.refunded` (F-043), y la misma versión de la API que el código (`STRIPE_API_VERSION` en `src/lib/stripe.ts`).
 
 En local:
 

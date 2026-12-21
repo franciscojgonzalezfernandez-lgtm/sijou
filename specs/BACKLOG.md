@@ -54,7 +54,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | [F-011](./F-011-variantes-imagenes/spec.md) | **Variantes e imágenes**: atributos tamaño, aroma y color, SKU, EAN, peso, cantidad neta; hasta 10 fotos asignables a variantes, con texto alternativo por idioma y orden | RF-CAT-04/05, L-05 | F-010 | P0 | ✅ |
 | [F-012](./F-012-categorias-colecciones/spec.md) | **Categorías y colecciones**: árbol de varios niveles, varias categorías por producto, textos, banner y SEO por idioma | RF-NAV-01/02/03 | F-010 | P0 | ✅ |
 | [F-013](./F-013-stock-lotes/spec.md) | **Stock por lotes**: lotes con caducidad, consumo FEFO, historial de movimientos, ajustes manuales con motivo | RF-STK-01/02/05/06/08 | F-011 | P0 | ✅ |
-| [F-014](./F-014-automatizaciones-stock/spec.md) | **Automatizaciones de stock y Ofertas**: lotes próximos a caducar pasan a "Ofertas", retirada al caducar (cron), avisos de caducidad y de stock bajo | RF-STK-03/07, RF-PED-08 | F-013, F-006 | P0 | 📝 |
+| [F-014](./F-014-automatizaciones-stock/spec.md) | **Automatizaciones de stock y Ofertas**: lotes próximos a caducar pasan a "Ofertas" con descuento por producto, retirada al caducar (proceso diario), resumen diario de caducidades y stock bajo. Pendiente fase 2: comprar en Ofertas (carrito, checkout y webhook, con la sesión de pagos) | RF-STK-03/07, RF-PED-08 | F-013, F-006 | P0 | 🔨 |
 | [F-015](./F-015-packs/spec.md) | **Packs predefinidos**: componentes, stock calculado, descuento de los componentes al vender | RF-CAT-07 | F-013 | P0 | ✅ |
 | [F-016](./F-016-packaging/spec.md) | **Opciones de packaging** para el pedido | RF-CAT-08 | F-010 | P0 | ✅ |
 | [F-017](./F-017-promociones/spec.md) | **Promociones automáticas** (%, importe fijo; producto, categoría o colección; fechas) y **esquema de códigos de descuento** (sin interfaz) | RF-CHK-06/07 | F-012 | P0 | ✅ |
@@ -92,9 +92,9 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | [F-040](./F-040-gestion-pedidos/spec.md) | **Gestión de pedidos**: listado con filtros, detalle, estados, varios envíos con seguimiento, notas, exportación CSV, uso cómodo en móvil. Pendiente: CA-9 (con F-042) y CA-11 (con F-060) | RF-PED-01/02/07, RF-ADM-02 | F-033 | P0 | ✅ |
 | [F-041](./F-041-emails-ciclo-pedido/spec.md) | **Emails del ciclo del pedido**: enviado (con seguimiento) y entregado (con petición de opinión, TA-12); avisos al admin de pedidos nuevos | RF-PED-03/08 | F-040, F-006 | P0 | ✅ |
 | [F-042](./F-042-editar-pedido/spec.md) | **Edición del pedido antes del envío**: dirección, añadir, quitar o sustituir líneas; recálculo del stock; diferencia cobrada por Stripe o abonada como saldo (TA-05) | RF-PED-04 | F-040, F-045 | P0 | 📝 |
-| [F-043](./F-043-reembolsos/spec.md) | **Reembolsos** totales y parciales vía Stripe, con devolución opcional al stock | RF-PED-05 | F-040 | P0 | 📝 |
-| [F-044](./F-044-cambios-devoluciones/spec.md) | **Cambios y devoluciones**: registro, envío de sustitución, envío de vuelta a cargo de la tienda | RF-PED-06 | F-040, F-013 | P0 | 📝 |
-| [F-045](./F-045-saldo-a-favor/spec.md) | **Saldo a favor**: abono por ediciones que abaratan un pedido, aplicado en la siguiente compra, con movimientos auditados | RF-CHK-09, TA-05 | F-034, F-032 | P0 | 📝 |
+| [F-043](./F-043-reembolsos/spec.md) | **Reembolsos** totales y parciales vía Stripe, con devolución opcional al stock | RF-PED-05 | F-040 | P0 | 🔨 |
+| [F-044](./F-044-cambios-devoluciones/spec.md) | **Cambios y devoluciones**: registro, envío de sustitución, envío de vuelta a cargo de la tienda | RF-PED-06 | F-040, F-013 | P0 | 🔨 |
+| [F-045](./F-045-saldo-a-favor/spec.md) | **Saldo a favor**: abono por ediciones que abaratan un pedido, aplicado en la siguiente compra, con movimientos auditados | RF-CHK-09, TA-05 | F-034, F-032 | P0 | 🔨 |
 
 ## Fase 5 — Contenido
 

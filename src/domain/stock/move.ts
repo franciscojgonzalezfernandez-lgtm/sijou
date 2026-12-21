@@ -116,6 +116,8 @@ export interface StockSummary {
   available: number;
   expired: number;
   soon: number;
+  /** F-014: units sold only in «Ofertas» (not counted in `available`). */
+  offer: number;
   /** Lots that still hold units. */
   lots: number;
 }
@@ -126,7 +128,7 @@ export function stockSummary(
   today: string,
   warningDays: number,
 ): StockSummary {
-  const summary: StockSummary = { available: 0, expired: 0, soon: 0, lots: 0 };
+  const summary: StockSummary = { available: 0, expired: 0, soon: 0, offer: 0, lots: 0 };
   for (const lot of lots) {
     if (lot.quantityAvailable <= 0) continue;
     summary.lots += 1;
@@ -135,8 +137,9 @@ export function stockSummary(
       summary.expired += lot.quantityAvailable;
       continue;
     }
-    summary.available += lot.quantityAvailable;
     if (tone === "soon") summary.soon += lot.quantityAvailable;
+    if (lot.onOffer === true) summary.offer += lot.quantityAvailable;
+    else summary.available += lot.quantityAvailable;
   }
   return summary;
 }

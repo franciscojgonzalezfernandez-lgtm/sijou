@@ -23,6 +23,9 @@ import {
   type OrderStatus,
 } from "@/domain/orders/management";
 
+import { ExchangePanel, type ExchangeOrder } from "./ExchangePanel";
+import { RefundPanel, type RefundOrder } from "./RefundPanel";
+
 interface Line {
   id: string;
   name: string;
@@ -33,6 +36,9 @@ interface Line {
   originalPrice: number;
   status: LineStatus;
   promotionName?: string | null;
+  variantId: number;
+  refundedQuantity?: number | null;
+  refundedAmount?: number | null;
 }
 
 interface Shipment {
@@ -75,6 +81,9 @@ interface Order {
   notes?: { id: string; text: string; author?: string | null; at: string }[] | null;
   history?:
     { id: string; from?: string | null; to: string; by?: string | null; at: string }[] | null;
+  exchanges?: ExchangeOrder["exchanges"];
+  refundStatus?: string | null;
+  refunds?: RefundOrder["refunds"];
 }
 
 /** F-041 CA-6: an email of this order, as `GET /orders/:id/emails` lists it. */
@@ -482,7 +491,9 @@ export const OrderPanel: UIFieldClientComponent = () => {
               </p>
             )}
             <p>
-              {(shipment.lineIds ?? []).map((lineId) => lineName.get(lineId) ?? "—").join(", ")}
+              {(shipment.lineIds ?? []).length === 0
+                ? "Sustitución de un cambio"
+                : (shipment.lineIds ?? []).map((lineId) => lineName.get(lineId) ?? "—").join(", ")}
             </p>
             <p>
               Enviado {when(shipment.shippedAt)}
@@ -593,6 +604,16 @@ export const OrderPanel: UIFieldClientComponent = () => {
           </div>
         </div>
       )}
+
+      <ExchangePanel order={order} busy={busy} errors={errors} act={act} />
+
+      <RefundPanel
+        order={order}
+        busy={busy}
+        errors={errors}
+        act={act}
+        lotsApi={`${config.routes.api}/lots`}
+      />
 
       <h3>Notas internas</h3>
       <p className="order-panel__hint">El cliente no las ve.</p>

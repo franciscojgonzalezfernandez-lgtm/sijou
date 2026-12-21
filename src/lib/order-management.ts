@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { sql } from "@payloadcms/db-postgres";
-import type { Payload, Where } from "payload";
+import type { Payload, PayloadRequest, Where } from "payload";
 
 import {
   ORDER_STATUS_LABELS,
@@ -44,7 +44,7 @@ import type { Tx } from "./stock";
 export class OrderError extends Error {
   constructor(
     readonly errors: FieldError[],
-    readonly status: 400 | 404 = 400,
+    readonly status: 400 | 404 | 409 | 502 = 400,
   ) {
     super(errors.map((error) => error.message).join(" "));
     this.name = "OrderError";
@@ -122,10 +122,10 @@ async function setStatus(
 /* F-041: the customer's emails, queued in the transaction of the change they tell               */
 /* -------------------------------------------------------------------------------------------- */
 
-const siteOrigin = (): string => serverEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+export const siteOrigin = (): string => serverEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
 
 /** What the emails need of the order; null when it cannot be written to (no valid language). */
-async function lifecycleOrder(tx: Tx, orderId: number): Promise<LifecycleOrder | null> {
+export async function lifecycleOrder(tx: Tx, orderId: number): Promise<LifecycleOrder | null> {
   const { rows } = await tx.execute<{
     number: string;
     locale: string;
@@ -376,15 +376,24 @@ interface OrderDoc {
   shipments?: { trackingNumber?: string | null }[] | null;
 }
 
-/** CA-7: the filtered orders, newest first, ready for `ordersCsv`. */
-export async function ordersForExport(payload: Payload, where: Where): Promise<CsvOrder[]> {
+/**
+ * CA-7: the filtered orders, newest first, ready for `ordersCsv`. The filter comes from the
+ * browser, so it runs with the admin's own access (F-070): a field nobody can read, like the
+ * order's secret link token, cannot be filtered on, nor guessed a character at a time.
+ */
+export async function ordersForExport(
+  payload: Payload,
+  where: Where,
+  user: PayloadRequest["user"],
+): Promise<CsvOrder[]> {
   const { docs, totalDocs } = await payload.find({
     collection: "orders",
     where,
     sort: "-createdAt",
     limit: EXPORT_LIMIT,
     depth: 0,
-    overrideAccess: true,
+    overrideAccess: false,
+    user,
   });
   if (totalDocs > EXPORT_LIMIT) {
     throw refuse(

@@ -140,6 +140,8 @@ export interface OrderEmailData {
   packaging: number;
   shipping: number;
   total: number;
+  /** F-045: Rappen of the total paid with store credit; absent in older emails. */
+  credit?: number;
   refunded: number;
   shippingName: string;
   address: string[];
@@ -170,6 +172,7 @@ function orderData(data: Record<string, unknown>): OrderEmailData {
     packaging: number("packaging"),
     shipping: number("shipping"),
     total: number("total"),
+    credit: number("credit"),
     refunded: number("refunded"),
     shippingName: string("shippingName"),
     address: Array.isArray(data.address) ? data.address.map(String) : [],
@@ -253,6 +256,7 @@ function OrderLines({
     shipping: string;
     free: string;
     total: string;
+    credit: string;
     refundedTotal: string;
   };
 }) {
@@ -283,6 +287,11 @@ function OrderLines({
       <Text style={strong}>
         {labels.total}: {chf(order.total, locale)}
       </Text>
+      {(order.credit ?? 0) > 0 && (
+        <Text style={row}>
+          {labels.credit}: {chf(order.credit ?? 0, locale)}
+        </Text>
+      )}
       {order.refunded > 0 && (
         <Text style={strong}>
           {labels.refundedTotal}: {chf(order.refunded, locale)}
@@ -334,6 +343,7 @@ function orderConfirmation({ locale, settings, data }: TemplateContext): Compose
             shipping: t("orderShipping"),
             free: t("orderFree"),
             total: t("orderTotal"),
+            credit: t("orderCredit"),
             refundedTotal: t("orderRefundedTotal"),
           }}
         />
@@ -400,7 +410,8 @@ function orderNewAdmin({ settings, data }: TemplateContext): ComposedEmail {
             packaging: "Packaging",
             shipping: "Envío",
             free: "gratis",
-            total: "Total cobrado",
+            total: "Total",
+            credit: "De ello, con saldo a favor",
             refundedTotal: "Reembolsado",
           }}
         />
@@ -513,6 +524,57 @@ function orderDelivered({ locale, settings, data }: TemplateContext): ComposedEm
         <Text style={paragraph}>{intro}</Text>
         <Text style={paragraph}>{t("deliveredOpinion")}</Text>
         <Text style={paragraph}>{t("deliveredThanks", { store: settings.storeName })}</Text>
+        <MyOrdersLink
+          url={webUrl(data.myOrdersUrl) ?? undefined}
+          label={t("myOrdersLink")}
+          hint={t("myOrdersHint")}
+        />
+      </EmailLayout>
+    ),
+  };
+}
+
+/** F-043 CA-5 (plan D-7): money given back, how much, for what and when it arrives. */
+function refundEmail({ locale, settings, data }: TemplateContext): ComposedEmail {
+  const t = translator(locale);
+  const number = typeof data.number === "string" ? data.number : "";
+  const amount = chf(typeof data.amount === "number" ? data.amount : 0, locale);
+  const lines = (Array.isArray(data.lines) ? data.lines : []).flatMap((raw: unknown) => {
+    if (typeof raw !== "object" || raw === null) return [];
+    const { name, quantity } = raw as Record<string, unknown>;
+    return typeof name === "string" && name && typeof quantity === "number"
+      ? [{ name, quantity }]
+      : [];
+  });
+  const subject = t("refundSubject", { amount, number });
+  const intro = t("refundIntro", { amount, number });
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang={locale}
+        title={subject}
+        preview={intro}
+        texts={layoutTexts(locale, settings)}
+        address={settings.impressumAddress}
+      >
+        <Heading as="h1" style={heading}>
+          {t("refundHeading")}
+        </Heading>
+        <Text style={paragraph}>{intro}</Text>
+        {data.whole === true && <Text style={paragraph}>{t("refundWhole")}</Text>}
+        {lines.length > 0 && (
+          <>
+            <Text style={strong}>{t("refundLines")}</Text>
+            {lines.map((line, index) => (
+              <Text key={index} style={row}>
+                {line.quantity} × {line.name}
+              </Text>
+            ))}
+          </>
+        )}
+        <Text style={{ ...paragraph, marginTop: "16px" }}>{t("refundTiming")}</Text>
+        <Text style={paragraph}>{t("refundQuestions")}</Text>
         <MyOrdersLink
           url={webUrl(data.myOrdersUrl) ?? undefined}
           label={t("myOrdersLink")}
@@ -692,6 +754,106 @@ function restockEmail({ locale, settings, data }: TemplateContext): ComposedEmai
   };
 }
 
+interface DigestRow {
+  product: string;
+  sku: string;
+  lot?: string;
+  units: number;
+  expiresAt?: string;
+}
+
+function digestRows(value: unknown): DigestRow[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: Record<string, unknown>) =>
+    item && typeof item === "object"
+      ? [
+          {
+            product: str(item.product),
+            sku: str(item.sku),
+            lot: typeof item.lot === "string" ? item.lot : undefined,
+            units: typeof item.units === "number" ? item.units : 0,
+            expiresAt: typeof item.expiresAt === "string" ? item.expiresAt : undefined,
+          },
+        ]
+      : [],
+  );
+}
+
+/** `YYYY-MM-DD` as a Spanish date, read as a calendar day (no time zone shift). */
+const esDay = (day: string | undefined) =>
+  day
+    ? new Date(`${day}T12:00:00Z`).toLocaleDateString("es-CH", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      })
+    : "";
+
+/**
+ * F-014 CA-5, CA-6, D-8: the daily stock digest, in Spanish like the panel: lots moved to
+ * «Ofertas» today, lots expiring soon and variants that just fell to the low-stock threshold.
+ */
+function stockDigest({ settings, data }: TemplateContext): ComposedEmail {
+  const offered = digestRows(data.offered);
+  const expiring = digestRows(data.expiring);
+  const lowStock = digestRows(data.lowStock);
+  const day = esDay(str(data.day));
+  const subject = `Resumen de stock del ${day}`;
+  const adminUrl = webUrl(data.adminUrl);
+  const section = (title: string, rows: DigestRow[], line: (r: DigestRow) => string) =>
+    rows.length > 0 && (
+      <>
+        <Text style={{ ...strong, marginTop: "20px" }}>
+          {title} ({rows.length})
+        </Text>
+        {rows.map((r, index) => (
+          <Text key={index} style={row}>
+            {line(r)}
+          </Text>
+        ))}
+      </>
+    );
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang="es"
+        title={subject}
+        preview={`${offered.length} a Ofertas · ${expiring.length} caducan pronto · ${lowStock.length} con stock bajo`}
+        texts={{
+          brand: "Sijôu",
+          footerWhy: `Recibes este email porque eres la dirección de avisos de ${settings.storeName}.`,
+          footerContact: "Los lotes están en el panel, en la ficha de cada variante.",
+        }}
+        address={null}
+      >
+        <Heading as="h1" style={heading}>
+          Resumen de stock
+        </Heading>
+        {section(
+          "Han pasado hoy a Ofertas",
+          offered,
+          (r) =>
+            `${r.product} · ${r.sku} · lote ${r.lot}: ${r.units} uds., caduca el ${esDay(r.expiresAt)}`,
+        )}
+        {section(
+          `Caducan en los próximos ${typeof data.warningDays === "number" ? data.warningDays : 30} días`,
+          expiring,
+          (r) =>
+            `${r.product} · ${r.sku} · lote ${r.lot}: ${r.units} uds., caduca el ${esDay(r.expiresAt)}`,
+        )}
+        {section("Stock bajo", lowStock, (r) => `${r.product} · ${r.sku}: quedan ${r.units} uds.`)}
+        {adminUrl && (
+          <Button href={adminUrl} style={{ ...button, marginTop: "24px" }}>
+            Abrir el panel
+          </Button>
+        )}
+      </EmailLayout>
+    ),
+  };
+}
+
 export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => ComposedEmail> = {
   test: testEmail,
   "admin-password-reset": adminPasswordReset,
@@ -705,4 +867,6 @@ export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => Compose
   "account-reset": (context) => accountEmail("Reset", context),
   "account-exists": (context) => accountEmail("Exists", context),
   restock: restockEmail,
+  "stock-digest": stockDigest,
+  refund: refundEmail,
 };
