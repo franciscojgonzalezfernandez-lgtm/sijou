@@ -16,6 +16,7 @@ import {
   type SessionsApi,
 } from "./checkout";
 import { startCheckout } from "./checkout-actions";
+import { addMovement, availableCredit } from "./credit";
 import { sell } from "./packs";
 import { receiveLot } from "./stock";
 
@@ -36,11 +37,18 @@ const stripe = vi.hoisted(() => {
     params: Record<string, unknown>;
   }
   const sessions = new Map<string, Fake>();
+  const coupons = new Map<string, { amount_off: number; max_redemptions: number }>();
   const state = { created: 0, skew: 0 };
+  const createCoupon = (params: { amount_off: number; max_redemptions: number }) => {
+    const id = `co_fake${coupons.size + 1}`;
+    coupons.set(id, params);
+    return Promise.resolve({ id });
+  };
   const api = {
     create: (params: {
       line_items: { quantity: number; price_data: { unit_amount: number } }[];
-      shipping_options: { shipping_rate_data: { fixed_amount: { amount: number } } }[];
+      shipping_options?: { shipping_rate_data: { fixed_amount: { amount: number } } }[];
+      discounts?: { coupon: string }[];
       metadata: Record<string, string>;
       expires_at: number;
     }) => {
@@ -50,13 +58,17 @@ const stripe = vi.hoisted(() => {
         (sum, item) => sum + item.quantity * item.price_data.unit_amount,
         0,
       );
-      const shipping = params.shipping_options[0]?.shipping_rate_data.fixed_amount.amount ?? 0;
+      const shipping = params.shipping_options?.[0]?.shipping_rate_data.fixed_amount.amount ?? 0;
+      const discount = (params.discounts ?? []).reduce(
+        (sum, { coupon }) => sum + (coupons.get(coupon)?.amount_off ?? 0),
+        0,
+      );
       const session: Fake = {
         id,
         status: "open",
         payment_status: "unpaid",
         client_secret: `${id}_secret`,
-        amount_total: goods + shipping + state.skew,
+        amount_total: Math.max(0, goods + shipping - discount) + state.skew,
         expires_at: params.expires_at,
         metadata: params.metadata,
         params,
@@ -68,8 +80,14 @@ const stripe = vi.hoisted(() => {
       const session = sessions.get(id);
       return session ? Promise.resolve(session) : Promise.reject(new Error("No such session"));
     },
+    expire: (id: string) => {
+      const session = sessions.get(id);
+      if (!session || session.status !== "open") return Promise.reject(new Error("Not open"));
+      session.status = "expired";
+      return Promise.resolve(session);
+    },
   };
-  return { sessions, state, api };
+  return { sessions, coupons, state, api, createCoupon };
 });
 
 class Redirected extends Error {
@@ -107,7 +125,19 @@ vi.mock("next/headers", () => ({
 vi.mock("./stripe", () => ({
   paymentsEnabled: () => true,
   paymentsMode: () => "test",
-  stripeClient: () => ({ checkout: { sessions: stripe.api } }),
+  stripeClient: () => ({
+    checkout: { sessions: stripe.api },
+    coupons: { create: stripe.createCoupon },
+  }),
+}));
+/** F-045: who is signed in; null = a guest. */
+const signedIn = vi.hoisted(() => ({ email: null as string | null }));
+vi.mock("./auth/customer", async (original) => ({
+  ...(await original<typeof import("./auth/customer")>()),
+  currentCustomer: () =>
+    Promise.resolve(
+      signedIn.email ? { id: "u1", name: "Ana", email: signedIn.email, locale: "es" } : null,
+    ),
 }));
 
 /** F-032 against a real, migrated Postgres, with Stripe replaced by a double in memory. */
@@ -197,6 +227,8 @@ describe.runIf(url)("checkout in Postgres (F-032)", () => {
   beforeEach(() => {
     jar.clear();
     stripe.sessions.clear();
+    stripe.coupons.clear();
+    signedIn.email = null;
     stripe.state.created = 0;
     stripe.state.skew = 0;
   });
@@ -352,6 +384,90 @@ describe.runIf(url)("checkout in Postgres (F-032)", () => {
 
   it("an empty cart goes back to the cart without a notice", async () => {
     expect(await pay()).toBe("/es/cart");
+  });
+
+  describe("F-045 phase 2: store credit", () => {
+    let email: string;
+    let k = 0;
+    const credit = (amount: number) =>
+      payload.db.drizzle.transaction((tx) =>
+        addMovement(tx, { email, amount, reason: "manual", comment: "test", author: "test" }),
+      );
+    const holds = async () =>
+      (
+        await payload.db.drizzle.execute<{ session_id: string; amount: number }>(
+          sql`SELECT session_id, amount FROM credit_holds WHERE email = ${email} ORDER BY session_id`,
+        )
+      ).rows.map((row) => [row.session_id, Number(row.amount)]);
+    const total = 2 * 2490 + 950 + 690 + 850;
+
+    beforeEach(() => {
+      email = `${tag}-${k++}@example.test`;
+      signedIn.email = email;
+    });
+
+    it("CA-4: applies the credit as a one-use coupon and holds it while the session is open", async () => {
+      await credit(3000);
+      await fill();
+      expect(await pay({ credit: "1" })).toBe("/es/checkout");
+      const session = stripe.sessions.get("cs_test_fake1")!;
+      expect(session.amount_total).toBe(total - 3000);
+      expect(session.metadata).toMatchObject({ credit: "3000", credit_email: email });
+      expect(session.params).toMatchObject({
+        discounts: [{ coupon: "co_fake1" }],
+        customer_email: email,
+      });
+      expect(stripe.coupons.get("co_fake1")).toMatchObject({
+        amount_off: 3000,
+        max_redemptions: 1,
+      });
+      expect(await holds()).toEqual([["cs_test_fake1", 3000]]);
+      // Held, so neither another checkout nor the panel can spend it.
+      expect(await availableCredit(payload, email)).toBe(0);
+      expect(await availableCredit(payload, email, "cs_test_fake1")).toBe(3000);
+      await expect(credit(-100)).rejects.toThrow(/reservados en un pago abierto/);
+
+      // D-5: the same cart and the same credit reuse the session.
+      expect(await pay({ credit: "1" })).toBe("/es/checkout");
+      expect(stripe.state.created).toBe(1);
+    });
+
+    it("CA-4: unticked, the card pays everything and the old session gives its credit back", async () => {
+      await credit(3000);
+      await fill();
+      await pay({ credit: "1" });
+      expect(await pay()).toBe("/es/checkout");
+      expect(stripe.state.created).toBe(2);
+      expect(stripe.sessions.get("cs_test_fake2")!.amount_total).toBe(total);
+      expect(stripe.sessions.get("cs_test_fake1")!.status).toBe("expired");
+      expect(await holds()).toEqual([]);
+    });
+
+    it("CA-7: credit that covers the order makes it free; Stripe only takes the address", async () => {
+      await credit(10_000);
+      await fill();
+      await pay({ credit: "1" });
+      const session = stripe.sessions.get("cs_test_fake1")!;
+      expect(session.amount_total).toBe(0);
+      expect(session.metadata.credit).toBe(String(total));
+      expect(await holds()).toEqual([["cs_test_fake1", total]]);
+    });
+
+    it("leaves Stripe at least 0.50 CHF to charge", async () => {
+      await credit(total - 20);
+      await fill();
+      await pay({ credit: "1" });
+      expect(stripe.sessions.get("cs_test_fake1")!.amount_total).toBe(50);
+    });
+
+    it("a guest never uses credit, whatever the form says", async () => {
+      await credit(3000);
+      signedIn.email = null;
+      await fill();
+      await pay({ credit: "1" });
+      expect(stripe.sessions.get("cs_test_fake1")!.amount_total).toBe(total);
+      expect(stripe.coupons.size).toBe(0);
+    });
   });
 
   it("CA-7: the summary of a session, and nothing for one that is not ours", async () => {

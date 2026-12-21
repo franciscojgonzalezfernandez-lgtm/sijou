@@ -24,7 +24,10 @@ import { emailImage } from "@/domain/products/images";
 import { resolveSettings } from "@/domain/settings/settings";
 import type { OrderEmailData } from "@/emails/templates";
 
+import { splitRefund } from "@/domain/credit/credit";
+
 import { siteOrigin } from "./checkout";
+import { addMovement, consumeCredit, extendHold, releaseHold } from "./credit";
 import { currentTermsVersion } from "./pages";
 import { enqueueEmail } from "./email/outbox";
 import { reportAlert } from "./observability";
@@ -143,12 +146,12 @@ async function insertOrder(
   const { rows } = await tx.execute<{ id: number }>(sql`
     INSERT INTO orders
       (number, status, email, locale, subtotal, discount, packaging_amount, shipping, total,
-       refunded, refund_status, currency, shipping_name, address_line1, address_line2,
+       credit, refunded, refund_status, currency, shipping_name, address_line1, address_line2,
        postal_code, city, state, country, phone, company, vat_id, shipping_zone,
        stripe_session_id, stripe_payment_intent_id, access_token, terms_version, updated_at, created_at)
     VALUES
       (${number}, 'paid', ${draft.email}, ${draft.locale}, ${draft.subtotal}, ${draft.discount},
-       ${draft.packagingAmount}, ${draft.shipping}, ${draft.total}, 0, 'none', 'CHF',
+       ${draft.packagingAmount}, ${draft.shipping}, ${draft.total}, ${draft.credit}, 0, 'none', 'CHF',
        ${draft.shippingName}, ${a.line1}, ${a.line2}, ${a.postalCode}, ${a.city}, ${a.state},
        ${a.country}, ${draft.phone}, ${draft.company}, ${draft.vatId}, ${draft.shippingZone},
        ${draft.sessionId}, ${draft.paymentIntentId}, ${accessToken}, ${termsVersion}, now(), now())
@@ -283,6 +286,7 @@ function emailData(
     packaging: draft.packagingAmount,
     shipping: draft.shipping,
     total: draft.total,
+    credit: draft.credit,
     refunded: allocation.refund,
     shippingName: draft.shippingName,
     address: [a.line1, a.line2, `${a.postalCode} ${a.city}`, a.state, a.country].filter(
@@ -392,25 +396,34 @@ async function notePaymentMethod(
   }
 }
 
+/** F-045 CA-10: what goes back to the card and what goes back as credit, card first. */
+const shortageSplit = (refund: number, total: number, credit: number) =>
+  splitRefund(refund, { money: total - credit, credit }, { money: 0, credit: 0 });
+
 /** A refund that was cut short (the process died after the commit) is finished on Stripe's retry. */
 async function finishPendingRefund(payload: Payload, stripe: StripeApi, sessionId: string) {
   const { rows } = await payload.db.drizzle.execute<{
     id: number;
     number: string;
     refunded: number;
+    total: number;
+    credit: number;
     stripe_payment_intent_id: string | null;
   }>(sql`
-    SELECT id, number, refunded, stripe_payment_intent_id FROM orders
+    SELECT id, number, refunded, total, credit, stripe_payment_intent_id FROM orders
     WHERE stripe_session_id = ${sessionId} AND refund_status = 'pending'`);
   const order = rows[0];
   if (!order) return;
   await refundShortage(payload, stripe, {
     orderId: Number(order.id),
     number: order.number,
-    amount: Number(order.refunded),
+    amount: shortageSplit(Number(order.refunded), Number(order.total), Number(order.credit)).money,
     paymentIntentId: order.stripe_payment_intent_id,
   });
 }
+
+/** F-045 D-8: SEPA and other delayed methods take up to two weeks. */
+const HOLD_PENDING_MS = 14 * 24 * 60 * 60 * 1000;
 
 /**
  * CA-2…CA-8: handles one verified Stripe event. Throws when the order could not be written, so
@@ -427,10 +440,20 @@ export async function handleStripeEvent(
   // One Stripe account may serve several environments: each only handles its own sessions.
   if (ref.metadata?.site !== siteOrigin()) return { result: "ignored" };
   const action = eventAction({ type: event.type, paymentStatus: ref.payment_status });
-  if (action === "ignore") return { result: "ignored" };
+  if (action === "ignore") {
+    // F-045 D-8: a delayed payment method keeps its credit held while the money is on its way.
+    if (event.type === "checkout.session.completed" && ref.payment_status === "unpaid") {
+      await extendHold(payload.db.drizzle, ref.id, new Date(now.getTime() + HOLD_PENDING_MS));
+    }
+    return { result: "ignored" };
+  }
   if (action === "failed") {
-    // Plan D-7: the order only exists once paid, so there is nothing to cancel.
-    const isNew = await payload.db.drizzle.transaction((tx) => recordEvent(tx, event));
+    // Plan D-7: the order only exists once paid, so there is nothing to cancel. F-045 CA-5: the
+    // credit it held is free again.
+    const isNew = await payload.db.drizzle.transaction(async (tx) => {
+      await releaseHold(tx, ref.id);
+      return recordEvent(tx, event);
+    });
     if (isNew) console.info(`[orders] delayed payment failed for session ${ref.id}`);
     return { result: isNew ? "payment-failed" : "duplicate" };
   }
@@ -466,9 +489,32 @@ export async function handleStripeEvent(
     const orderId = await insertOrder(tx, draft, number, accessToken, termsVersion);
     const { sold, productIds } = await sellLines(payload, tx, draft, orderId);
     const allocation = allocate(draft, sold);
+    // F-045 CA-5: the credit is used in the order's transaction.
+    const creditTaken =
+      draft.credit > 0 && draft.creditEmail
+        ? await consumeCredit(tx, {
+            sessionId: draft.sessionId,
+            email: draft.creditEmail,
+            amount: draft.credit,
+            orderId,
+            at: now,
+          })
+        : 0;
+    // F-045 CA-10: what ran out goes back to the card first; the rest, as credit, right now.
+    const back = shortageSplit(allocation.refund, draft.total, draft.credit);
+    if (back.credit > 0 && draft.creditEmail) {
+      await addMovement(tx, {
+        email: draft.creditEmail,
+        amount: back.credit,
+        reason: "purchaseReturn",
+        orderId,
+        author: "Sistema",
+        at: now,
+      });
+    }
     await tx.execute(sql`
       UPDATE orders SET status = ${allocation.status}, refunded = ${allocation.refund},
-        refund_status = ${allocation.refund > 0 ? "pending" : "none"}
+        refund_status = ${back.money > 0 ? "pending" : allocation.refund > 0 ? "done" : "none"}
       WHERE id = ${orderId}`);
     const photos = await insertLines(tx, orderId, allocation.lines);
     // F-040 CA-3: the history starts with the payment, made by nobody in the panel.
@@ -483,7 +529,7 @@ export async function handleStripeEvent(
         adminUrl: `${siteOrigin()}/admin/collections/orders/${orderId}`,
       }),
     );
-    return { orderId, number, allocation, productIds };
+    return { orderId, number, allocation, productIds, creditTaken, refundMoney: back.money };
   });
 
   if (!done) {
@@ -492,11 +538,18 @@ export async function handleStripeEvent(
   }
   for (const id of done.productIds) expireProductStock(id);
   await notePaymentMethod(payload, stripe, done.orderId, draft.paymentIntentId);
-  if (done.allocation.refund > 0) {
+  if (done.creditTaken < draft.credit) {
+    reportAlert("stripe-webhook", `Order ${done.number} used less credit than it was given`, {
+      order: done.number,
+      credit: draft.credit,
+      taken: done.creditTaken,
+    });
+  }
+  if (done.refundMoney > 0) {
     await refundShortage(payload, stripe, {
       orderId: done.orderId,
       number: done.number,
-      amount: done.allocation.refund,
+      amount: done.refundMoney,
       paymentIntentId: draft.paymentIntentId,
     });
   }

@@ -10,6 +10,7 @@ import { captureError } from "@/lib/observability";
 
 import { writeCart, type CartView } from "./cart";
 import {
+  abandonSession,
   createCheckoutSession,
   prepareCheckout,
   readCheckoutCookie,
@@ -44,13 +45,16 @@ export async function startCheckout(formData: FormData): Promise<void> {
   const cartPath = getPathname({ locale, href: "/cart" });
   if (!paymentsEnabled()) redirect(cartPath);
 
-  let { view, problems, input } = await prepareCheckout(locale);
+  const opened = await readCheckoutCookie();
+  // F-045 CA-4: the box is only there for a signed-in customer with credit, ticked by default.
+  const credit = { wanted: formData.get("credit") === "1", openSession: opened ?? null };
+  let { view, problems, input } = await prepareCheckout(locale, Date.now(), credit);
   if (!input && formData.get("seen") === "1" && !problems.includes("empty")) {
     await writeCart(corrected(view));
     // Only prices and quantities are accepted for the customer. A country or a packaging that
     // is no longer offered has to be chosen again, on the cart.
     if (problems.every((problem) => problem === "lines")) {
-      ({ view, problems, input } = await prepareCheckout(locale));
+      ({ view, problems, input } = await prepareCheckout(locale, Date.now(), credit));
     }
   }
   if (!input) {
@@ -60,9 +64,16 @@ export async function startCheckout(formData: FormData): Promise<void> {
   let sessionId: string;
   try {
     const open =
-      (await reusableSession(await readCheckoutCookie(), input.fingerprint)) ??
-      (await createCheckoutSession(input));
+      (await reusableSession(
+        opened,
+        input.fingerprint,
+        undefined,
+        undefined,
+        input.credit?.amount ?? 0,
+      )) ?? (await createCheckoutSession(input));
     sessionId = open.id;
+    // F-045 D-8: the session this browser leaves gives back the credit it held.
+    await abandonSession(opened, sessionId);
   } catch (error) {
     captureError(error, { feature: "checkout" });
     redirect(`${cartPath}?payment=unavailable`);

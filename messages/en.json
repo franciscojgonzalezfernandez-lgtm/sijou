@@ -350,6 +350,8 @@
     "noticeCancelLabel": "Cancel the notice for {name}"
   },
   "Cart": {
+    "useCredit": "Use my store credit ({amount} available)",
+    "creditHint": "It is taken off at payment. Whatever it does not cover is paid by card or another method.",
     "metaTitle": "Cart",
     "title": "Cart",
     "empty": "Your cart is empty.",
@@ -405,6 +407,8 @@
     "paymentUnavailable": "We can't start the payment right now. Please try again in a few minutes."
   },
   "Checkout": {
+    "credit": "Store credit",
+    "creditLine": "Store credit",
     "metaTitle": "Checkout",
     "title": "Checkout",
     "backToCart": "Back to cart",
@@ -508,6 +512,7 @@
     "orderShipping": "Shipping",
     "orderFree": "free",
     "orderTotal": "Total paid",
+    "orderCredit": "Of which with store credit",
     "orderRefundedTotal": "Refunded",
     "orderShipTo": "Shipping address",
     "orderCancelledSubject": "Your order {number} could not be completed",

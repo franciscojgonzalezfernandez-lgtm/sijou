@@ -308,10 +308,30 @@ describe("orderDraft (CA-3, plan D-1)", () => {
       "a line discounted by Stripe",
       {
         line_items: {
-          data: [{ ...item({ kind: "product", variant: "7" }, 800, 1), amount_total: 700 }],
+          data: [
+            {
+              ...item({ kind: "product", variant: "7" }, 800, 1),
+              amount_total: 700,
+              amount_discount: 100,
+            },
+          ],
         },
       },
       "Stripe discount",
+    ],
+    [
+      "a line whose amount is not its price",
+      {
+        line_items: {
+          data: [{ ...item({ kind: "product", variant: "7" }, 800, 1), amount_total: 700 }],
+        },
+      },
+      "does not add up",
+    ],
+    [
+      "credit without its email",
+      { metadata: { ...session().metadata, credit: "500" } },
+      "credit without its email",
     ],
     [
       "only a packaging",
@@ -321,6 +341,79 @@ describe("orderDraft (CA-3, plan D-1)", () => {
     ["lines that do not add up", { amount_total: 9999 }, "do not add up"],
   ])("refuses %s", (_name, over, reason) => {
     expect(reasonOf(over)).toContain(reason);
+  });
+});
+
+describe("orderDraft with store credit (F-045 CA-5, D-9)", () => {
+  const withCredit = (
+    credit: number,
+    lines: NonNullable<PaidSession["line_items"]>["data"],
+    amountTotal: number,
+  ) =>
+    orderDraft(
+      session({
+        amount_total: amountTotal,
+        metadata: {
+          ...session().metadata,
+          credit: String(credit),
+          credit_email: "Ana@Example.com",
+        },
+        total_details: { amount_shipping: 0 },
+        line_items: { data: lines },
+      }),
+      SITE,
+    );
+
+  it("takes the credit coupon off the lines and reads the shipping from its line", () => {
+    const result = withCredit(
+      1000,
+      [
+        {
+          ...item({ kind: "product", variant: "7", original: "1000" }, 800, 2),
+          amount_total: 800,
+          amount_discount: 800,
+        },
+        { ...item({ kind: "shipping" }, 790, 1, "Suiza"), amount_total: 590, amount_discount: 200 },
+      ],
+      1390,
+    );
+    expect(result.ok && result.draft).toMatchObject({
+      total: 2390,
+      credit: 1000,
+      creditEmail: "ana@example.com",
+      shipping: 790,
+      lines: [{ kind: "product", variantId: 7, quantity: 2, unitPrice: 800 }],
+    });
+  });
+
+  it("CA-7: an order the credit covers entirely", () => {
+    const result = withCredit(
+      1600,
+      [
+        {
+          ...item({ kind: "product", variant: "7" }, 800, 2),
+          amount_total: 0,
+          amount_discount: 1600,
+        },
+      ],
+      0,
+    );
+    expect(result.ok && result.draft).toMatchObject({ total: 1600, credit: 1600 });
+  });
+
+  it("refuses a discount that is not exactly the credit", () => {
+    const result = withCredit(
+      500,
+      [
+        {
+          ...item({ kind: "product", variant: "7" }, 800, 2),
+          amount_total: 1200,
+          amount_discount: 400,
+        },
+      ],
+      1200,
+    );
+    expect(result).toEqual({ ok: false, reason: "a line with a Stripe discount" });
   });
 });
 

@@ -214,13 +214,21 @@ export const Orders: CollectionConfig = {
       fields: [
         money("shipping", "Envío"),
         {
-          ...money("total", "Total cobrado"),
+          ...money("total", "Total"),
           admin: {
-            description: "En céntimos (Rappen).",
+            description:
+              "En céntimos (Rappen). Lo cobrado por Stripe es el total menos el saldo a favor.",
             components: { Cell: "/components/admin/MoneyCell#MoneyCell" },
           },
         } as Field,
         money("refunded", "Reembolsado por falta de stock"),
+      ],
+    },
+    {
+      type: "row",
+      fields: [
+        // F-045 CA-5: the part of the total paid with store credit.
+        money("credit", "Pagado con saldo a favor"),
       ],
     },
     {

@@ -14,6 +14,7 @@ import {
   type CheckoutEvent,
   type StripeApi,
 } from "./orders";
+import { addMovement, creditBalance, holdCredit } from "./credit";
 import { receiveLot } from "./stock";
 
 vi.mock("server-only", () => ({}));
@@ -113,7 +114,9 @@ function paid(lines: Line[], over: Partial<PaidSession> = {}) {
   return { session, items, total };
 }
 
-type Paid = ReturnType<typeof paid>;
+type Paid = Omit<ReturnType<typeof paid>, "items"> & {
+  items: NonNullable<PaidSession["line_items"]>["data"];
+};
 
 function stripeFor(...sessions: Paid[]) {
   const refunds: { amount: number; payment_intent: string; key: string }[] = [];
@@ -137,6 +140,39 @@ function stripeFor(...sessions: Paid[]) {
     },
   };
   return { api, refunds, state };
+}
+
+/**
+ * F-045 D-9: the same session paid partly with credit, as F-032 creates it then: the shipping is
+ * a line and the one-use coupon is spread over the lines.
+ */
+function withCredit(entry: Paid, credit: number, email: string): Paid {
+  const shipping = entry.session.total_details?.amount_shipping ?? 0;
+  const items = [
+    ...entry.items,
+    {
+      description: "Schweiz",
+      quantity: 1,
+      amount_total: shipping,
+      price: { unit_amount: shipping, product: { metadata: { kind: "shipping" } } },
+    },
+  ];
+  let left = credit;
+  const discounted = items.map((item) => {
+    const amount = item.amount_total ?? 0;
+    const off = Math.min(left, amount);
+    left -= off;
+    return { ...item, amount_discount: off, amount_total: amount - off };
+  });
+  entry.session.metadata = {
+    ...entry.session.metadata,
+    credit: String(credit),
+    credit_email: email,
+  };
+  entry.session.total_details = { amount_shipping: 0 };
+  entry.session.amount_total = entry.total - credit;
+  if (entry.session.amount_total === 0) entry.session.payment_intent = null;
+  return { ...entry, items: discounted };
 }
 
 const eventOf = (entry: Paid, type = "checkout.session.completed"): CheckoutEvent => ({
@@ -452,6 +488,138 @@ describe.runIf(url)("orders from Stripe events in Postgres (F-033)", () => {
     ).toBe("ignored");
     expect(await orderRow(entry.session.id)).toBeNull();
     expect(await stockOf(soap.id)).toBe(5);
+  });
+
+  describe("F-045 phase 2: store credit", () => {
+    let k = 0;
+    const customer = () => `${tag}-credit-${k++}@example.test`;
+    const give = (email: string, amount: number) =>
+      payload.db.drizzle.transaction((tx) =>
+        addMovement(tx, { email, amount, reason: "manual", comment: "test", author: "test" }),
+      );
+    const hold = (sessionId: string, email: string, amount: number) =>
+      holdCredit(payload, {
+        sessionId,
+        email,
+        amount,
+        expiresAt: new Date(Date.now() + 60 * 60_000),
+      });
+    const movementsOf = async (email: string) =>
+      (
+        await payload.db.drizzle.execute<{ amount: number; reason: string; order_id: number }>(
+          sql`SELECT amount, reason, order_id FROM credit_movements WHERE email = ${email}
+              ORDER BY id`,
+        )
+      ).rows.map((row) => [Number(row.amount), row.reason, row.order_id && Number(row.order_id)]);
+    const holdOf = async (sessionId: string) =>
+      (
+        await payload.db.drizzle.execute<{ expires_at: Date }>(
+          sql`SELECT expires_at FROM credit_holds WHERE session_id = ${sessionId}`,
+        )
+      ).rows[0] ?? null;
+
+    it("CA-5: the order uses the credit in its own transaction and the hold goes", async () => {
+      const email = customer();
+      await give(email, 1500);
+      const soap = await stocked(5);
+      const entry = withCredit(paid([{ variant: soap.id, unit: 800, quantity: 2 }]), 1000, email);
+      await hold(entry.session.id, email, 1000);
+      const stripe = stripeFor(entry);
+      expect((await handleStripeEvent(payload, eventOf(entry), stripe.api)).result).toBe("created");
+      const order = await orderRow(entry.session.id);
+      expect(Number(order?.total)).toBe(1600 + 790);
+      expect(Number(order?.credit)).toBe(1000);
+      expect(Number(order?.shipping)).toBe(790);
+      expect(await movementsOf(email)).toEqual([
+        [1500, "manual", null],
+        [-1000, "purchase", Number(order?.id)],
+      ]);
+      expect(await creditBalance(payload, email)).toBe(500);
+      expect(await holdOf(entry.session.id)).toBeNull();
+      // The same event again uses nothing more.
+      expect((await handleStripeEvent(payload, eventOf(entry), stripe.api)).result).toBe(
+        "duplicate",
+      );
+      expect(await creditBalance(payload, email)).toBe(500);
+    });
+
+    it("CA-7, CA-10: a free order with nothing in stock gives the credit back, not money", async () => {
+      const email = customer();
+      const gone = await stocked(0);
+      const entry = paid([{ variant: gone.id, unit: 800, quantity: 1 }]);
+      await give(email, entry.total);
+      const free = withCredit(entry, entry.total, email);
+      await hold(free.session.id, email, free.total);
+      const stripe = stripeFor(free);
+      const outcome = await handleStripeEvent(payload, eventOf(free), stripe.api);
+      expect(outcome).toMatchObject({ result: "created", status: "cancelled" });
+      expect(await orderRow(free.session.id)).toMatchObject({ refund_status: "done" });
+      expect(stripe.refunds).toEqual([]);
+      expect(await creditBalance(payload, email)).toBe(entry.total);
+      expect((await movementsOf(email)).map(([, reason]) => reason)).toEqual([
+        "manual",
+        "purchase",
+        "purchaseReturn",
+      ]);
+    });
+
+    it("CA-10: what ran out goes back to the card first, the rest as credit", async () => {
+      const email = customer();
+      await give(email, 1500);
+      const gone = await stocked(0);
+      const kept = await stocked(2);
+      // 800 + 500 + 790 shipping = 2090; 1500 with credit, 590 by card.
+      const entry = withCredit(
+        paid([
+          { variant: gone.id, unit: 800, quantity: 1 },
+          { variant: kept.id, unit: 500, quantity: 1 },
+        ]),
+        1500,
+        email,
+      );
+      await hold(entry.session.id, email, 1500);
+      const stripe = stripeFor(entry);
+      await handleStripeEvent(payload, eventOf(entry), stripe.api);
+      expect(stripe.refunds.map((refund) => refund.amount)).toEqual([590]);
+      expect(await creditBalance(payload, email)).toBe(800 - 590);
+      const order = await orderRow(entry.session.id);
+      expect(order).toMatchObject({ status: "paid", refund_status: "done" });
+      expect(Number(order?.refunded)).toBe(800);
+    });
+
+    it("D-8: a delayed payment keeps the hold; a failed one frees it and uses nothing", async () => {
+      const email = customer();
+      await give(email, 1000);
+      const soap = await stocked(5);
+      const entry = withCredit(paid([{ variant: soap.id, unit: 800, quantity: 1 }]), 1000, email);
+      entry.session.payment_status = "unpaid";
+      await hold(entry.session.id, email, 1000);
+      const stripe = stripeFor(entry);
+      expect((await handleStripeEvent(payload, eventOf(entry), stripe.api)).result).toBe("ignored");
+      const extended = await holdOf(entry.session.id);
+      expect(new Date(extended!.expires_at).getTime()).toBeGreaterThan(
+        Date.now() + 13 * 24 * 60 * 60_000,
+      );
+      const failed = eventOf(entry, "checkout.session.async_payment_failed");
+      expect((await handleStripeEvent(payload, failed, stripe.api)).result).toBe("payment-failed");
+      expect(await holdOf(entry.session.id)).toBeNull();
+      expect(await creditBalance(payload, email)).toBe(1000);
+    });
+
+    it("D-3: credit spent meanwhile is never taken below 0; the shop is alerted", async () => {
+      const email = customer();
+      await give(email, 300);
+      const soap = await stocked(5);
+      const entry = withCredit(paid([{ variant: soap.id, unit: 800, quantity: 1 }]), 500, email);
+      const stripe = stripeFor(entry);
+      expect((await handleStripeEvent(payload, eventOf(entry), stripe.api)).result).toBe("created");
+      expect(await creditBalance(payload, email)).toBe(0);
+      expect(alerts.reportAlert).toHaveBeenCalledWith(
+        "stripe-webhook",
+        expect.stringContaining("less credit"),
+        expect.objectContaining({ credit: 500, taken: 300 }),
+      );
+    });
   });
 
   it("ignores a session of another environment on the same Stripe account", async () => {

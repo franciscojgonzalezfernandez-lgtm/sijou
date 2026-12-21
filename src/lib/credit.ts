@@ -33,6 +33,17 @@ export interface CreditMovement {
   createdAt: string;
 }
 
+type Db = Pick<Tx, "execute">;
+
+/** Credit held by open Stripe sessions (plan D-8), except `except`'s. */
+async function heldBy(db: Db, email: string, now: Date, except?: string | null): Promise<number> {
+  const { rows } = await db.execute<{ total: string | number | null }>(sql`
+    SELECT sum(amount) AS total FROM credit_holds
+    WHERE email = ${email} AND expires_at > ${now.toISOString()}
+      AND session_id IS DISTINCT FROM ${except ?? null}`);
+  return Number(rows[0]?.total ?? 0);
+}
+
 async function lockedBalance(tx: Tx, email: string): Promise<number> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`credit:${email}`}))`);
   const { rows } = await tx.execute<{ total: string | number | null }>(
@@ -58,11 +69,16 @@ export interface NewMovement {
 export async function addMovement(tx: Tx, movement: NewMovement): Promise<number> {
   const email = creditEmail(movement.email);
   const balance = await lockedBalance(tx, email);
-  if (!keepsPositive(balance, movement.amount)) {
+  // A charge cannot take credit an open checkout is about to use (D-8).
+  const held = movement.amount < 0 ? await heldBy(tx, email, movement.at ?? new Date()) : 0;
+  if (!keepsPositive(balance - held, movement.amount)) {
     throw new CreditError([
       {
         path: "amount",
-        message: `El saldo de ${email} es ${(balance / 100).toFixed(2)} CHF: no puede quedar en negativo.`,
+        message:
+          held > 0
+            ? `El saldo de ${email} es ${(balance / 100).toFixed(2)} CHF, de los que ${(held / 100).toFixed(2)} CHF están reservados en un pago abierto: no puede quedar en negativo.`
+            : `El saldo de ${email} es ${(balance / 100).toFixed(2)} CHF: no puede quedar en negativo.`,
       },
     ]);
   }
@@ -121,4 +137,82 @@ export async function creditOf(
     createdAt: new Date(row.created_at).toISOString(),
   }));
   return { balance: balanceOf(movements), movements };
+}
+
+/* -------------------------------------------------------------------------------------------- */
+/* Phase 2: the checkout (CA-4, CA-5, CA-7, plan D-8)                                            */
+/* -------------------------------------------------------------------------------------------- */
+
+/** CA-4: what the customer can still use: the balance minus what other open payments hold. */
+export async function availableCredit(
+  payload: Payload,
+  email: string,
+  exceptSession: string | null = null,
+  now = new Date(),
+): Promise<number> {
+  const key = creditEmail(email);
+  const [balance, held] = await Promise.all([
+    creditBalance(payload, key),
+    heldBy(payload.db.drizzle, key, now, exceptSession),
+  ]);
+  return Math.max(0, balance - held);
+}
+
+export interface Hold {
+  sessionId: string;
+  email: string;
+  amount: number;
+  expiresAt: Date;
+}
+
+/**
+ * D-8: holds the credit of a Stripe session just opened. False when it is no longer there (spent
+ * by another payment in the meantime): the session must not be paid.
+ */
+export async function holdCredit(payload: Payload, hold: Hold, now = new Date()): Promise<boolean> {
+  const email = creditEmail(hold.email);
+  return payload.db.drizzle.transaction(async (tx) => {
+    const balance = await lockedBalance(tx, email);
+    const held = await heldBy(tx, email, now, hold.sessionId);
+    if (balance - held < hold.amount) return false;
+    await tx.execute(sql`
+      INSERT INTO credit_holds (session_id, email, amount, expires_at)
+      VALUES (${hold.sessionId}, ${email}, ${hold.amount}, ${hold.expiresAt.toISOString()})
+      ON CONFLICT (session_id) DO UPDATE SET amount = excluded.amount, expires_at = excluded.expires_at`);
+    return true;
+  });
+}
+
+/** D-8: a delayed payment method keeps the credit held until the money arrives or fails. */
+export async function extendHold(db: Db, sessionId: string, until: Date): Promise<void> {
+  await db.execute(sql`
+    UPDATE credit_holds SET expires_at = greatest(expires_at, ${until.toISOString()})
+    WHERE session_id = ${sessionId}`);
+}
+
+/** CA-5: a failed or abandoned payment gives its credit back: nothing was used. */
+export async function releaseHold(db: Db, sessionId: string): Promise<void> {
+  await db.execute(sql`DELETE FROM credit_holds WHERE session_id = ${sessionId}`);
+}
+
+/**
+ * CA-5: the purchase uses its credit, in the order's transaction. Returns how much was taken:
+ * less than asked only if the balance went down while the payment was open (an alert, never a
+ * negative balance, plan D-3).
+ */
+export async function consumeCredit(
+  tx: Tx,
+  use: { sessionId: string; email: string; amount: number; orderId: number; at: Date },
+): Promise<number> {
+  const email = creditEmail(use.email);
+  const balance = await lockedBalance(tx, email);
+  await releaseHold(tx, use.sessionId);
+  const taken = Math.max(0, Math.min(use.amount, balance));
+  if (taken > 0) {
+    await tx.execute(sql`
+      INSERT INTO credit_movements (email, amount, reason, order_id, comment, author, created_at)
+      VALUES (${email}, ${-taken}, 'purchase', ${use.orderId}, null, 'Sistema',
+        ${use.at.toISOString()})`);
+  }
+  return taken;
 }

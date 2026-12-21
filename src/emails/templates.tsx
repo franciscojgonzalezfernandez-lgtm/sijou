@@ -140,6 +140,8 @@ export interface OrderEmailData {
   packaging: number;
   shipping: number;
   total: number;
+  /** F-045: Rappen of the total paid with store credit; absent in older emails. */
+  credit?: number;
   refunded: number;
   shippingName: string;
   address: string[];
@@ -170,6 +172,7 @@ function orderData(data: Record<string, unknown>): OrderEmailData {
     packaging: number("packaging"),
     shipping: number("shipping"),
     total: number("total"),
+    credit: number("credit"),
     refunded: number("refunded"),
     shippingName: string("shippingName"),
     address: Array.isArray(data.address) ? data.address.map(String) : [],
@@ -253,6 +256,7 @@ function OrderLines({
     shipping: string;
     free: string;
     total: string;
+    credit: string;
     refundedTotal: string;
   };
 }) {
@@ -283,6 +287,11 @@ function OrderLines({
       <Text style={strong}>
         {labels.total}: {chf(order.total, locale)}
       </Text>
+      {(order.credit ?? 0) > 0 && (
+        <Text style={row}>
+          {labels.credit}: {chf(order.credit ?? 0, locale)}
+        </Text>
+      )}
       {order.refunded > 0 && (
         <Text style={strong}>
           {labels.refundedTotal}: {chf(order.refunded, locale)}
@@ -334,6 +343,7 @@ function orderConfirmation({ locale, settings, data }: TemplateContext): Compose
             shipping: t("orderShipping"),
             free: t("orderFree"),
             total: t("orderTotal"),
+            credit: t("orderCredit"),
             refundedTotal: t("orderRefundedTotal"),
           }}
         />
@@ -400,7 +410,8 @@ function orderNewAdmin({ settings, data }: TemplateContext): ComposedEmail {
             packaging: "Packaging",
             shipping: "Envío",
             free: "gratis",
-            total: "Total cobrado",
+            total: "Total",
+            credit: "De ello, con saldo a favor",
             refundedTotal: "Reembolsado",
           }}
         />

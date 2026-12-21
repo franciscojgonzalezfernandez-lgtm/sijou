@@ -1,6 +1,9 @@
 import "server-only";
 
+import config from "@payload-config";
 import { cookies } from "next/headers";
+import { sql } from "@payloadcms/db-postgres";
+import { getPayload } from "payload";
 import { getTranslations } from "next-intl/server";
 import type Stripe from "stripe";
 
@@ -12,16 +15,20 @@ import {
   type CheckoutProblem,
   checkoutProblems,
   maskEmail,
+  orderTotal,
   returnOutcome,
   SESSION_SECONDS,
   sessionParams,
 } from "@/domain/checkout/checkout";
+import { applyCredit } from "@/domain/credit/credit";
 import { toRappen } from "@/domain/products/price";
 import { serverEnv } from "@/env";
 import { captureError } from "@/lib/observability";
 import type { Locale } from "@/i18n/locales";
 
+import { currentCustomer } from "./auth/customer";
 import { type CartView, cartView } from "./cart";
+import { availableCredit, holdCredit, releaseHold } from "./credit";
 import { stripeClient } from "./stripe";
 
 /** The Stripe session opened for this browser's cart (D-5). `httpOnly`, half an hour. */
@@ -46,11 +53,23 @@ export interface PreparedCheckout {
   input: CheckoutInput | null;
 }
 
+/** F-045 CA-4: whether the customer wants the credit, and the session already open, if any. */
+export interface CreditChoice {
+  wanted: boolean;
+  /** The browser's open session: the credit it holds is still this customer's to use. */
+  openSession: string | null;
+}
+
 /**
  * CA-1: the cart read again in full and without cache (prices, promotions, stock, country,
- * packaging, shipping rules) just before paying.
+ * packaging, shipping rules) just before paying. With `credit`, the signed-in customer's store
+ * credit is applied (F-045 CA-4).
  */
-export async function prepareCheckout(locale: Locale, now = Date.now()): Promise<PreparedCheckout> {
+export async function prepareCheckout(
+  locale: Locale,
+  now = Date.now(),
+  credit: CreditChoice | null = null,
+): Promise<PreparedCheckout> {
   const [view, t] = await Promise.all([
     cartView(locale, { fresh: true }),
     getTranslations({ locale, namespace: "Checkout" }),
@@ -102,20 +121,59 @@ export async function prepareCheckout(locale: Locale, now = Date.now()): Promise
       company: t("fieldCompany"),
       vatId: t("fieldVatId"),
       phone: t("fieldPhone"),
+      credit: t("credit"),
     },
+    credit: credit ? await creditFor(orderTotal(parts), credit, now) : null,
   };
   return { view, problems: [], input };
+}
+
+/** F-045 CA-4: the credit the cart offers to use: 0 for a guest or a customer without credit. */
+export async function cartCredit(): Promise<number> {
+  const customer = await currentCustomer();
+  if (!customer) return 0;
+  const opened = await readCheckoutCookie();
+  return availableCredit(
+    await getPayload({ config }),
+    customer.email,
+    isSessionId(opened) ? opened : null,
+  );
+}
+
+/** F-045 CA-4: the credit a signed-in customer uses on this purchase; null for a guest. */
+async function creditFor(total: number, choice: CreditChoice, now: number) {
+  if (!choice.wanted) return null;
+  const customer = await currentCustomer();
+  if (!customer) return null;
+  const payload = await getPayload({ config });
+  const available = await availableCredit(
+    payload,
+    customer.email,
+    isSessionId(choice.openSession) ? choice.openSession : null,
+    new Date(now),
+  );
+  const { credit } = applyCredit(total, available, true);
+  return credit > 0 ? { email: customer.email.trim().toLowerCase(), amount: credit } : null;
 }
 
 export interface OpenSession {
   id: string;
   clientSecret: string;
+  /** F-045: Rappen of store credit the session takes off. */
+  credit?: number;
 }
 
 /** A session can still be paid: open, ours, for this very cart, and not about to expire. */
-function usable(session: Stripe.Checkout.Session, fingerprint: string, now: number): boolean {
+function usable(
+  session: Stripe.Checkout.Session,
+  fingerprint: string,
+  now: number,
+  credit: number | undefined,
+): boolean {
   return (
     session.status === "open" &&
+    // F-045: «Pagar» asks for the credit it would apply now; the payment page takes what it has.
+    (credit === undefined || Number(session.metadata?.credit ?? 0) === credit) &&
     session.metadata?.cart === fingerprint &&
     session.metadata.site === siteOrigin() &&
     session.client_secret !== null &&
@@ -132,12 +190,17 @@ export async function reusableSession(
   fingerprint: string,
   sessions: SessionsApi = stripeClient().checkout.sessions,
   now = Date.now(),
+  credit?: number,
 ): Promise<OpenSession | null> {
   if (!isSessionId(sessionId)) return null;
   try {
     const session = await sessions.retrieve(sessionId);
-    return usable(session, fingerprint, now) && session.client_secret
-      ? { id: session.id, clientSecret: session.client_secret }
+    return usable(session, fingerprint, now, credit) && session.client_secret
+      ? {
+          id: session.id,
+          clientSecret: session.client_secret,
+          credit: Number(session.metadata?.credit ?? 0),
+        }
       : null;
   } catch (error) {
     // Not reusable is not an error for the customer, but Stripe failing is worth knowing.
@@ -153,15 +216,94 @@ export async function reusableSession(
 export async function createCheckoutSession(
   input: CheckoutInput,
   sessions: SessionsApi = stripeClient().checkout.sessions,
+  credit: CreditStripe = liveCreditStripe(),
 ): Promise<OpenSession> {
-  const session = await sessions.create(sessionParams(input));
+  const coupon = input.credit ? await creditCoupon(input, credit) : undefined;
+  const params = sessionParams(
+    input.credit && coupon ? { ...input, credit: { ...input.credit, coupon } } : input,
+  );
+  const session = await sessions.create(params);
   const expected = chargedTotal(input);
   if (session.amount_total !== expected || !session.client_secret) {
     throw new Error(
       `Stripe session ${session.id} totals ${String(session.amount_total)}, expected ${expected}`,
     );
   }
+  if (input.credit) {
+    // D-8: the credit is held while the session can be paid; spent meanwhile, nobody pays it.
+    const held = await holdCredit(await getPayload({ config }), {
+      sessionId: session.id,
+      email: input.credit.email,
+      amount: input.credit.amount,
+      expiresAt: new Date((input.expiresAt + HOLD_MARGIN_SECONDS) * 1000),
+    });
+    if (!held) {
+      await credit.expireSession(session.id);
+      throw new Error(`Credit of session ${session.id} is no longer available`);
+    }
+  }
   return { id: session.id, clientSecret: session.client_secret };
+}
+
+/** D-8: the hold outlives its session by an hour, for a webhook that arrives late. */
+const HOLD_MARGIN_SECONDS = 60 * 60;
+
+/** F-045: the parts of Stripe the credit needs; tests pass an in-memory one. */
+export interface CreditStripe {
+  createCoupon(params: Stripe.CouponCreateParams, idempotencyKey: string): Promise<{ id: string }>;
+  expireSession(id: string): Promise<unknown>;
+}
+
+export function liveCreditStripe(): CreditStripe {
+  return {
+    createCoupon: (params, idempotencyKey) =>
+      stripeClient().coupons.create(params, { idempotencyKey }),
+    expireSession: (id) => stripeClient().checkout.sessions.expire(id),
+  };
+}
+
+/**
+ * CA-4, D-7: a one-use coupon of exactly the credit, named «Saldo a favor» in the customer's
+ * language, which Stripe shows as a discount line. It cannot be used after its session.
+ */
+async function creditCoupon(input: CheckoutInput, stripe: CreditStripe): Promise<string> {
+  const credit = input.credit!;
+  const coupon = await stripe.createCoupon(
+    {
+      amount_off: credit.amount,
+      currency: "chf",
+      duration: "once",
+      max_redemptions: 1,
+      redeem_by: input.expiresAt + HOLD_MARGIN_SECONDS,
+      name: (input.labels.credit ?? "Store credit").slice(0, 40),
+      metadata: { site: input.site, cart: input.fingerprint },
+    },
+    `credit-${input.fingerprint}-${credit.amount}-${input.expiresAt}`,
+  );
+  return coupon.id;
+}
+
+/**
+ * D-8: a session the browser leaves for another gives its credit back once Stripe says it can
+ * no longer be paid. If Stripe cannot expire it (it was paid meanwhile), the hold stays.
+ */
+export async function abandonSession(
+  sessionId: string | undefined,
+  keep: string,
+  credit: CreditStripe = liveCreditStripe(),
+): Promise<void> {
+  if (!isSessionId(sessionId) || sessionId === keep) return;
+  const payload = await getPayload({ config });
+  const { rows } = await payload.db.drizzle.execute(
+    sql`SELECT 1 FROM credit_holds WHERE session_id = ${sessionId}`,
+  );
+  if (rows.length === 0) return;
+  try {
+    await credit.expireSession(sessionId);
+    await releaseHold(payload.db.drizzle, sessionId);
+  } catch (error) {
+    captureError(error, { feature: "checkout", step: "abandon" });
+  }
 }
 
 export async function readCheckoutCookie(): Promise<string | undefined> {
@@ -196,6 +338,8 @@ export interface CheckoutSummary {
   lines: CheckoutSummaryLine[];
   /** Rappen. */
   shipping: number;
+  /** F-045: store credit taken off; `total` is what Stripe charged. */
+  credit: number;
   total: number;
   email: string | null;
   locale: string | null;
@@ -212,20 +356,33 @@ export async function checkoutSummary(
   if (!isSessionId(sessionId)) return null;
   let session: Stripe.Checkout.Session;
   try {
-    session = await sessions.retrieve(sessionId, { expand: ["line_items"] });
+    session = await sessions.retrieve(sessionId, { expand: ["line_items.data.price.product"] });
   } catch {
     return null;
   }
   // A session of another environment on the same Stripe account is not this shop's.
   if (!session.metadata?.cart || session.metadata.site !== siteOrigin()) return null;
+  // F-045 D-9: with credit the shipping is a line, and the lines show their price before it.
+  const items = session.line_items?.data ?? [];
+  const isShipping = (item: Stripe.LineItem) => {
+    const product = item.price?.product;
+    return (
+      typeof product === "object" && "metadata" in product && product.metadata.kind === "shipping"
+    );
+  };
   return {
     outcome: returnOutcome(session),
-    lines: (session.line_items?.data ?? []).map((item) => ({
-      name: item.description ?? "",
-      quantity: item.quantity ?? 1,
-      amount: item.amount_total,
-    })),
-    shipping: session.total_details?.amount_shipping ?? 0,
+    lines: items
+      .filter((item) => !isShipping(item))
+      .map((item) => ({
+        name: item.description ?? "",
+        quantity: item.quantity ?? 1,
+        amount: item.amount_subtotal,
+      })),
+    shipping:
+      (session.total_details?.amount_shipping ?? 0) +
+      items.filter(isShipping).reduce((sum, item) => sum + item.amount_subtotal, 0),
+    credit: session.total_details?.amount_discount ?? 0,
     total: session.amount_total ?? 0,
     email: maskEmail(session.customer_details?.email),
     locale: session.metadata.locale ?? null,

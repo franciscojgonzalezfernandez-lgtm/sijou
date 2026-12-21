@@ -91,7 +91,22 @@ export interface CheckoutInput {
     company: string;
     vatId: string;
     phone: string;
+    /** F-045: the name of the credit's coupon, which Stripe shows as a discount line. */
+    credit?: string;
   };
+  /**
+   * F-045 CA-4: the signed-in customer's credit this purchase uses, or null. `coupon` is the
+   * one-use Stripe coupon of that amount, made just before the session.
+   */
+  credit?: CheckoutCredit | null;
+}
+
+export interface CheckoutCredit {
+  /** The ledger's email: the account's, which is also the order's. */
+  email: string;
+  /** Rappen, > 0. */
+  amount: number;
+  coupon?: string;
 }
 
 /** Tags our sessions in the Stripe Dashboard. */
@@ -147,6 +162,23 @@ export function sessionParams(input: CheckoutInput): Params {
     });
   }
 
+  // F-045 D-9: a Stripe coupon does not reach the shipping rate, so with credit the shipping is
+  // a line of its own and the credit can cover it too.
+  const credit = input.credit && input.credit.amount > 0 ? input.credit : null;
+  if (credit && input.shipping.charged > 0) {
+    line_items.push({
+      quantity: 1,
+      price_data: {
+        currency: "chf",
+        unit_amount: input.shipping.charged,
+        product_data: {
+          name: clip(input.shipping.zone || input.labels.shipping, 250),
+          metadata: { kind: "shipping" },
+        },
+      },
+    });
+  }
+
   const optionalText = (
     key: string,
     label: string,
@@ -166,15 +198,22 @@ export function sessionParams(input: CheckoutInput): Params {
     shipping_address_collection: {
       allowed_countries: [input.country],
     },
-    shipping_options: [
-      {
-        shipping_rate_data: {
-          type: "fixed_amount",
-          display_name: clip(input.shipping.zone || input.labels.shipping, 100),
-          fixed_amount: { amount: input.shipping.charged, currency: "chf" },
-        },
-      },
-    ],
+    ...(credit
+      ? {
+          discounts: credit.coupon ? [{ coupon: credit.coupon }] : [],
+          customer_email: credit.email,
+        }
+      : {
+          shipping_options: [
+            {
+              shipping_rate_data: {
+                type: "fixed_amount",
+                display_name: clip(input.shipping.zone || input.labels.shipping, 100),
+                fixed_amount: { amount: input.shipping.charged, currency: "chf" },
+              },
+            },
+          ],
+        }),
     custom_fields: [
       optionalText(CUSTOM_FIELDS.company, input.labels.company),
       optionalText(CUSTOM_FIELDS.vatId, input.labels.vatId),
@@ -188,6 +227,7 @@ export function sessionParams(input: CheckoutInput): Params {
       country: input.country,
       zone: clip(input.shipping.zone, 100),
       packaging: input.packaging ? String(input.packaging.variantId) : "",
+      ...(credit ? { credit: String(credit.amount), credit_email: credit.email } : {}),
     },
     return_url: input.returnUrl,
     expires_at: input.expiresAt,
@@ -196,8 +236,13 @@ export function sessionParams(input: CheckoutInput): Params {
 
 /** What the customer is charged, in Rappen: the session's `amount_total` must equal it. */
 export function chargedTotal(
-  input: Pick<CheckoutInput, "lines" | "packaging" | "shipping">,
+  input: Pick<CheckoutInput, "lines" | "packaging" | "shipping" | "credit">,
 ): number {
+  return orderTotal(input) - (input.credit?.amount ?? 0);
+}
+
+/** What the order is worth, in Rappen, before any credit (F-045). */
+export function orderTotal(input: Pick<CheckoutInput, "lines" | "packaging" | "shipping">): number {
   const goods = input.lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
   return goods + (input.packaging?.price ?? 0) + input.shipping.charged;
 }

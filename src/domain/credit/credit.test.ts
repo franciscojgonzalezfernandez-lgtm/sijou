@@ -63,6 +63,12 @@ describe("the checkout (CA-4, CA-7)", () => {
     expect(applyCredit(5000, 9000, true)).toEqual({ credit: 5000, charged: 0 });
     expect(applyCredit(5000, 1200, false)).toEqual({ credit: 0, charged: 5000 });
     expect(applyCredit(5000, -10, true)).toEqual({ credit: 0, charged: 5000 });
+    expect(applyCredit(5000, 5000, true)).toEqual({ credit: 5000, charged: 0 });
+  });
+
+  it("leaves Stripe at least 0.50 CHF to charge when it does not cover everything", () => {
+    expect(applyCredit(5000, 4980, true)).toEqual({ credit: 4950, charged: 50 });
+    expect(applyCredit(40, 30, true)).toEqual({ credit: 0, charged: 40 });
   });
 });
 

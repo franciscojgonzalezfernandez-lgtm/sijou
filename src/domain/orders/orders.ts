@@ -81,7 +81,12 @@ export interface OrderDraft {
   discount: number;
   packagingAmount: number;
   shipping: number;
+  /** What the order is worth: lines + packaging + shipping, before the credit. */
   total: number;
+  /** F-045 CA-5: Rappen paid with store credit; Stripe charged `total - credit`. */
+  credit: number;
+  /** The ledger's email the credit comes from, or null. */
+  creditEmail: string | null;
   shippingZone: string;
   shippingName: string;
   address: {
@@ -130,6 +135,8 @@ export interface PaidSession {
       description?: string | null;
       quantity?: number | null;
       amount_total?: number | null;
+      /** F-045: the share of the credit coupon on this line. */
+      amount_discount?: number | null;
       price?: {
         unit_amount?: number | null;
         /** Expanded: the product with the metadata F-032 wrote. An id or a deleted product has none. */
@@ -192,23 +199,34 @@ export function orderDraft(session: PaidSession, site: string): DraftResult {
   const items = session.line_items;
   if (!items || items.has_more) return fail("line items missing or incomplete");
 
+  // F-045: the credit is a one-use coupon of exactly `metadata.credit`; any other discount is not
+  // ours. With credit the shipping is a line (D-9).
+  const credit = amount(meta.credit) ?? 0;
+  const creditEmail = credit > 0 ? text(meta.credit_email)?.toLowerCase() : null;
+  if (credit > 0 && !creditEmail) return fail("credit without its email");
+  let discounts = 0;
+  let shippingLine = 0;
   const lines: DraftLine[] = [];
   for (const item of items.data) {
     const itemMeta = productMetadata(item.price?.product);
-    const variantId = positiveInt(itemMeta?.variant);
     const unitPrice = item.price?.unit_amount;
     const quantity = item.quantity;
-    const kind = itemMeta?.kind;
-    if (
-      variantId === null ||
-      typeof unitPrice !== "number" ||
-      typeof quantity !== "number" ||
-      quantity < 1 ||
-      (kind !== "product" && kind !== "packaging")
-    ) {
+    const discount = item.amount_discount ?? 0;
+    if (typeof unitPrice !== "number" || typeof quantity !== "number" || quantity < 1) {
       return fail("a line without its variant, price or quantity");
     }
-    if (item.amount_total !== unitPrice * quantity) return fail("a line with a Stripe discount");
+    if (item.amount_total !== unitPrice * quantity - discount)
+      return fail("a line that does not add up");
+    discounts += discount;
+    if (itemMeta?.kind === "shipping") {
+      shippingLine += unitPrice * quantity;
+      continue;
+    }
+    const variantId = positiveInt(itemMeta?.variant);
+    const kind = itemMeta?.kind;
+    if (variantId === null || (kind !== "product" && kind !== "packaging")) {
+      return fail("a line without its variant, price or quantity");
+    }
     lines.push({
       kind,
       variantId,
@@ -219,6 +237,7 @@ export function orderDraft(session: PaidSession, site: string): DraftResult {
       promotionId: positiveInt(itemMeta?.promotion),
     });
   }
+  if (discounts !== credit) return fail("a line with a Stripe discount");
   // A free packaging is not a Stripe line (F-032): the session's metadata names it.
   const freePackaging = positiveInt(meta.packaging);
   if (freePackaging !== null && !lines.some((line) => line.kind === "packaging")) {
@@ -240,8 +259,9 @@ export function orderDraft(session: PaidSession, site: string): DraftResult {
   const packagingAmount = lines
     .filter((line) => line.kind === "packaging")
     .reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
-  const shipping = session.total_details?.amount_shipping ?? 0;
-  if (paid + packagingAmount + shipping !== total) return fail("lines do not add up to the total");
+  const shipping = (session.total_details?.amount_shipping ?? 0) + shippingLine;
+  const worth = paid + packagingAmount + shipping;
+  if (worth - credit !== total) return fail("lines do not add up to the total");
 
   const field = (key: string) =>
     text(session.custom_fields?.find((candidate) => candidate.key === key)?.text?.value);
@@ -258,7 +278,9 @@ export function orderDraft(session: PaidSession, site: string): DraftResult {
       discount: subtotal - paid,
       packagingAmount,
       shipping,
-      total,
+      total: worth,
+      credit,
+      creditEmail: creditEmail ?? null,
       shippingZone: meta.zone ?? "",
       shippingName: text(shippingDetails?.name) ?? text(session.customer_details?.name) ?? "",
       address: {

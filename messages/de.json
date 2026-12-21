@@ -350,6 +350,8 @@
     "noticeCancelLabel": "Benachrichtigung für {name} abbestellen"
   },
   "Cart": {
+    "useCredit": "Mein Guthaben verwenden ({amount} verfügbar)",
+    "creditHint": "Es wird bei der Zahlung abgezogen. Was es nicht deckt, zahlen Sie mit Karte oder einer anderen Methode.",
     "metaTitle": "Warenkorb",
     "title": "Warenkorb",
     "empty": "Ihr Warenkorb ist leer.",
@@ -405,6 +407,8 @@
     "paymentUnavailable": "Die Zahlung kann gerade nicht gestartet werden. Bitte versuche es in ein paar Minuten erneut."
   },
   "Checkout": {
+    "credit": "Guthaben",
+    "creditLine": "Guthaben",
     "metaTitle": "Kasse",
     "title": "Kasse",
     "backToCart": "Zurück zum Warenkorb",
@@ -508,6 +512,7 @@
     "orderShipping": "Versand",
     "orderFree": "gratis",
     "orderTotal": "Bezahlt",
+    "orderCredit": "Davon mit Guthaben",
     "orderRefundedTotal": "Erstattet",
     "orderShipTo": "Lieferadresse",
     "orderCancelledSubject": "Deine Bestellung {number} konnte nicht abgeschlossen werden",

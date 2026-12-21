@@ -76,16 +76,22 @@ export function parseAdjustment(
 /** D-3: the balance never goes below 0. */
 export const keepsPositive = (balance: number, amount: number): boolean => balance + amount >= 0;
 
+/** Stripe does not charge less than 0.50 CHF: a payment is 0 or at least this. */
+export const STRIPE_MINIMUM = 50;
+
 /**
- * CA-4, CA-7 (phase 2): the credit a purchase uses and what Stripe charges. `wanted` is false
- * when the customer unticked it.
+ * CA-4, CA-7: the credit a purchase uses and what Stripe charges. `wanted` is false when the
+ * customer unticked it. Credit that covers everything makes the order free; otherwise it stops
+ * where Stripe could still charge the rest (at least 0.50 CHF).
  */
 export function applyCredit(
   total: number,
   available: number,
   wanted: boolean,
 ): { credit: number; charged: number } {
-  const credit = wanted ? Math.max(0, Math.min(total, available)) : 0;
+  if (!wanted || available <= 0) return { credit: 0, charged: total };
+  const credit =
+    available >= total ? total : Math.max(0, Math.min(available, total - STRIPE_MINIMUM));
   return { credit, charged: total - credit };
 }
 
