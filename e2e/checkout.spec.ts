@@ -523,6 +523,16 @@ test.describe("F-060 reservations", () => {
             `/api/orders/${reservation.id}/emails`,
           );
           expect(emails.map((email) => email.template)).toContain("reservation-ready");
+
+          // F-033 CA-9: what was paid does not come back from the account on the next sign-in.
+          await visit(page, "/es/cuenta");
+          await page.getByRole("button", { name: "Salir" }).click();
+          await page.getByLabel("Email").fill(SEED_CUSTOMER_EMAIL);
+          await page.getByLabel("Contraseña").fill(password!);
+          await page.getByRole("button", { name: "Entrar" }).click();
+          await expect(page.getByRole("button", { name: "Salir" })).toBeVisible();
+          await visit(page, "/es/carrito", inCart);
+          await expect(page.locator("[data-line]")).toHaveCount(0);
         });
       } else {
         // The account keeps its cart: leave it as it was for the other tests.
