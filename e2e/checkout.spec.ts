@@ -473,7 +473,10 @@ test.describe("F-060 reservations", () => {
         await test.step("CA-5, CA-6, CA-8, CA-9: one payment, two orders, then the lot", async () => {
           await chooseSwitzerland(page);
           await openPayment(page);
-          await expect(page.getByText(/se crean dos pedidos/)).toBeVisible();
+          // The cart page it leaves stays hidden for a moment with the same text.
+          await expect(page.locator("p[data-reservation-notice=mixed]")).toContainText(
+            "se crean dos pedidos",
+          );
           await expect(page.locator("[data-stripe-checkout][data-state=ready]")).toBeVisible({
             timeout: 30_000,
           });
