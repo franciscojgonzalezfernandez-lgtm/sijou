@@ -9,6 +9,8 @@ import config from "@/payload.config";
 import { siteOrigin } from "./checkout";
 import { addMovement, creditBalance } from "./credit";
 import { handleStripeEvent, ordersBySession, type CheckoutEvent, type StripeApi } from "./orders";
+import { ordersByEmail } from "./my-orders";
+import { waitingReservations } from "./reservations";
 import { receiveLot } from "./stock";
 
 vi.mock("server-only", () => ({}));
@@ -317,6 +319,76 @@ describe("F-060 CA-6: one payment, its orders", () => {
     ]);
     expect(await creditBalance(payload, email)).toBe(0);
     expect(alerts.reportAlert).not.toHaveBeenCalled();
+  });
+});
+
+describe("F-060 CA-8, CA-14: what the customer and the shop see", () => {
+  it("each waiting line has its date and its place, which moves as others are served", async () => {
+    const cream = await variant();
+    const first = paid([{ variant: cream, unit: 500, reserve: true }]);
+    const second = paid([{ variant: cream, unit: 500, quantity: 2, reserve: true }]);
+    await first.pay();
+    await second.pay();
+    const seen = async () => {
+      const [order] = await orders(second.id);
+      const all = await ordersByEmail(payload, email);
+      return all.find((own) => own.number === order!.number)!;
+    };
+    expect(await seen()).toMatchObject({
+      status: "reserved",
+      lines: [
+        { status: "reserved", reservation: { until: `${UNTIL}T12:00:00.000Z`, position: 2 } },
+      ],
+    });
+    const { rows } = await payload.db.drizzle.execute<{ id: number }>(
+      sql`SELECT product_id AS id FROM variants WHERE id = ${cream}`,
+    );
+    expect(await waitingReservations(payload, Number(rows[0]!.id))).toBe(2);
+    await lot(cream, 1);
+    expect((await seen()).lines[0]?.reservation?.position).toBe(1);
+    await lot(cream, 2);
+    expect(await seen()).toMatchObject({
+      status: "preparing",
+      lines: [{ status: "pending", reservation: null }],
+    });
+    expect(await waitingReservations(payload, Number(rows[0]!.id))).toBe(0);
+  });
+
+  it("F-033 CA-5: what ran out while paying says where to reserve it, if it can be", async () => {
+    const reservable = await variant();
+    const gone = await variant();
+    const { rows } = await payload.db.drizzle.execute<{ id: number }>(
+      sql`SELECT product_id AS id FROM variants WHERE id = ${reservable}`,
+    );
+    const id = Number(rows[0]!.id);
+    await payload.update({
+      collection: "products",
+      id,
+      locale: "de",
+      data: {
+        name: `${tag} de`,
+        slug: `${tag}-de`,
+        status: "published",
+        restockBy: UNTIL,
+      } as never,
+      overrideAccess: true,
+      context: { skipPublishCheck: true },
+    });
+    const payment = paid([
+      { variant: await variant(1), unit: 800 },
+      { variant: reservable, unit: 500 },
+      { variant: gone, unit: 300 },
+    ]);
+    await payment.pay();
+    const [sale] = await orders(payment.id);
+    const emails = await payload.db.drizzle.execute<{
+      data: { lines: { reserveUrl?: string }[] };
+    }>(
+      sql`SELECT data FROM emails WHERE order_id = ${sale!.id} AND template = 'order-confirmation'`,
+    );
+    const urls = emails.rows[0]!.data.lines.map((line) => line.reserveUrl);
+    expect(urls[1]).toMatch(new RegExp(`/de/produkte/${tag}-de\\?v=`));
+    expect([urls[0], urls[2]]).toEqual([undefined, undefined]);
   });
 });
 

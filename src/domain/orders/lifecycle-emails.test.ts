@@ -165,7 +165,7 @@ describe("the reservation that has its stock (F-060 CA-11)", () => {
 describe("what «Mis pedidos» tells the customer", () => {
   it("turns the panel's states into the customer's five", () => {
     expect(customerStatus("paid")).toBe("received");
-    expect(customerStatus("reserved")).toBe("received");
+    expect(customerStatus("reserved")).toBe("reserved");
     expect(customerStatus("preparing")).toBe("preparing");
     expect(customerStatus("shipped")).toBe("shipped");
     expect(customerStatus("delivered")).toBe("delivered");
@@ -178,6 +178,7 @@ describe("what «Mis pedidos» tells the customer", () => {
   it("tells each line as sent, waiting or given back", () => {
     expect(customerLineStatus("shipped")).toBe("shipped");
     expect(customerLineStatus("refunded")).toBe("refunded");
+    expect(customerLineStatus("reserved")).toBe("reserved");
     expect(customerLineStatus("allocated")).toBe("pending");
   });
 

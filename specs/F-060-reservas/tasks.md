@@ -14,8 +14,8 @@
 - [x] Reembolsos con un pago compartido (D-7)
 
 ## Fase 3: tienda
-- [ ] Fecha máxima en el panel y ficha con «Reservar» (CA-1, CA-2, CA-4)
-- [ ] Listados y JSON-LD `BackOrder` (CA-14)
-- [ ] Cuenta y emails con fechas y posición en la cola (CA-8)
-- [ ] Aviso al archivar un producto con reservas
-- [ ] E2E de la spec
+- [x] Fecha máxima en el panel y ficha con «Reservar» (CA-1, CA-2, CA-4)
+- [x] Listados y JSON-LD `BackOrder` (CA-14)
+- [x] Cuenta y emails con fechas y posición en la cola (CA-8)
+- [x] Aviso al archivar un producto con reservas
+- [x] E2E de la spec

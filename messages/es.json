@@ -70,7 +70,12 @@
     "noticeAsked": "Te avisaremos por email cuando vuelva.",
     "noticeCancel": "Cancelar el aviso",
     "noticeSaved": "Hecho: te avisaremos cuando vuelva.",
-    "noticeCancelled": "Aviso cancelado."
+    "noticeCancelled": "Aviso cancelado.",
+    "reserve": "Reservar",
+    "reserveUntil": "Te lo enviamos como muy tarde el {date}",
+    "reserveAccount": "Se paga ahora. Para reservar hace falta una cuenta con el email verificado.",
+    "reserved": "Reserva añadida al carrito.",
+    "notReservable": "Ahora mismo no se puede reservar."
   },
   "Common": {
     "skipToContent": "Saltar al contenido",
@@ -354,7 +359,7 @@
     "toPayTitle": "Pagos pendientes",
     "toPayLine": "Pedido {number}: falta por pagar {amount} de una modificación, hasta el {date}. Hasta entonces no lo enviamos.",
     "toPayButton": "Pagar la diferencia del pedido {number}",
-    "reserveNeedsAccount": "Para reservar hace falta una cuenta con el email verificado. Entra o crea una; después vuelves al carrito."
+    "reserveNeedsAccount": "Para reservar hace falta una cuenta con el email verificado. Entra o crea una; después vuelves a donde estabas."
   },
   "Cart": {
     "useCredit": "Usar mi saldo a favor ({amount} disponibles)",
@@ -610,7 +615,9 @@
     "paymentExpiredIntro": "No hemos recibido el pago de {amount} de la modificación del pedido {number}, así que el pedido vuelve a estar como antes, con su dirección y sus productos.",
     "paymentExpiredCredit": "Te hemos devuelto a tu saldo a favor los {amount} que se habían usado.",
     "orderReservation": "Es una reserva: te la enviaremos en cuanto llegue el stock, y te avisaremos por email.",
-    "orderReservedUntil": "como muy tarde el {date}"
+    "orderReservedUntil": "como muy tarde el {date}",
+    "orderReserve": "{name} se puede reservar.",
+    "orderReserveLink": "Reservar {name}"
   },
   "PackingSlip": {
     "title": "Albarán",
@@ -657,7 +664,12 @@
     "noParcels": "Todavía no ha salido ningún paquete.",
     "otherOrders": "Tus otros pedidos",
     "contact": "¿Alguna duda con un pedido? Escríbenos a <email></email>.",
-    "keepShopping": "Seguir comprando"
+    "keepShopping": "Seguir comprando",
+    "statusReserved": "Reservado",
+    "statusReservedText": "Esperamos el stock de tu reserva. Te avisaremos cuando la preparemos.",
+    "lineReserved": "Esperando stock",
+    "reservedUntil": "Como muy tarde el {date}.",
+    "queuePosition": "Puesto {position} en la lista de reservas."
   },
   "Pages": {
     "letters": "Índice por letra",

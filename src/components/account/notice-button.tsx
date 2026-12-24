@@ -31,9 +31,12 @@ export function NoticeButton({
   variant,
   locale,
   texts,
+  secondary = false,
 }: {
   variant: number;
   locale: string;
+  /** F-060: «Reservar» is the main button beside it. */
+  secondary?: boolean;
   texts: { ask: string; asked: string; cancel: string; saved: string; cancelled: string };
 }) {
   const [state, action, pending] = useActionState(toggleNoticeAction, idle);
@@ -62,7 +65,10 @@ export function NoticeButton({
       <button
         type="submit"
         disabled={pending}
-        className={buttonClasses(asked ? "secondary" : "primary", "min-w-56 self-start")}
+        className={buttonClasses(
+          asked || secondary ? "secondary" : "primary",
+          "min-w-56 self-start",
+        )}
       >
         {asked ? texts.cancel : texts.ask}
       </button>

@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import {
   type PageOption,
   type PageVariant,
+  maxUnits,
   photosShown,
   soldOutValues,
   variantBySku,
@@ -68,8 +69,8 @@ export function VariantPicker({
       }
       const quantity = form.querySelector<HTMLInputElement>("input[name=quantity]");
       if (quantity) {
-        quantity.max = String(Math.max(1, variant.available));
-        if (Number(quantity.value) > variant.available) quantity.value = "1";
+        quantity.max = String(maxUnits(variant));
+        if (Number(quantity.value) > maxUnits(variant)) quantity.value = "1";
       }
       const url = new URL(window.location.href);
       url.searchParams.set("v", variant.sku);
@@ -114,6 +115,11 @@ export function VariantPicker({
       event.preventDefault();
       say("");
       void addToCart(new FormData(form, event.submitter)).then((result) => {
+        // F-060 CA-4: a reservation needs an account; the sign-in page explains it and comes back.
+        if (result.signIn) {
+          window.location.assign(result.signIn);
+          return;
+        }
         say(result.message);
         // F-030 CA-10: the header's count follows.
         if (result.count !== undefined) notifyCartChange(result.count);

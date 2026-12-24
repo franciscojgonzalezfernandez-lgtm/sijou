@@ -70,7 +70,12 @@
     "noticeAsked": "Wir schreiben dir, sobald es wieder da ist.",
     "noticeCancel": "Benachrichtigung abbestellen",
     "noticeSaved": "Erledigt: Wir sagen dir Bescheid, sobald es wieder da ist.",
-    "noticeCancelled": "Benachrichtigung abbestellt."
+    "noticeCancelled": "Benachrichtigung abbestellt.",
+    "reserve": "Reservieren",
+    "reserveUntil": "Wir senden es spätestens am {date}",
+    "reserveAccount": "Du bezahlst jetzt. Zum Reservieren brauchst du ein Konto mit bestätigter E-Mail.",
+    "reserved": "Reservierung zum Warenkorb hinzugefügt.",
+    "notReservable": "Im Moment kann es nicht reserviert werden."
   },
   "Common": {
     "skipToContent": "Zum Inhalt springen",
@@ -354,7 +359,7 @@
     "toPayTitle": "Offene Zahlungen",
     "toPayLine": "Bestellung {number}: Für eine Änderung sind noch {amount} offen, zahlbar bis zum {date}. Bis dahin versenden wir sie nicht.",
     "toPayButton": "Differenz zur Bestellung {number} bezahlen",
-    "reserveNeedsAccount": "Zum Reservieren brauchst du ein Konto mit bestätigter E-Mail. Melde dich an oder erstelle eines; danach geht es zurück zum Warenkorb."
+    "reserveNeedsAccount": "Zum Reservieren brauchst du ein Konto mit bestätigter E-Mail. Melde dich an oder erstelle eines; danach geht es zurück, wo du warst."
   },
   "Cart": {
     "useCredit": "Mein Guthaben verwenden ({amount} verfügbar)",
@@ -610,7 +615,9 @@
     "paymentExpiredIntro": "Wir haben die Zahlung von {amount} für die Änderung der Bestellung {number} nicht erhalten. Deshalb ist die Bestellung wieder wie vorher, mit ihrer Adresse und ihren Produkten.",
     "paymentExpiredCredit": "Die verwendeten {amount} Guthaben sind wieder auf deinem Konto.",
     "orderReservation": "Das ist eine Reservierung: Wir senden sie, sobald die Ware da ist, und melden uns per E-Mail.",
-    "orderReservedUntil": "spätestens am {date}"
+    "orderReservedUntil": "spätestens am {date}",
+    "orderReserve": "{name} kann reserviert werden.",
+    "orderReserveLink": "{name} reservieren"
   },
   "PackingSlip": {
     "title": "Lieferschein",
@@ -657,7 +664,12 @@
     "noParcels": "Es ist noch kein Paket unterwegs.",
     "otherOrders": "Deine anderen Bestellungen",
     "contact": "Fragen zu einer Bestellung? Schreib uns an <email></email>.",
-    "keepShopping": "Weiter einkaufen"
+    "keepShopping": "Weiter einkaufen",
+    "statusReserved": "Reserviert",
+    "statusReservedText": "Wir warten auf die Ware für deine Reservierung. Wir melden uns, sobald wir sie vorbereiten.",
+    "lineReserved": "Wartet auf Ware",
+    "reservedUntil": "Spätestens am {date}.",
+    "queuePosition": "Platz {position} in der Reservierungsliste."
   },
   "Pages": {
     "letters": "Buchstabenindex",

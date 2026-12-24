@@ -1,4 +1,4 @@
-import { Button, Column, Heading, Img, Row, Text } from "@react-email/components";
+import { Button, Column, Heading, Img, Link, Row, Text } from "@react-email/components";
 import { createTranslator } from "next-intl";
 import type { ReactElement, ReactNode } from "react";
 
@@ -138,6 +138,8 @@ export interface OrderEmailData {
     image?: string | null;
     /** F-060 CA-13: `YYYY-MM-DD`, only on a line that waits for stock. */
     reservedUntil?: string;
+    /** F-033 CA-5, F-060: where to reserve what ran out while it was being paid. */
+    reserveUrl?: string;
   }[];
   /** F-060 CA-8: paid in advance, sent when its stock arrives. */
   reservation?: boolean;
@@ -346,6 +348,15 @@ function orderConfirmation({ locale, settings, data }: TemplateContext): Compose
             {t("orderShortage", { amount: chf(order.refunded, locale) })}
           </Text>
         )}
+        {order.lines.map((line, index) => {
+          const url = webUrl(line.reserveUrl);
+          return url ? (
+            <Text key={index} style={paragraph}>
+              {t("orderReserve", { name: line.name })}{" "}
+              <Link href={url}>{t("orderReserveLink", { name: line.name })}</Link>
+            </Text>
+          ) : null;
+        })}
         <OrderLines
           order={order}
           locale={locale}

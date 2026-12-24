@@ -27,6 +27,8 @@ export interface MyOrderLine {
   kind: string;
   quantity: number;
   status: CustomerLineStatus;
+  /** F-060 CA-8: while it waits for stock, the date it was promised by and its place in line. */
+  reservation: { until: string | null; position: number } | null;
   /** CA-7: the product's first photo when it was bought, or null. */
   image: string | null;
 }
@@ -113,14 +115,19 @@ export async function ordersByEmail(
     kind: string;
     image: string | null;
     original: string | null;
+    reserved_until: string | Date | null;
   }>(sql`
     SELECT line._parent_id AS order_id, line.id, line.name, line.quantity, line.status,
-           line.variant_id, line.kind,
+           line.variant_id, line.kind, line.reserved_until,
            media.sizes_w240_url AS image, media.url AS original
     FROM orders_lines AS line
     LEFT JOIN media ON media.id = line.image_id
     WHERE line._parent_id IN (${sql.join(ids, sql`, `)})
     ORDER BY line._parent_id, line._order`);
+  const places = await queuePlaces(
+    payload,
+    lines.filter((line) => line.status === "reserved").map((line) => Number(line.variant_id)),
+  );
   const { rows: parcels } = await db.execute<{
     order_id: number;
     carrier: string;
@@ -154,6 +161,12 @@ export async function ordersByEmail(
           kind: line.kind,
           quantity: Number(line.quantity),
           status: customerLineStatus(line.status),
+          reservation: places.has(line.id)
+            ? {
+                until: line.reserved_until ? iso(line.reserved_until) : null,
+                position: places.get(line.id)!,
+              }
+            : null,
           image: photo ? sameOriginPath(photo, origin) : null,
         };
       }),
@@ -172,4 +185,22 @@ export async function ordersByEmail(
         })),
     };
   });
+}
+
+/**
+ * F-060 CA-8, plan D-12: each waiting line's place among the reservations of its variant, in the
+ * order they are served (`assignReservations`). Counted when it is read, never stored.
+ */
+async function queuePlaces(
+  payload: Payload,
+  variants: readonly number[],
+): Promise<Map<string, number>> {
+  if (variants.length === 0) return new Map();
+  const { rows } = await payload.db.drizzle.execute<{ id: string; place: string | number }>(sql`
+    SELECT line.id, row_number() OVER (
+      PARTITION BY line.variant_id ORDER BY o.created_at, o.id, line._order) AS place
+    FROM orders_lines AS line JOIN orders AS o ON o.id = line._parent_id
+    WHERE o.status = 'reserved' AND line.status = 'reserved'
+      AND line.variant_id IN (${sql.join([...new Set(variants)], sql`, `)})`);
+  return new Map(rows.map((row) => [row.id, Number(row.place)]));
 }

@@ -2,12 +2,15 @@ import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
 
 import { reservationReadyEmail, type EmailLine } from "@/domain/orders/lifecycle-emails";
-import { reservationReady, serveQueue } from "@/domain/orders/reservations";
+import { canReserve, reservationReady, serveQueue } from "@/domain/orders/reservations";
 import { emailImage } from "@/domain/products/images";
+import type { RestockType } from "@/domain/products/status";
+import { expiryDay, zurichToday } from "@/domain/stock/lots";
+import type { Locale } from "@/i18n/locales";
 
 import { enqueueEmail } from "./email/outbox";
 import { lifecycleOrder, recordHistory, siteOrigin } from "./order-management";
-import { unitsAvailable } from "./restock-notices";
+import { unitsAvailable, variantLink } from "./restock-notices";
 import { consume, type Tx } from "./stock";
 
 /**
@@ -89,6 +92,51 @@ export async function assignReservations(
   }
   for (const orderId of orders) await completeReservation(payload, tx, orderId, now);
   return { lines: count, productId };
+}
+
+/** How many paid reservations of a product still wait for stock (archiving it does not end them). */
+export async function waitingReservations(payload: Payload, productId: number): Promise<number> {
+  if (!Number.isSafeInteger(productId)) return 0;
+  const { rows } = await payload.db.drizzle.execute<{ count: string | number }>(sql`
+    SELECT count(DISTINCT o.id) AS count
+    FROM orders_lines AS line
+    JOIN orders AS o ON o.id = line._parent_id
+    JOIN variants ON variants.id = line.variant_id
+    WHERE o.status = 'reserved' AND line.status = 'reserved'
+      AND variants.product_id = ${productId}`);
+  return Number(rows[0]?.count ?? 0);
+}
+
+/**
+ * F-033 CA-5: the page where a variant that ran out while it was being paid can be reserved, or
+ * null when it cannot.
+ */
+export async function reserveLink(
+  payload: Payload,
+  tx: Tx,
+  variantId: number,
+  locale: Locale,
+): Promise<string | null> {
+  const { rows } = await tx.execute<{
+    status: string;
+    kind: string | null;
+    restock_type: RestockType | null;
+    restock_by: string | Date | null;
+    active: boolean | null;
+  }>(sql`
+    SELECT p.status, p.kind, p.restock_type, p.restock_by, v.active
+    FROM variants AS v JOIN products AS p ON p.id = v.product_id WHERE v.id = ${variantId}`);
+  const found = rows[0];
+  if (!found) return null;
+  const target = {
+    status: found.status,
+    kind: found.kind,
+    restockType: found.restock_type,
+    active: Boolean(found.active),
+    available: await unitsAvailable(tx, variantId),
+    restockBy: found.restock_by ? expiryDay(new Date(found.restock_by).toISOString()) : null,
+  };
+  return canReserve(target, zurichToday()) ? variantLink(payload, variantId, locale) : null;
 }
 
 /**
