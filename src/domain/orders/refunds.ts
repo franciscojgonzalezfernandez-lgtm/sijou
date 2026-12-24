@@ -212,8 +212,9 @@ export function planRefund(
       line: {
         ...entry,
         amount: 0,
-        restock: entry.restock,
-        lotId: entry.restock ? entry.lotId : null,
+        // F-060 D-11: a reserved line never left the shelf, so there is nothing to put back.
+        restock: entry.restock && line.status !== "reserved",
+        lotId: entry.restock && line.status !== "reserved" ? entry.lotId : null,
       },
       value: line.unitPrice * entry.quantity,
     });

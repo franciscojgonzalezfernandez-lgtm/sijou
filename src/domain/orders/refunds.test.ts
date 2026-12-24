@@ -243,6 +243,16 @@ describe("planning a refund (CA-1, CA-2)", () => {
   });
 });
 
+describe("a reserved line (F-060 D-11)", () => {
+  it("is refunded without putting anything back in stock, even with a lot chosen", () => {
+    const reserved = order({ status: "reserved", lines: [line({ status: "reserved" })] });
+    const planned = planRefund(reserved, input({ lines: [pick("a", 1, true, 7)] }));
+    expect(planned.ok && planned.plan.lines).toEqual([
+      { lineId: "a", quantity: 1, amount: 2500, restock: false, lotId: null },
+    ]);
+  });
+});
+
 describe("split", () => {
   it("adds up to the amount and gives nothing when there is nothing to split", () => {
     expect(split(100, [1, 1, 1])).toEqual([33, 33, 34]);

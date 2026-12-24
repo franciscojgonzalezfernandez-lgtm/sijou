@@ -375,7 +375,7 @@ export function RefundPanel({
                       />
                     )}
                   </Field>
-                  {units > 0 && !exchangeId && (
+                  {units > 0 && !exchangeId && line.status !== "reserved" && (
                     <div className="order-panel__field">
                       <label>
                         <input

@@ -117,7 +117,9 @@ export function editBlocker(
   }
   if (order.openExchange)
     return "Este pedido tiene un cambio abierto: termínalo antes de editarlo.";
-  if (!order.lines.some(editableLine)) return "Este pedido no tiene líneas sin enviar.";
+  // F-060 D-11: a reservation has its address to edit, even with every line waiting.
+  if (order.status !== "reserved" && !order.lines.some(editableLine))
+    return "Este pedido no tiene líneas sin enviar.";
   return null;
 }
 
@@ -319,6 +321,18 @@ export function planEdit(
   if (blocker) return { ok: false, errors: [{ path: "status", message: blocker }] };
 
   const errors: FieldError[] = [];
+  // F-060 D-11: its lines are a place in the queue, and its shipping may be the shop's.
+  if (order.status === "reserved") {
+    if (input.remove.length > 0 || input.add.length > 0) {
+      const message =
+        "En una reserva solo se puede cambiar la dirección hasta que llegue el stock.";
+      return { ok: false, errors: [{ path: "status", message }] };
+    }
+    if (input.address && input.address.country !== order.address.country) {
+      const message = "La dirección de una reserva solo puede cambiar dentro del mismo país.";
+      return { ok: false, errors: [{ path: "address.country", message }] };
+    }
+  }
   const byId = new Map(order.lines.map((line) => [line.id, line]));
   const removed: RemovedLine[] = [];
   const seen = new Set<string>();

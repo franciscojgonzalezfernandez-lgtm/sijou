@@ -30,7 +30,7 @@ export const PENDING_STATUSES = ["paid", "preparing"] as const satisfies readonl
 
 /** Plan: the state machine. `cancelled` and `refunded` are final. */
 const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
-  reserved: ["paid", "cancelled", "refunded"],
+  reserved: ["paid", "preparing", "cancelled", "refunded"],
   paid: ["preparing", "shipped", "cancelled", "refunded", "exchange"],
   preparing: ["paid", "shipped", "cancelled", "refunded", "exchange"],
   shipped: ["delivered", "refunded", "exchange"],
@@ -72,9 +72,11 @@ export function manualTransitions(order: OrderState): OrderStatus[] {
 /* CA-4, CA-5: shipments                                                                         */
 /* -------------------------------------------------------------------------------------------- */
 
-export type LineStatus = "allocated" | "shipped" | "refunded";
+export type LineStatus = "reserved" | "allocated" | "shipped" | "refunded";
 
 export const LINE_STATUS_LABELS = {
+  // F-060: paid and waiting for stock.
+  reserved: "Reservada",
   allocated: "Asignada",
   shipped: "Enviada",
   refunded: "Reembolsada",

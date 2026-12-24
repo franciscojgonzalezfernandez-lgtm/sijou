@@ -246,6 +246,26 @@ describe("F-041 order emails", () => {
     },
   );
 
+  it.each([
+    ["es", "Tu reserva SJ-2026-000041 ya está aquí"],
+    ["en", "Your reservation SJ-2026-000041 is here"],
+    ["de", "Deine Reservierung SJ-2026-000041 ist da"],
+  ] as [Locale, string][])(
+    "F-060 CA-11: the reservation with its stock, in %s",
+    async (locale, subject) => {
+      const email = await renderEmail("reservation-ready", {
+        locale,
+        settings,
+        data: { number: "SJ-2026-000041", myOrdersUrl, lines: [{ name: "Soap", quantity: 2 }] },
+      });
+      expect(email.subject).toBe(subject);
+      expect(email.text).toContain("2 × Soap");
+      expect(email.html).toContain(`href="${myOrdersUrl}"`);
+      const bare = await renderEmail("reservation-ready", { locale, settings, data: {} });
+      expect(bare.html).not.toContain("<img");
+    },
+  );
+
   it("the thank-you still reads without a name or a link", async () => {
     const email = await renderEmail("order-delivered", { locale: "en", settings, data: {} });
     expect(email.html).toContain("Your order has arrived");

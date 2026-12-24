@@ -1,11 +1,11 @@
 # F-060 — Tareas
 
 ## Fase 1: cola y asignación
-- [ ] Reglas puras: `canReserve`, orden de la cola y asignación sin partir líneas (CA-1, CA-9, CA-10)
-- [ ] Migración: `restock_by`, `kind`, `linked_order_id`, `reserved_until`, estado de línea `reserved`, índice por sesión y tipo (D-5, D-8)
-- [ ] `assignReservations` en `receiveLot`, `adjustLot` y `returnToLots`, antes de los avisos de F-063 (D-9)
-- [ ] El pedido completo pasa a «En preparación», con historial y email (CA-11, D-10)
-- [ ] El panel entiende la línea reservada: etiqueta, sin envíos, sin editar líneas, reembolso sin devolver stock (D-11)
+- [x] Reglas puras: `canReserve`, orden de la cola y asignación sin partir líneas (CA-1, CA-9, CA-10)
+- [x] Migración: `restock_by`, `kind`, `linked_order_id`, `reserved_until`, estado de línea `reserved`, índice por sesión y tipo (D-5, D-8)
+- [x] `assignReservations` en `receiveLot`, `adjustLot` y `returnToLots`, antes de los avisos de F-063 (D-9)
+- [x] El pedido completo pasa a «En preparación», con historial y email (CA-11, D-10)
+- [x] El panel entiende la línea reservada: etiqueta, sin envíos, sin editar líneas, reembolso sin devolver stock (D-11)
 
 ## Fase 2: pago
 - [ ] Carrito con líneas de reserva (D-2) y envío (D-4)
