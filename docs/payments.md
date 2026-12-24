@@ -5,7 +5,7 @@ La tienda cobra con **Stripe Checkout integrado**: el formulario de pago es de S
 ## Cómo funciona
 1. En el carrito, «Pagar» envía un formulario al servidor. El servidor **vuelve a leer todo** (precios, promociones, stock, país, packaging y reglas de envío). Si algo ha cambiado, el cliente vuelve al carrito con un aviso.
 2. Si todo coincide, el servidor abre una sesión de Stripe en CHF con sus propios importes y lleva al cliente a `/checkout`.
-3. Al terminar, Stripe devuelve al cliente a `/api/checkout/return`, que comprueba la sesión: con el pago hecho, vacía el carrito y enseña la confirmación; si no, vuelve al carrito, intacto.
+3. Al terminar, Stripe devuelve al cliente a `/api/checkout/return`, que comprueba la sesión: con el pago hecho, vacía el carrito (el del navegador y, con sesión, el guardado en la cuenta) y enseña la confirmación; si no, vuelve al carrito, intacto.
 4. Stripe avisa al servidor del pago con un webhook (`/api/webhooks/stripe`, F-033), que crea el pedido y descuenta el stock.
 
 ## Del pago al pedido (F-033)

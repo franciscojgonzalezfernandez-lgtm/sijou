@@ -272,6 +272,23 @@ describe("F-041 order emails", () => {
     },
   );
 
+  it("F-033 CA-5: the confirmation links what ran out and can be reserved, only to web pages", async () => {
+    const line = { name: "Crema", quantity: 1, amount: 500, refunded: true };
+    const data = {
+      number: "SJ-2026-000042",
+      refunded: 1000,
+      lines: [
+        { ...line, reserveUrl: "https://shop.example/es/productos/crema?v=CR" },
+        { ...line, name: "Jabón", reserveUrl: "javascript:alert(1)" },
+      ],
+    };
+    const email = await renderEmail("order-confirmation", { locale: "es", settings, data });
+    expect(email.html).toContain("https://shop.example/es/productos/crema?v=CR");
+    expect(email.text).toContain("Crema se puede reservar.");
+    expect(email.text).not.toContain("Jabón se puede reservar.");
+    expect(email.html).not.toContain("javascript:");
+  });
+
   it.each([
     ["es", "Tu reserva SJ-2026-000041 ya está aquí"],
     ["en", "Your reservation SJ-2026-000041 is here"],

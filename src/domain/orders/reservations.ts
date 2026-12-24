@@ -35,6 +35,11 @@ export function canReserve(target: ReservationTarget, today: string): boolean {
   );
 }
 
+/** CA-1, CA-2: the latest day of a variant that can be reserved today, or null. */
+export function reserveUntil(target: ReservationTarget, today: string): string | null {
+  return canReserve(target, today) ? target.restockBy : null;
+}
+
 /**
  * CA-9, CA-10: which lines of the queue `units` serve, in order. A line is never split: one that
  * does not fit whole keeps its place and the next one that fits is served. Returns their indexes.

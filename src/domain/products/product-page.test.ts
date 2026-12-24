@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buttonState,
+  maxUnits,
   checkQuantity,
   defaultVariant,
   type PageOption,
@@ -147,6 +148,18 @@ describe("buttonState (CA-5)", () => {
   it("is sold out for a limited edition and coming back for a replenishable product", () => {
     expect(buttonState(0, "limited")).toBe("soldOut");
     expect(buttonState(0, "replenishable")).toBe("comingBack");
+    expect(buttonState(0, "replenishable", null)).toBe("comingBack");
+  });
+
+  it("F-060 CA-2: reserves only without stock", () => {
+    expect(buttonState(0, "replenishable", "2027-04-01")).toBe("reserve");
+    expect(buttonState(1, "replenishable", "2027-04-01")).toBe("add");
+  });
+
+  it("F-060 CA-3: a reservation has the cart's limit, a sale its stock", () => {
+    expect(maxUnits({ available: 3, reserveUntil: null })).toBe(3);
+    expect(maxUnits({ available: 0, reserveUntil: "2027-04-01" })).toBe(99);
+    expect(maxUnits({ available: 0 })).toBe(1);
   });
 });
 

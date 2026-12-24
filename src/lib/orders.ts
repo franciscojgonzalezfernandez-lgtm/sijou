@@ -41,7 +41,7 @@ import { reportAlert } from "./observability";
 import { recordHistory } from "./order-management";
 import { sell } from "./packs";
 import { chargeRefunded, insertRefund } from "./refunds";
-import { completeReservation, lockQueue } from "./reservations";
+import { completeReservation, lockQueue, reserveLink } from "./reservations";
 import type { Tx } from "./stock";
 import { stripeClient } from "./stripe";
 
@@ -313,6 +313,7 @@ function emailData(
   number: string,
   photos: ReadonlyMap<number, LinePhoto>,
   links: { myOrdersUrl: string; adminUrl: string },
+  reserveUrls: ReadonlyMap<number, string>,
 ): OrderEmailData {
   const a = draft.address;
   const origin = siteOrigin();
@@ -328,6 +329,9 @@ function emailData(
         amount: line.unitPrice * line.quantity,
         refunded: line.status === "refunded",
         ...(line.status === "reserved" ? { reservedUntil: line.reservedUntil } : {}),
+        ...(line.status === "refunded" && reserveUrls.has(line.variantId)
+          ? { reserveUrl: reserveUrls.get(line.variantId) }
+          : {}),
         image: emailImage({ sizes: { email: { url: photos.get(line.variantId)?.url } } }, origin),
       })),
     subtotal: draft.subtotal,
@@ -669,6 +673,13 @@ async function placeOrder(
       refund_status = ${back.money > 0 ? "pending" : allocation.refund > 0 ? "done" : "none"}
     WHERE id = ${orderId}`);
   const photos = await insertLines(tx, orderId, allocation.lines);
+  // CA-5: what ran out can be reserved, if its product takes reservations.
+  const reserveUrls = new Map<number, string>();
+  for (const line of allocation.lines) {
+    if (line.status !== "refunded" || line.kind !== "product") continue;
+    const url = await reserveLink(payload, tx, line.variantId, draft.locale);
+    if (url) reserveUrls.set(line.variantId, url);
+  }
   // F-040 CA-3: the history starts with the payment, made by nobody in the panel.
   await recordHistory(tx, orderId, null, allocation.status, null, now);
   await queueEmails(
@@ -676,10 +687,17 @@ async function placeOrder(
     tx,
     orderId,
     draft,
-    emailData(draft, allocation, number, photos, {
-      myOrdersUrl: myOrdersUrl(siteOrigin(), draft.locale, accessToken),
-      adminUrl: `${siteOrigin()}/admin/collections/orders/${orderId}`,
-    }),
+    emailData(
+      draft,
+      allocation,
+      number,
+      photos,
+      {
+        myOrdersUrl: myOrdersUrl(siteOrigin(), draft.locale, accessToken),
+        adminUrl: `${siteOrigin()}/admin/collections/orders/${orderId}`,
+      },
+      reserveUrls,
+    ),
   );
   // F-060 D-8: with every unit already there, it is prepared at once.
   if (draft.kind === "reservation") await completeReservation(payload, tx, orderId, now);

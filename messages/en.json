@@ -70,7 +70,12 @@
     "noticeAsked": "We'll email you when it's back.",
     "noticeCancel": "Cancel the notice",
     "noticeSaved": "Done: we'll tell you when it's back.",
-    "noticeCancelled": "Notice cancelled."
+    "noticeCancelled": "Notice cancelled.",
+    "reserve": "Reserve",
+    "reserveUntil": "We ship it by {date} at the latest",
+    "reserveAccount": "You pay now. To reserve you need an account with a verified email.",
+    "reserved": "Reservation added to the cart.",
+    "notReservable": "It cannot be reserved right now."
   },
   "Common": {
     "skipToContent": "Skip to content",
@@ -354,7 +359,7 @@
     "toPayTitle": "Payments due",
     "toPayLine": "Order {number}: {amount} is still to be paid for a change, until {date}. We will not ship it until then.",
     "toPayButton": "Pay the difference for order {number}",
-    "reserveNeedsAccount": "To reserve you need an account with a verified email. Sign in or create one; you then go back to the cart."
+    "reserveNeedsAccount": "To reserve you need an account with a verified email. Sign in or create one; you then go back to where you were."
   },
   "Cart": {
     "useCredit": "Use my store credit ({amount} available)",
@@ -610,7 +615,9 @@
     "paymentExpiredIntro": "We did not receive the payment of {amount} for the change to order {number}, so the order is back as it was, with its address and its products.",
     "paymentExpiredCredit": "The {amount} of store credit that had been used is back in your balance.",
     "orderReservation": "This is a reservation: we will ship it as soon as the stock arrives, and let you know by email.",
-    "orderReservedUntil": "by {date} at the latest"
+    "orderReservedUntil": "by {date} at the latest",
+    "orderReserve": "You can reserve {name}.",
+    "orderReserveLink": "Reserve {name}"
   },
   "PackingSlip": {
     "title": "Packing slip",
@@ -657,7 +664,12 @@
     "noParcels": "No parcel has left yet.",
     "otherOrders": "Your other orders",
     "contact": "Any question about an order? Write to us at <email></email>.",
-    "keepShopping": "Keep shopping"
+    "keepShopping": "Keep shopping",
+    "statusReserved": "Reserved",
+    "statusReservedText": "We are waiting for the stock of your reservation. We will tell you when we prepare it.",
+    "lineReserved": "Waiting for stock",
+    "reservedUntil": "By {date} at the latest.",
+    "queuePosition": "Number {position} in the reservation queue."
   },
   "Pages": {
     "letters": "Index by letter",

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { canReserve, reservationReady, serveQueue, type ReservationTarget } from "./reservations";
+import {
+  canReserve,
+  reservationReady,
+  reserveUntil,
+  serveQueue,
+  type ReservationTarget,
+} from "./reservations";
 
 const TODAY = "2027-03-10";
 const target = (over: Partial<ReservationTarget> = {}): ReservationTarget => ({
@@ -19,6 +25,11 @@ describe("CA-1: what can be reserved (plan D-1)", () => {
     expect(canReserve(target({ restockBy: TODAY }), TODAY)).toBe(true);
     // Products from before the field have no restock type: they come back.
     expect(canReserve(target({ restockType: null }), TODAY)).toBe(true);
+  });
+
+  it("CA-2: says until when, only while it can be reserved", () => {
+    expect(reserveUntil(target(), TODAY)).toBe("2027-04-01");
+    expect(reserveUntil(target({ available: 1 }), TODAY)).toBeNull();
   });
 
   it.each([

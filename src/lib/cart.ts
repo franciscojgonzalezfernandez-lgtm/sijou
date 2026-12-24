@@ -28,7 +28,7 @@ import {
 import { toRappen } from "@/domain/products/price";
 import { responsiveImage, type ResponsiveImage } from "@/domain/products/images";
 import { isVisibleInStore } from "@/domain/products/status";
-import { canReserve } from "@/domain/orders/reservations";
+import { reserveUntil } from "@/domain/orders/reservations";
 import { expiryDay, zurichToday } from "@/domain/stock/lots";
 import { ATTRIBUTES } from "@/domain/products/variant-options";
 import { DEFAULT_OFFER_DISCOUNT, isValidOfferDiscount, offerPrice } from "@/domain/stock/offers";
@@ -182,15 +182,14 @@ export async function readCartCatalog(
     if (!product || !price) continue;
     const sellable = Boolean(variant.active) && isVisibleInStore(product.status, product.kind);
     const available = stock.available.get(variant.id) ?? 0;
-    const restockBy = expiryDay(product.restockBy);
-    const reservable = canReserve(
+    const until = reserveUntil(
       {
         status: product.status,
         kind: product.kind,
         restockType: product.restockType,
         active: Boolean(variant.active),
         available,
-        restockBy,
+        restockBy: expiryDay(product.restockBy),
       },
       today,
     );
@@ -198,7 +197,7 @@ export async function readCartCatalog(
       sellable,
       available,
       // F-060 CA-1: only a sold-out variant with its latest date ahead has one.
-      reserveUntil: reservable ? restockBy : null,
+      reserveUntil: until,
       price: toRappen(price.price),
       original: toRappen(price.original),
     });

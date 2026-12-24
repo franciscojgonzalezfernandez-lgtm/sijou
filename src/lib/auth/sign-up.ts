@@ -21,6 +21,8 @@ interface Pending {
   email: string;
   name: string;
   locale: Locale;
+  /** F-060 CA-4: a path of this site to go back to, already checked (`safeNext`). */
+  next?: string;
 }
 
 /**
@@ -65,7 +67,7 @@ export async function startSignUp(pending: Pending): Promise<void> {
 }
 
 export type FinishedSignUp =
-  | { status: "created"; userId: string; email: string; locale: Locale }
+  | { status: "created"; userId: string; email: string; next: string | null }
   | { status: "expired" }
   | { status: "exists" };
 
@@ -96,5 +98,5 @@ export async function finishSignUp(token: string, password: string): Promise<Fin
     accountId: user.id,
     password: await context.password.hash(password),
   });
-  return { status: "created", userId: user.id, email: user.email, locale: pending.locale };
+  return { status: "created", userId: user.id, email: user.email, next: pending.next ?? null };
 }

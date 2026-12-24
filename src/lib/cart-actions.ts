@@ -25,7 +25,9 @@ import { ATTRIBUTES, type Combination, valuesOf } from "@/domain/products/varian
 import { countryName } from "@/domain/shipping/countries";
 import { resolveCountry } from "@/domain/shipping/shipping";
 import { defaultLocale, isLocale, type Locale } from "@/i18n/locales";
+import { getPathname } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
+import { currentCustomer } from "@/lib/auth/customer";
 import { readCart, readCartCatalog, reconcileCart, writeCart } from "@/lib/cart";
 import { offerStock } from "@/lib/offers";
 import { offeredPackaging } from "@/lib/packaging";
@@ -39,6 +41,8 @@ export interface CartResult {
   message: string;
   /** Units in the cart after the action, for the header (F-020 CA-8). */
   count?: number;
+  /** F-060 CA-4: where to sign in first; it comes back to the product with its variant chosen. */
+  signIn?: string;
 }
 
 function localeOf(formData: FormData): Locale {
@@ -78,8 +82,9 @@ export async function addToCart(formData: FormData): Promise<CartResult> {
     payload.findByID({
       collection: "products",
       id: productId,
+      locale,
       depth: 0,
-      select: { status: true, kind: true },
+      select: { status: true, kind: true, slug: true },
       disableErrors: true,
     }),
     payload.find({
@@ -110,6 +115,13 @@ export async function addToCart(formData: FormData): Promise<CartResult> {
     pricesFor(payload, [doc]),
   ]);
   const units = available.get(match.id) ?? 0;
+  // F-060: «Reservar». With stock again, it is an ordinary purchase.
+  if (formData.get("reserve") === "1" && units <= 0) {
+    return addReservation(locale, match.id, formData.get("quantity"), {
+      slug: product.slug,
+      sku: match.sku,
+    });
+  }
   const check = checkQuantity(formData.get("quantity"), units);
   if (!check.ok) {
     if (check.reason === "soldOut") return { ok: false, message: t("soldOut") };
@@ -128,9 +140,65 @@ export async function addToCart(formData: FormData): Promise<CartResult> {
   return { ok: true, message: c("added"), count };
 }
 
+/**
+ * «Reservar» (F-060 CA-1, CA-3, CA-4): needs a signed-in customer, and accounts have a verified
+ * email. No limit but the cart's own. The server decides whether it can be reserved.
+ */
+async function addReservation(
+  locale: Locale,
+  variantId: number,
+  rawQuantity: FormDataEntryValue | null,
+  page: { slug: string | null | undefined; sku: string },
+): Promise<CartResult> {
+  const t = await getTranslations({ locale, namespace: "Product" });
+  const probe = addLine(EMPTY_CART, variantId, 1, 0, MAX_QUANTITY, "reserve");
+  if (!probe.ok) return { ok: false, message: t("unavailable") };
+  const payload = await getPayload({ config });
+  const entry = (await readCartCatalog(payload, probe.cart, locale)).entries.get(variantId);
+  if (!entry?.reserveUntil) return { ok: false, message: t("notReservable") };
+
+  if (!(await currentCustomer())) {
+    const back = page.slug
+      ? `${getPathname({ locale, href: { pathname: "/products/[slug]", params: { slug: page.slug } } })}?v=${encodeURIComponent(page.sku)}`
+      : getPathname({ locale, href: "/cart" });
+    const account = getPathname({ locale, href: "/account" });
+    return {
+      ok: false,
+      message: t("reserveAccount"),
+      signIn: `${account}?reserve=1&next=${encodeURIComponent(back)}`,
+    };
+  }
+
+  const check = checkQuantity(rawQuantity, MAX_QUANTITY);
+  const c = await getTranslations({ locale, namespace: "Cart" });
+  if (!check.ok) {
+    return {
+      ok: false,
+      message:
+        check.reason === "tooMany" ? c("maxQuantity", { count: MAX_QUANTITY }) : t("invalid"),
+    };
+  }
+  const change = addLine(
+    await readCart(),
+    variantId,
+    check.quantity,
+    entry.price,
+    MAX_QUANTITY,
+    "reserve",
+  );
+  if (!change.ok) {
+    if (change.reason === "tooMany") {
+      return { ok: false, message: c("maxQuantity", { count: MAX_QUANTITY }) };
+    }
+    return refusal(locale, change);
+  }
+  return { ok: true, message: t("reserved"), count: await writeCart(change.cart) };
+}
+
 /** The same, for the form without JavaScript: on success the customer lands on the cart. */
 export async function submitToCart(formData: FormData): Promise<void> {
   const result = await addToCart(formData);
+  if (result.signIn) redirect(result.signIn);
   if (result.ok) {
     const locale = localeOf(formData);
     redirect(`/${locale}${routing.pathnames["/cart"][locale]}`);

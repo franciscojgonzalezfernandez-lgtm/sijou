@@ -5,8 +5,10 @@ import { buttonClasses } from "@/components/ui/button";
 import { controlClasses } from "@/components/ui/field";
 import { Price } from "@/components/ui/price";
 import { LOW_STOCK } from "@/domain/catalog/listing";
-import { buttonState, soldOutValues, valueKey } from "@/domain/products/product-page";
+import { buttonState, maxUnits, soldOutValues, valueKey } from "@/domain/products/product-page";
 import type { RestockType } from "@/domain/products/status";
+import { expiryTimestamp } from "@/domain/stock/lots";
+import { formatDate } from "@/i18n/formats";
 import type { Locale } from "@/i18n/locales";
 import { submitToCart } from "@/lib/cart-actions";
 import type { ProductPageVariant, StoreProduct } from "@/lib/catalog";
@@ -33,7 +35,11 @@ export async function PurchaseForm({
   const marks = soldOutValues(variants, options, current.values);
 
   const stockText = (variant: ProductPageVariant, restockType: RestockType) => {
-    const state = buttonState(variant.available, restockType);
+    const state = buttonState(variant.available, restockType, variant.reserveUntil);
+    if (state === "reserve") {
+      const date = formatDate(new Date(expiryTimestamp(variant.reserveUntil!)), locale);
+      return `${t("soldOut")}. ${t("reserveUntil", { date })}`;
+    }
     if (state === "soldOut") return t("soldOut");
     if (state === "comingBack") return `${t("soldOut")}. ${t("comingBack")}`;
     return variant.available <= LOW_STOCK ? l("few", { count: variant.available }) : t("inStock");
@@ -99,6 +105,9 @@ export async function PurchaseForm({
           >
             <Price price={variant.price} labels={labels} />
             <p className="type-body-sm text-ink">{stock}</p>
+            {variant.available <= 0 && variant.reserveUntil && (
+              <p className="type-body-sm text-ink">{t("reserveAccount")}</p>
+            )}
             <p className="type-body-sm text-ink-muted">{t("sku", { sku: variant.sku })}</p>
           </fieldset>
         );
@@ -115,22 +124,23 @@ export async function PurchaseForm({
             type="number"
             inputMode="numeric"
             min={1}
-            max={Math.max(1, current.available)}
+            max={maxUnits(current)}
             defaultValue={1}
             className={controlClasses}
           />
         </div>
         {variants.map((variant) => {
           const own = variant.id === current.id;
-          const state = buttonState(variant.available, product.restockType);
+          const state = buttonState(variant.available, product.restockType, variant.reserveUntil);
           return (
             <fieldset key={variant.id} data-panel={variant.id} hidden={!own} disabled={!own}>
               <button
                 type="submit"
-                disabled={state !== "add"}
+                {...(state === "reserve" && { name: "reserve", value: "1" })}
+                disabled={state !== "add" && state !== "reserve"}
                 className={buttonClasses("primary", "min-w-56")}
               >
-                {state === "add" ? t("add") : t("soldOut")}
+                {t(state === "comingBack" ? "soldOut" : state)}
               </button>
             </fieldset>
           );

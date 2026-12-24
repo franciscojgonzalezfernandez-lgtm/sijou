@@ -191,6 +191,9 @@ export interface Product {
    */
   publishedAt?: string | null;
   restockType?: ('replenishable' | 'limited') | null;
+  /**
+   * Con una fecha, lo agotado se puede reservar pagando por adelantado, y la tienda promete enviarlo como muy tarde ese día. Sin fecha, o cuando ya ha pasado, no se aceptan reservas nuevas. Cambiarla no afecta a las ya hechas.
+   */
   restockBy?: string | null;
   /**
    * Cuando a un lote le quedan pocos días para caducar, se vende en Ofertas con este descuento.

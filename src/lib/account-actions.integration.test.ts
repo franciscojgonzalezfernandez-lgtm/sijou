@@ -197,6 +197,21 @@ describe("customer accounts (F-007)", () => {
     expect((await emailsTo(email("again"))).map((row) => row.template)).toEqual(["account-verify"]);
   });
 
+  it("F-060 CA-4: signing up goes back to what was being reserved, only within the shop", async () => {
+    const back = "/es/productos/crema?v=CR-50";
+    for (const [name, next, goes] of [
+      ["back", back, back],
+      ["outside", "//evil.example", "/es/cuenta?verified=1"],
+    ] as const) {
+      await signUp(idle, form({ locale: "es", email: email(name), next }));
+      const token = tokenOf((await emailsTo(email(name)))[0]?.data?.url) ?? "";
+      await createAccount(idle, form({ locale: "es", token, password: pass(name) }));
+      expect(request.redirects.at(-1)).toBe(goes);
+      await signOut(form({}));
+      request.jar.clear();
+    }
+  });
+
   it("D-6: signing up with a known email answers the same and warns the owner", async () => {
     await verifiedAccount("known", pass("first"));
     expect(await signUp(idle, form({ name: "Eve", email: email("known") }))).toEqual({

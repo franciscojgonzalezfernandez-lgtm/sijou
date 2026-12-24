@@ -43,6 +43,13 @@ vi.mock("next/headers", () => ({
     }),
 }));
 
+/** The signed-in customer, or a guest (null). */
+const customer = vi.hoisted(() => ({ current: null as { id: string; email: string } | null }));
+vi.mock("./auth/customer", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  currentCustomer: () => Promise.resolve(customer.current),
+}));
+
 /** F-030 against a real, migrated Postgres: the actions, the cookie and the cart page's view. */
 const url = process.env.DATABASE_URL;
 const tag = `cart-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
@@ -133,6 +140,77 @@ describe.runIf(url)("cart in Postgres (F-030)", () => {
     const { rows } = await payload.db.drizzle.execute<{ reason: string }>(sql`
       SELECT reason FROM stock_movements WHERE variant_id = ${cream.variantId}`);
     expect(rows.map((r) => r.reason)).toEqual(["receipt"]);
+  });
+
+  describe("F-060: «Reservar»", () => {
+    const until = (id: number, day: string | null, extra = {}) =>
+      payload.update({
+        collection: "products",
+        id,
+        data: { restockBy: day && `${day}T12:00:00.000Z`, ...extra },
+        overrideAccess: true,
+        context: { skipPublishCheck: true },
+      });
+    const reserve = (productId: number, quantity: number | string = 1) =>
+      addToCart(form({ product: productId, quantity, reserve: 1 }));
+    let balm: { productId: number; variantId: number };
+
+    beforeAll(async () => {
+      balm = await stocked(12, 0);
+      await until(balm.productId, "2099-04-01");
+    });
+    beforeEach(() => {
+      customer.current = { id: "c1", email: "ana@example.test" };
+    });
+
+    it("CA-4: a guest is sent to sign in, and back to the product with its variant", async () => {
+      customer.current = null;
+      const { docs } = await payload.find({
+        collection: "variants",
+        where: { id: { equals: balm.variantId } },
+        depth: 1,
+      });
+      const { sku, product } = docs[0]!;
+      const slug = typeof product === "object" ? product.slug : "";
+      const result = await reserve(balm.productId);
+      expect(result).toMatchObject({ ok: false, message: "reserveAccount" });
+      const target = new URL(result.signIn!, "https://shop.example");
+      expect(target.pathname).toBe("/es/cuenta");
+      expect(target.searchParams.get("reserve")).toBe("1");
+      expect(target.searchParams.get("next")).toBe(`/es/productos/${slug}?v=${sku}`);
+      expect(cart().lines).toEqual([]);
+    });
+
+    it("CA-3: signed in, any quantity up to the cart's own limit", async () => {
+      expect(await reserve(balm.productId, 60)).toEqual({
+        ok: true,
+        message: "reserved",
+        count: 60,
+      });
+      expect(cart().lines).toEqual([
+        { variantId: balm.variantId, quantity: 60, seenPrice: 1200, reserve: true },
+      ]);
+      expect(await reserve(balm.productId, 40)).toEqual({ ok: false, message: "maxQuantity" });
+      expect(await reserve(balm.productId, 100)).toEqual({ ok: false, message: "maxQuantity" });
+      expect(await reserve(balm.productId, "x")).toEqual({ ok: false, message: "invalid" });
+    });
+
+    it("CA-1: only a replenishable product with its date ahead; never a limited one", async () => {
+      const other = await stocked(12, 0);
+      expect(await reserve(other.productId)).toEqual({ ok: false, message: "notReservable" });
+      await until(other.productId, "2020-01-01");
+      expect(await reserve(other.productId)).toEqual({ ok: false, message: "notReservable" });
+      await until(other.productId, "2099-04-01", { restockType: "limited" });
+      expect(await reserve(other.productId)).toEqual({ ok: false, message: "notReservable" });
+    });
+
+    it("«Añadir» never reserves by itself, and with stock «Reservar» is a purchase", async () => {
+      expect(await add(balm.productId, 1)).toEqual({ ok: false, message: "soldOut" });
+      await receiveLot(payload, admin, { variantId: balm.variantId, code: "L9", quantity: 2 });
+      customer.current = null;
+      expect(await reserve(balm.productId)).toMatchObject({ ok: true, message: "added" });
+      expect(cart().lines).toEqual([{ variantId: balm.variantId, quantity: 1, seenPrice: 1200 }]);
+    });
   });
 
   it("F-016: a packaging option is never a cart line", async () => {
