@@ -70,7 +70,7 @@ test.describe("F-007 customer accounts", () => {
 
   test("CA-2, CA-4, D-6: signing up sends a link to choose the password, in the active language", async ({
     page,
-  }) => {
+  }, testInfo) => {
     await visit(page, "/de/konto/registrieren");
     await expect(page.getByRole("heading", { level: 1, name: "Konto erstellen" })).toBeVisible();
     // F-070 H-12: no password here; it is chosen from the email's link.
@@ -82,12 +82,15 @@ test.describe("F-007 customer accounts", () => {
       page.getByRole("main").getByRole("status").filter({ hasText: "Passwort" }),
     ).toBeVisible();
 
-    // No account until the link is used: signing in finds nothing.
-    await visit(page, "/en/account");
-    await signIn(page, `${tag}@example.com`, "any-password-at-all");
-    await expect(page.getByRole("main").getByRole("alert")).toHaveText(
-      "The email or password is not correct.",
-    );
+    // No account until the link is used: signing in finds nothing. Vercel sets the real IP, so
+    // against a deployment every device shares one, and its limit of 5 failures (CA-5): once there.
+    if (!process.env.BASE_URL || testInfo.project.name === "desktop-chrome") {
+      await visit(page, "/en/account");
+      await signIn(page, `${tag}@example.com`, "any-password-at-all");
+      await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+        "The email or password is not correct.",
+      );
+    }
 
     // The link's page: the password needs 12 characters (CA-4, H-11), then the link is checked.
     await visit(page, "/en/account/verify?token=broken");
