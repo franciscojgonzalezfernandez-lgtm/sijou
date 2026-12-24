@@ -11,7 +11,7 @@ import { Link } from "@/components/ui/link";
 import { getPathname } from "@/i18n/navigation";
 import { fixedPaths, localeOf } from "@/i18n/paths";
 import { checkoutSummary } from "@/lib/checkout";
-import { orderBySession } from "@/lib/orders";
+import { ordersBySession } from "@/lib/orders";
 import { paymentsMode } from "@/lib/stripe";
 
 export const instant = false;
@@ -48,12 +48,12 @@ export default async function ConfirmationPage({
 
   const t = await getTranslations({ locale, namespace: "Checkout" });
   // F-033: the order exists once the webhook has run; until then the page keeps «processing».
-  const order =
+  const orders =
     summary.outcome === "paid" && sessionId
-      ? await orderBySession(await getPayload({ config }), sessionId)
-      : null;
-  const paid = order !== null;
-  const cancelled = order?.status === "cancelled";
+      ? await ordersBySession(await getPayload({ config }), sessionId)
+      : [];
+  const paid = orders.length > 0;
+  const cancelled = paid && orders.every((order) => order.status === "cancelled");
   const outcome = cancelled ? "cancelled" : paid ? "paid" : "processing";
   const tries = Math.max(0, Number.parseInt(first(query.try) ?? "0", 10) || 0);
   const path = getPathname({ locale, href: "/checkout/confirmation" });
@@ -75,12 +75,19 @@ export default async function ConfirmationPage({
           <p role="status" data-outcome={outcome} className="type-body measure">
             {cancelled ? t("cancelledText") : paid ? t("paidText") : t("processingText")}
           </p>
-          {order && (
-            <p className="type-body measure" data-order-number={order.number}>
-              {t("orderNumber", { number: order.number })}
+          {orders.map((order) => (
+            <p
+              key={order.number}
+              className="type-body measure"
+              data-order-number={order.number}
+              data-order-kind={order.kind}
+            >
+              {t(order.kind === "reservation" ? "reservationNumber" : "orderNumber", {
+                number: order.number,
+              })}
             </p>
-          )}
-          {order && !cancelled && order.refunded > 0 && (
+          ))}
+          {!cancelled && orders.some((order) => order.refunded > 0) && (
             <p className="type-body measure">{t("partlyRefunded")}</p>
           )}
           {summary.email && (

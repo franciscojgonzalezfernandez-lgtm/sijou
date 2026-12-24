@@ -8,10 +8,10 @@
 - [x] El panel entiende la línea reservada: etiqueta, sin envíos, sin editar líneas, reembolso sin devolver stock (D-11)
 
 ## Fase 2: pago
-- [ ] Carrito con líneas de reserva (D-2) y envío (D-4)
-- [ ] Checkout con cuenta verificada (CA-5) y aviso de los dos pedidos (CA-7)
-- [ ] Webhook: dos pedidos y un pago (CA-6), reparto del saldo (D-6)
-- [ ] Reembolsos con un pago compartido (D-7)
+- [x] Carrito con líneas de reserva (D-2) y envío (D-4)
+- [x] Checkout con cuenta verificada (CA-5) y aviso de los dos pedidos (CA-7)
+- [x] Webhook: dos pedidos y un pago (CA-6), reparto del saldo (D-6)
+- [x] Reembolsos con un pago compartido (D-7)
 
 ## Fase 3: tienda
 - [ ] Fecha máxima en el panel y ficha con «Reservar» (CA-1, CA-2, CA-4)

@@ -64,9 +64,14 @@ export async function startCheckout(formData: FormData): Promise<void> {
     await writeCart(corrected(view));
     // Only prices and quantities are accepted for the customer. A country or a packaging that
     // is no longer offered has to be chosen again, on the cart.
-    if (problems.every((problem) => problem === "lines")) {
+    if (problems.every((problem) => problem === "lines" || problem === "account")) {
       ({ view, problems, input } = await prepareCheckout(locale, Date.now(), credit));
     }
+  }
+  // F-060 CA-5: the cart is right, but a reservation needs an account. Then, back to the cart.
+  if (!input && problems.length === 1 && problems[0] === "account") {
+    const account = getPathname({ locale, href: "/account" });
+    redirect(`${account}?reserve=1&next=${encodeURIComponent(cartPath)}`);
   }
   if (!input) {
     redirect(problems.includes("empty") ? cartPath : `${cartPath}?changed=1`);

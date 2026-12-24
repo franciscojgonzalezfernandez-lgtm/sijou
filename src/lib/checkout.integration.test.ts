@@ -1,9 +1,9 @@
 import { sql } from "@payloadcms/db-postgres";
 import { getPayload, type Payload } from "payload";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CHECKOUT_SESSION_LIMIT } from "@/domain/auth/auth";
-import { parseCart } from "@/domain/cart/cart";
+import { parseCart, serializeCart, type Cart } from "@/domain/cart/cart";
 import { chargedTotal, sessionParams } from "@/domain/checkout/checkout";
 import config from "@/payload.config";
 
@@ -20,7 +20,7 @@ import {
 import { startCheckout } from "./checkout-actions";
 import { addMovement, availableCredit } from "./credit";
 import { sell } from "./packs";
-import { receiveLot } from "./stock";
+import { consume, receiveLot } from "./stock";
 
 const jar = vi.hoisted(
   () => new Map<string, { value: string; options: Record<string, unknown> }>(),
@@ -491,6 +491,74 @@ describe.runIf(url)("checkout in Postgres (F-032)", () => {
       await pay({ credit: "1" });
       expect(stripe.sessions.get("cs_test_fake1")!.amount_total).toBe(total);
       expect(stripe.coupons.size).toBe(0);
+    });
+  });
+
+  describe("F-060: reservations", () => {
+    async function reservable() {
+      const { productId, variantId } = await stocked(10, 1);
+      await consume(payload, {
+        variantId,
+        quantity: 1,
+        reason: "sale",
+        refType: "order",
+        refId: "0",
+      });
+      await payload.update({
+        collection: "products",
+        id: productId,
+        data: { restockBy: "2099-04-01T12:00:00.000Z" },
+        overrideAccess: true,
+        context: { skipPublishCheck: true },
+      });
+      return variantId;
+    }
+    const cookie = (lines: Cart["lines"]) =>
+      jar.set("cart", {
+        value: serializeCart({ lines, country: "CH", packaging: null }),
+        options: {},
+      });
+
+    afterEach(() => {
+      signedIn.email = null;
+    });
+
+    it("CA-5: «Pagar» without an account asks for one and comes back to the cart", async () => {
+      const variantId = await reservable();
+      cookie([{ variantId, quantity: 2, seenPrice: 1000, reserve: true }]);
+      const before = stripe.sessions.size;
+      expect(await pay()).toBe(`/es/account?reserve=1&next=${encodeURIComponent("/es/cart")}`);
+      expect(stripe.sessions.size).toBe(before);
+    });
+
+    it("CA-6, D-3: signed in, one session with both lines, the date and the email fixed", async () => {
+      signedIn.email = `${tag}-Reserva@example.com`;
+      const variantId = await reservable();
+      const other = await stocked(20, 5);
+      cookie([
+        { variantId: other.variantId, quantity: 1, seenPrice: 2000 },
+        { variantId, quantity: 2, seenPrice: 1000, reserve: true },
+      ]);
+      expect(await pay()).toBe("/es/checkout");
+      const params = stripe.sessions.get(jar.get("checkout")!.value)!.params as {
+        customer_email?: string;
+        line_items: { price_data: { product_data: { metadata: Record<string, string> } } }[];
+      };
+      expect(params.customer_email).toBe(`${tag}-reserva@example.com`);
+      expect(params.line_items.map((l) => l.price_data.product_data.metadata.pool)).toEqual([
+        undefined,
+        "reserve",
+      ]);
+      expect(params.line_items[1]?.price_data.product_data.metadata.until).toBe("2099-04-01");
+    });
+
+    it("D-2: stock that came back is shown on the cart before paying it as a purchase", async () => {
+      const variantId = await reservable();
+      await receiveLot(payload, admin, { variantId, code: "L2", quantity: 5 });
+      cookie([{ variantId, quantity: 2, seenPrice: 1000, reserve: true }]);
+      expect(await pay()).toBe("/es/cart?changed=1");
+      // Seen and accepted: a guest pays it like anything in stock.
+      expect(await pay({ seen: "1" })).toBe("/es/checkout");
     });
   });
 

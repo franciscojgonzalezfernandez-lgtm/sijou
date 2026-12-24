@@ -347,3 +347,62 @@ describe("F-014 D-13: an offer line", () => {
     );
   });
 });
+
+describe("reservations at the checkout (F-060)", () => {
+  const reserved = {
+    ...input().lines[1]!,
+    detail: "100 g · Reserva · como muy tarde el 1 de abril",
+    variant: "100 g",
+    reservedUntil: "2027-04-01",
+  };
+
+  it("CA-5: asks for an account, only when something is reserved", () => {
+    const check = { country: "ok", quoted: true, packaging: "none" } as const;
+    const lines = [ok, { ...ok, reserve: true as const }];
+    expect(checkoutProblems({ ...check, lines })).toEqual(["account"]);
+    expect(checkoutProblems({ ...check, lines, signedIn: true })).toEqual([]);
+    expect(checkoutProblems({ ...check, lines: [ok], signedIn: false })).toEqual([]);
+  });
+
+  it("D-2: a reservation that is a normal purchase now is a change to accept", () => {
+    const lines = [{ ...ok, restocked: true as const }];
+    expect(checkoutProblems({ lines, country: "ok", quoted: true, packaging: "none" })).toEqual([
+      "lines",
+    ]);
+  });
+
+  it("D-3, D-8: Stripe gets the date, the plain name and the account's email", () => {
+    const params = sessionParams(input({ lines: [reserved], customerEmail: "ana@example.com" }));
+    expect(params.customer_email).toBe("ana@example.com");
+    expect(params.line_items?.[0]?.price_data?.product_data).toEqual({
+      name: "Jabón · 100 g · Reserva · como muy tarde el 1 de abril",
+      metadata: {
+        kind: "product",
+        variant: "4",
+        original: "900",
+        pool: "reserve",
+        until: "2027-04-01",
+        name: "Jabón · 100 g",
+      },
+    });
+    const plain = sessionParams(input({ lines: [{ ...reserved, variant: null }] }));
+    expect(plain.line_items?.[0]?.price_data?.product_data?.metadata).toMatchObject({
+      name: "Jabón",
+    });
+    expect(plain).not.toHaveProperty("customer_email");
+  });
+
+  it("the date, the pool and the customer are part of the cart that is paid", () => {
+    const normal = { ...reserved, reservedUntil: undefined };
+    const prints = [
+      input({ lines: [normal] }),
+      input({ lines: [reserved] }),
+      input({ lines: [{ ...reserved, reservedUntil: "2027-05-01" }] }),
+      input({ lines: [reserved], customerEmail: "ana@example.com" }),
+      input({ lines: [reserved], customerEmail: "eva@example.com" }),
+      input({ lines: [normal, reserved] }),
+    ].map(cartFingerprint);
+    expect(new Set(prints).size).toBe(prints.length);
+    expect(cartFingerprint(input({ lines: [reserved, normal] }))).toBe(prints.at(-1));
+  });
+});

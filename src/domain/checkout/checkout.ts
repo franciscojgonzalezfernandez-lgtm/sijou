@@ -22,13 +22,20 @@ export type CheckoutProblem =
   /** No country, or one the shop no longer ships to. */
   | "country"
   /** The chosen packaging is no longer offered. */
-  | "packaging";
+  | "packaging"
+  /** F-060 CA-5: a reservation needs a signed-in customer. */
+  | "account";
 
 export interface CheckoutCheck {
   lines: readonly {
     status: "ok" | "clamped" | "soldOut" | "unavailable";
     previousPrice: number | null;
+    reserve?: true;
+    /** F-060 D-2: it was a reservation and is bought normally now. */
+    restocked?: true;
   }[];
+  /** F-060 CA-5: whether a customer with a verified email is signed in. */
+  signedIn?: boolean;
   /** The cart's own country choice. */
   country: "none" | "ok" | "removed";
   /** Whether shipping could be quoted for the country the summary used. */
@@ -40,11 +47,16 @@ export interface CheckoutCheck {
 export function checkoutProblems(check: CheckoutCheck): CheckoutProblem[] {
   const problems: CheckoutProblem[] = [];
   if (check.lines.length === 0) problems.push("empty");
-  if (check.lines.some((line) => line.status !== "ok" || line.previousPrice !== null)) {
+  if (
+    check.lines.some(
+      (line) => line.status !== "ok" || line.previousPrice !== null || line.restocked,
+    )
+  ) {
     problems.push("lines");
   }
   if (check.country === "removed" || !check.quoted) problems.push("country");
   if (check.packaging === "removed") problems.push("packaging");
+  if (!check.signedIn && check.lines.some((line) => line.reserve)) problems.push("account");
   return problems;
 }
 
@@ -55,8 +67,10 @@ export function checkoutProblems(check: CheckoutCheck): CheckoutProblem[] {
 export interface CheckoutLine {
   variantId: number;
   name: string;
-  /** "50 ml · Lavanda", or null. */
+  /** "50 ml · Lavanda", with the offer's or the reservation's date, or null. */
   detail: string | null;
+  /** F-060: "50 ml · Lavanda" alone, only on a reservation. */
+  variant?: string | null;
   quantity: number;
   /** Rappen the customer pays per unit (promotion applied). */
   price: number;
@@ -65,6 +79,8 @@ export interface CheckoutLine {
   promotionId: number | null;
   /** F-014 D-13: sold from the lots on offer. */
   offer?: boolean;
+  /** F-060 D-8: a reservation, with the latest day the customer was promised (`YYYY-MM-DD`). */
+  reservedUntil?: string;
 }
 
 export interface CheckoutPackaging {
@@ -81,6 +97,8 @@ export interface CheckoutInput {
   /** ISO 3166-1 alpha-2: the only country Stripe accepts an address in (D-4). */
   country: string;
   locale: CheckoutLocale;
+  /** F-060 D-3: with reservations, the account's verified email, which Stripe does not let change. */
+  customerEmail?: string;
   /** This shop's origin: a Stripe account shared by several environments tells them apart. */
   site: string;
   fingerprint: string;
@@ -142,6 +160,14 @@ export function sessionParams(input: CheckoutInput): Params {
           original: String(line.original),
           ...(line.promotionId === null ? {} : { promotion: String(line.promotionId) }),
           ...(line.offer ? { pool: "offer" } : {}),
+          ...(line.reservedUntil
+            ? {
+                pool: "reserve",
+                until: line.reservedUntil,
+                // The order keeps the name without the date, which it has apart.
+                name: clip(line.variant ? `${line.name} · ${line.variant}` : line.name, 250),
+              }
+            : {}),
         },
       },
     },
@@ -216,6 +242,7 @@ export function sessionParams(input: CheckoutInput): Params {
               },
             },
           ],
+          ...(input.customerEmail ? { customer_email: input.customerEmail } : {}),
         }),
     custom_fields: [
       optionalText(CUSTOM_FIELDS.company, input.labels.company),
@@ -258,19 +285,30 @@ export const SESSION_SECONDS = 31 * 60;
  * a cart is only used while the cart still has its fingerprint.
  */
 export function cartFingerprint(
-  input: Pick<CheckoutInput, "lines" | "packaging" | "shipping" | "country" | "locale">,
+  input: Pick<
+    CheckoutInput,
+    "lines" | "packaging" | "shipping" | "country" | "locale" | "customerEmail"
+  >,
 ): string {
   const canonical = JSON.stringify([
     [...input.lines]
-      .sort((a, b) => a.variantId - b.variantId || Number(a.offer ?? 0) - Number(b.offer ?? 0))
+      .sort(
+        (a, b) =>
+          a.variantId - b.variantId ||
+          Number(a.offer ?? 0) - Number(b.offer ?? 0) ||
+          Number(Boolean(a.reservedUntil)) - Number(Boolean(b.reservedUntil)),
+      )
       .map((line) => {
         const own = [line.variantId, line.quantity, line.price, line.original, line.promotionId];
+        if (line.reservedUntil) return [...own, "reserve", line.reservedUntil];
         return line.offer ? [...own, "offer"] : own;
       }),
     input.packaging ? [input.packaging.variantId, input.packaging.price] : null,
     [input.shipping.zone, input.shipping.charged],
     input.country,
     input.locale,
+    // F-060 D-3: another customer never pays with the first one's email.
+    ...(input.customerEmail ? [input.customerEmail] : []),
   ]);
   return createHash("sha256").update(canonical).digest("hex").slice(0, 32);
 }

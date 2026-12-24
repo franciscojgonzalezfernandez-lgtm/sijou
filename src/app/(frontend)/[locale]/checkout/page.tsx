@@ -35,8 +35,10 @@ export default async function CheckoutPage({ params }: PageProps<"/[locale]/chec
   if (!paymentsEnabled()) redirect(cart);
 
   // CA-1: the cart is read again here too: a session is only shown for the cart as it is now.
-  const { view, input } = await prepareCheckout(locale);
-  if (!input) redirect(view.lines.length === 0 ? cart : `${cart}?changed=1`);
+  const { view, problems, input } = await prepareCheckout(locale);
+  // F-060 CA-5: signed out meanwhile: nothing changed in the cart, «Pagar» asks to sign in.
+  const signedOut = problems.every((problem) => problem === "account");
+  if (!input) redirect(view.lines.length === 0 || signedOut ? cart : `${cart}?changed=1`);
   const session = await reusableSession(opened, input.fingerprint);
   if (!session) redirect(cart);
 
@@ -61,6 +63,15 @@ export default async function CheckoutPage({ params }: PageProps<"/[locale]/chec
             className="border-line bg-surface type-body rounded-md border p-4 font-semibold"
           >
             {t("testMode")}
+          </p>
+        )}
+        {view.kind !== "sale" && (
+          // F-060 CA-7: said before paying.
+          <p
+            data-reservation-notice={view.kind}
+            className="border-line bg-surface type-body measure rounded-md border p-4"
+          >
+            {t(view.kind === "mixed" ? "twoOrders" : "reservationOnly")}
           </p>
         )}
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -97,6 +108,13 @@ export default async function CheckoutPage({ params }: PageProps<"/[locale]/chec
                       locale,
                     ),
                   }),
+                ...(line.reservedUntil
+                  ? {
+                      note: t("reserveLine", {
+                        date: formatDate(new Date(expiryTimestamp(line.reservedUntil)), locale),
+                      }),
+                    }
+                  : {}),
               })),
               ...(packaging.kind === "chosen"
                 ? [
