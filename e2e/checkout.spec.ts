@@ -527,6 +527,7 @@ test.describe("F-060 reservations", () => {
           // F-033 CA-9: what was paid does not come back from the account on the next sign-in.
           await visit(page, "/es/cuenta");
           await page.getByRole("button", { name: "Salir" }).click();
+          await expect(page.getByRole("heading", { name: "Entrar" })).toBeVisible();
           await page.getByLabel("Email").fill(SEED_CUSTOMER_EMAIL);
           await page.getByLabel("Contraseña").fill(password!);
           await page.getByRole("button", { name: "Entrar" }).click();
