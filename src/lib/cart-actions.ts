@@ -10,6 +10,7 @@ import {
   type Cart,
   type CartChange,
   EMPTY_CART,
+  type LinePool,
   MAX_QUANTITY,
   removeLine,
   setCountry,
@@ -148,13 +149,13 @@ export async function addOfferToCart(formData: FormData): Promise<CartResult> {
   if (variantId === null) return unavailable;
 
   const payload = await getPayload({ config });
-  const probe = addLine(EMPTY_CART, variantId, 1, 0, 1, true);
+  const probe = addLine(EMPTY_CART, variantId, 1, 0, 1, "offer");
   if (!probe.ok) return unavailable;
   const { offers } = await readCartCatalog(payload, probe.cart, locale);
   const entry = offers.get(variantId);
   if (!entry?.sellable) return unavailable;
 
-  const change = addLine(await readCart(), variantId, 1, entry.price, entry.available, true);
+  const change = addLine(await readCart(), variantId, 1, entry.price, entry.available, "offer");
   if (!change.ok) return refusal(locale, change);
   const count = await writeCart(change.cart);
   const c = await getTranslations({ locale, namespace: "Cart" });
@@ -172,10 +173,19 @@ export async function submitOfferToCart(formData: FormData): Promise<void> {
 
 /**
  * A line's variant, its product's name and its stock now (constitution IV); for a line of
- * «Ofertas», the units on offer (F-014 D-11).
+ * «Ofertas», the units on offer (F-014 D-11); for a reservation, the technical limit while it can
+ * be made (F-060 CA-3).
  */
-async function lineStock(variantId: number, locale: Locale, offer: boolean) {
+async function lineStock(variantId: number, locale: Locale, pool: LinePool) {
   const payload = await getPayload({ config });
+  if (pool === "reserve") {
+    const line = { variantId, quantity: 1, seenPrice: 0, reserve: true };
+    const read = await readCartCatalog(payload, { ...EMPTY_CART, lines: [line] }, locale);
+    return {
+      available: read.entries.get(variantId)?.reserveUntil ? MAX_QUANTITY : 0,
+      name: read.details.get(variantId)?.name ?? "",
+    };
+  }
   const variant = await payload.findByID({
     collection: "variants",
     id: variantId,
@@ -183,9 +193,10 @@ async function lineStock(variantId: number, locale: Locale, offer: boolean) {
     disableErrors: true,
   });
   if (!variant) return null;
-  const available = offer
-    ? new Map([...(await offerStock(payload, [variantId]))].map(([id, s]) => [id, s.units]))
-    : (await availabilityOf(payload, [variant])).available;
+  const available =
+    pool === "offer"
+      ? new Map([...(await offerStock(payload, [variantId]))].map(([id, s]) => [id, s.units]))
+      : (await availabilityOf(payload, [variant])).available;
   const productId = typeof variant.product === "number" ? variant.product : variant.product.id;
   const product = await payload.findByID({
     collection: "products",
@@ -210,15 +221,25 @@ export async function changeCart(formData: FormData): Promise<CartResult> {
   const locale = localeOf(formData);
   const t = await getTranslations({ locale, namespace: "Cart" });
   const intent = formData.get("intent");
-  const cart = await readCart();
+  let cart = await readCart();
 
   if (intent === "update" || intent === "remove") {
     const variantId = positiveId(formData.get("variant"));
     if (variantId === null) return { ok: false, message: t("error") };
-    const offer = formData.get("offer") === "1";
-    const stock = await lineStock(variantId, locale, offer);
+    const pool: LinePool =
+      formData.get("offer") === "1"
+        ? "offer"
+        : formData.get("reserve") === "1"
+          ? "reserve"
+          : "normal";
+    // F-060 D-2: the page shows a reservation whose stock came back as a normal line. Without
+    // JavaScript nothing saved that yet.
+    if (cart.lines.some((line) => line.reserve)) {
+      cart = (await reconcileCart(await getPayload({ config }), cart, locale)).cart;
+    }
+    const stock = await lineStock(variantId, locale, pool);
     if (intent === "remove") {
-      return save(removeLine(cart, variantId, offer), t("removed", { name: stock?.name ?? "" }));
+      return save(removeLine(cart, variantId, pool), t("removed", { name: stock?.name ?? "" }));
     }
     const field = formData.get("quantity");
     const raw = typeof field === "string" ? field.trim() : "";
@@ -227,7 +248,7 @@ export async function changeCart(formData: FormData): Promise<CartResult> {
     if (quantity > MAX_QUANTITY) {
       return { ok: false, message: t("maxQuantity", { count: MAX_QUANTITY }) };
     }
-    const change = setQuantity(cart, variantId, quantity, stock?.available ?? 0, offer);
+    const change = setQuantity(cart, variantId, quantity, stock?.available ?? 0, pool);
     if (!change.ok) return refusal(locale, change);
     const name = stock?.name ?? "";
     return save(

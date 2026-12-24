@@ -57,6 +57,9 @@ interface Shipment {
 interface Order {
   id: number;
   number: string;
+  /** F-060 CA-6: the order paid with the same payment. */
+  linkedOrder?: number | null;
+  kind?: "sale" | "reservation" | null;
   status: OrderStatus;
   createdAt: string;
   email: string;
@@ -368,6 +371,16 @@ export const OrderPanel: UIFieldClientComponent = () => {
             {" · "}
             {when(order.createdAt)}
           </p>
+          {order.linkedOrder && (
+            // F-040 CA-11.
+            <p className="order-panel__state">
+              <a href={`/admin/collections/orders/${order.linkedOrder}`} data-linked-order>
+                {order.kind === "reservation"
+                  ? "Ver el pedido de lo disponible, pagado a la vez"
+                  : "Ver la reserva pagada a la vez"}
+              </a>
+            </p>
+          )}
         </div>
         <div className="order-panel__actions">
           {transitions.map((to) => (

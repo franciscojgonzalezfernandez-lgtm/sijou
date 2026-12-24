@@ -135,6 +135,22 @@ export interface OrderMoney {
   editCreditUsed?: number;
 }
 
+/** What Stripe charged for the order, before giving anything back. */
+const moneyPaid = (order: OrderMoney): number =>
+  order.total -
+  order.credit +
+  (order.editCredit ?? 0) +
+  (order.editCard ?? 0) -
+  (order.editCharged ?? 0);
+
+/** What Stripe already gave back. */
+const moneyBack = (order: OrderMoney): number =>
+  order.refunded - order.creditBack + (order.editCard ?? 0);
+
+/** F-060 D-7: what Stripe can still give back of this order's part of the payment. */
+export const moneyLeft = (order: OrderMoney): number =>
+  Math.max(0, moneyPaid(order) - moneyBack(order));
+
 /**
  * F-045 D-14 (CA-10): how a refund of `amount` goes back: card first, up to what Stripe charged
  * and has not given back, then as credit, up to what was taken and has not come back. Null when
@@ -146,16 +162,8 @@ export function refundParts(
 ): { money: number; credit: number } | null {
   const parts = splitRefund(
     amount,
-    {
-      money:
-        order.total -
-        order.credit +
-        (order.editCredit ?? 0) +
-        (order.editCard ?? 0) -
-        (order.editCharged ?? 0),
-      credit: order.creditTaken + (order.editCreditUsed ?? 0),
-    },
-    { money: order.refunded - order.creditBack + (order.editCard ?? 0), credit: order.creditBack },
+    { money: moneyPaid(order), credit: order.creditTaken + (order.editCreditUsed ?? 0) },
+    { money: moneyBack(order), credit: order.creditBack },
   );
   return parts.money + parts.credit === amount ? parts : null;
 }

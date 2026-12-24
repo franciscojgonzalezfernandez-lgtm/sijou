@@ -328,6 +328,16 @@ export interface StripeRefund {
 /** Stripe's states of a refund that moves (or moved) money back; `failed` and `canceled` do not. */
 const LIVE = new Set(["succeeded", "pending", "requires_action"]);
 
+export interface MissingRefund {
+  id: string;
+  amount: number;
+  source: RefundSource;
+  /** False when `refunded` has it already. */
+  counts: boolean;
+  /** The order it names, on the shop's own refunds. */
+  order?: string;
+}
+
 /**
  * Plan D-5: the refunds of a charge that the order does not have yet. The out-of-stock refund of
  * F-033 is already counted in `refunded` from the start, so it is recorded without adding again.
@@ -335,7 +345,7 @@ const LIVE = new Set(["succeeded", "pending", "requires_action"]);
 export function missingRefunds(
   refunds: readonly StripeRefund[],
   recorded: ReadonlySet<string>,
-): { id: string; amount: number; source: RefundSource; counts: boolean }[] {
+): MissingRefund[] {
   return refunds
     .filter((refund) => !recorded.has(refund.id) && LIVE.has(refund.status ?? ""))
     .map((refund) => {
@@ -345,6 +355,50 @@ export function missingRefunds(
         amount: refund.amount,
         source: shortage ? ("shortage" as const) : ("stripe" as const),
         counts: !shortage,
+        ...(refund.metadata?.order ? { order: refund.metadata.order } : {}),
       };
     });
+}
+
+/** One of the orders a payment made, as F-060 D-7 needs it. */
+export interface PaidOrder {
+  number: string;
+  kind: "sale" | "reservation";
+  /** Rappen Stripe can still give back of this order's part (`moneyLeft`). */
+  left: number;
+}
+
+/** The refund `id` recorded on the reservation, when the sale has the rest of it. */
+export const splitRefundId = (id: string): string => `${id}:reservation`;
+
+/** The Stripe refund behind a recorded one. */
+export const stripeIdOf = (id: string): string => id.replace(/:reservation$/, "");
+
+/**
+ * F-060 D-7: the order each part of a Stripe refund is written on. The shop's refunds name
+ * theirs. One made by hand in Stripe, on a payment with two orders, goes first to the sale, up to
+ * what it was charged, and the rest to the reservation (`guessed`: somebody has to check it).
+ */
+export function routeRefund(
+  refund: Pick<MissingRefund, "id" | "amount" | "order">,
+  orders: readonly PaidOrder[],
+): { guessed: boolean; parts: { number: string; id: string; amount: number }[] } {
+  const { id, amount } = refund;
+  const own = orders.length === 1 ? orders[0] : orders.find((o) => o.number === refund.order);
+  if (own) return { guessed: false, parts: [{ number: own.number, id, amount }] };
+  const sale = orders.find((order) => order.kind === "sale");
+  const reservation = orders.find((order) => order.kind === "reservation");
+  if (!sale || !reservation) return { guessed: false, parts: [] };
+  const first = Math.min(amount, sale.left);
+  const rest = amount - first;
+  const parts = [];
+  if (first > 0) parts.push({ number: sale.number, id, amount: first });
+  if (rest > 0) {
+    parts.push({
+      number: reservation.number,
+      id: first > 0 ? splitRefundId(id) : id,
+      amount: rest,
+    });
+  }
+  return { guessed: true, parts };
 }

@@ -94,6 +94,12 @@ export default async function AccountPage({
             {t("deleted")}
           </p>
         )}
+        {query.reserve === "1" && (
+          // F-060 CA-5: sent here by «Pagar» with a reservation in the cart.
+          <p role="status" className="border-accent rounded-md border p-3">
+            {t("reserveNeedsAccount")}
+          </p>
+        )}
         <h2 className="type-heading text-brand">{t("signInTitle")}</h2>
         <AccountForm
           kind="signIn"

@@ -8,6 +8,9 @@ import {
   partiallyRefunded,
   planRefund,
   refundable,
+  routeRefund,
+  splitRefundId,
+  stripeIdOf,
   split,
   unitsLeft,
   type OrderForRefund,
@@ -307,14 +310,63 @@ describe("refunds made in Stripe (CA-7)", () => {
         { id: "re_1", amount: 100, status: "succeeded", metadata: null },
         { id: "re_2", amount: 200, status: "pending", metadata: {} },
         { id: "re_3", amount: 300, status: "failed", metadata: null },
-        { id: "re_4", amount: 400, status: "succeeded", metadata: { cause: "out_of_stock" } },
+        {
+          id: "re_4",
+          amount: 400,
+          status: "succeeded",
+          metadata: { cause: "out_of_stock", order: "SJ-1" },
+        },
         { id: "re_5", amount: 500, status: null, metadata: null },
       ],
       new Set(["re_1"]),
     );
     expect(missing).toEqual([
       { id: "re_2", amount: 200, source: "stripe", counts: true },
-      { id: "re_4", amount: 400, source: "shortage", counts: false },
+      { id: "re_4", amount: 400, source: "shortage", counts: false, order: "SJ-1" },
     ]);
+  });
+});
+
+describe("a payment with two orders (F-060 D-7)", () => {
+  const sale = { number: "SJ-1", kind: "sale" as const, left: 1000 };
+  const reservation = { number: "SJ-2", kind: "reservation" as const, left: 500 };
+  const both = [sale, reservation];
+
+  it("the shop's refund goes to the order it names", () => {
+    expect(routeRefund({ id: "re_1", amount: 300, order: "SJ-2" }, both)).toEqual({
+      guessed: false,
+      parts: [{ number: "SJ-2", id: "re_1", amount: 300 }],
+    });
+  });
+
+  it("a payment with one order never has to guess", () => {
+    expect(routeRefund({ id: "re_1", amount: 300, order: "another" }, [sale])).toEqual({
+      guessed: false,
+      parts: [{ number: "SJ-1", id: "re_1", amount: 300 }],
+    });
+  });
+
+  it("one made by hand goes to the sale first and the rest to the reservation", () => {
+    const parts = (amount: number, orders = both) =>
+      routeRefund({ id: "re_1", amount }, orders).parts;
+    expect(parts(800)).toEqual([{ number: "SJ-1", id: "re_1", amount: 800 }]);
+    expect(parts(1200)).toEqual([
+      { number: "SJ-1", id: "re_1", amount: 1000 },
+      { number: "SJ-2", id: "re_1:reservation", amount: 200 },
+    ]);
+    expect(parts(200, [{ ...sale, left: 0 }, reservation])).toEqual([
+      { number: "SJ-2", id: "re_1", amount: 200 },
+    ]);
+    expect(routeRefund({ id: "re_1", amount: 800 }, both).guessed).toBe(true);
+  });
+
+  it("writes nothing on orders it does not understand", () => {
+    expect(routeRefund({ id: "re_1", amount: 1 }, [])).toEqual({ guessed: false, parts: [] });
+    expect(routeRefund({ id: "re_1", amount: 1 }, [sale, sale]).parts).toEqual([]);
+  });
+
+  it("a shared refund is still the same Stripe refund", () => {
+    expect(stripeIdOf(splitRefundId("re_1"))).toBe("re_1");
+    expect(stripeIdOf("re_1")).toBe("re_1");
   });
 });

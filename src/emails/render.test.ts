@@ -247,6 +247,32 @@ describe("F-041 order emails", () => {
   );
 
   it.each([
+    ["es", "Es una reserva", "como muy tarde el 1 de abril de 2027"],
+    ["en", "This is a reservation", "by 1 April 2027 at the latest"],
+    ["de", "Das ist eine Reservierung", "spätestens am 1. April 2027"],
+  ] as [Locale, string, string][])(
+    "F-060 CA-8: the confirmation of a reservation says so and until when, in %s",
+    async (locale, sentence, until) => {
+      const line = { name: "Crema", quantity: 1, amount: 500, refunded: false };
+      const data = {
+        number: "SJ-2026-000042",
+        reservation: true,
+        lines: [
+          { ...line, reservedUntil: "2027-04-01" },
+          { ...line, reservedUntil: "someday" },
+        ],
+      };
+      const email = await renderEmail("order-confirmation", { locale, settings, data });
+      expect(email.text).toContain(sentence);
+      expect(email.text).toContain(until);
+      expect(email.text).not.toContain("someday");
+      const shop = await renderEmail("order-new-admin", { locale: "es", settings, data });
+      expect(shop.subject).toContain("Reserva nueva SJ-2026-000042");
+      expect(shop.text).toContain("reservada, como muy tarde el");
+    },
+  );
+
+  it.each([
     ["es", "Tu reserva SJ-2026-000041 ya está aquí"],
     ["en", "Your reservation SJ-2026-000041 is here"],
     ["de", "Deine Reservierung SJ-2026-000041 ist da"],

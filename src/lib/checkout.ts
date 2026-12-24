@@ -87,11 +87,15 @@ export async function prepareCheckout(
     getTranslations({ locale, namespace: "Checkout" }),
   ]);
   const { quote, choice, country } = view.shipping;
+  // F-060 CA-5, D-3: only a cart with reservations needs to know who is paying.
+  const reserving = view.lines.some((line) => line.reserve);
+  const customer = reserving ? await currentCustomer() : null;
   const problems = checkoutProblems({
     lines: view.lines,
     country: choice.kind,
     quoted: quote?.kind === "quote" && country !== null,
     packaging: view.packaging.choice.kind,
+    signedIn: customer !== null,
   });
   if (problems.length > 0 || quote?.kind !== "quote" || country === null) {
     return { view, problems: problems.length > 0 ? problems : ["country"], input: null };
@@ -111,6 +115,10 @@ export async function prepareCheckout(
             t("offerLine", {
               date: formatDate(new Date(expiryTimestamp(line.offerDetails.expiresAt)), locale),
             }),
+          line.reservedUntil &&
+            t("reserveLine", {
+              date: formatDate(new Date(expiryTimestamp(line.reservedUntil)), locale),
+            }),
         ]
           .filter(Boolean)
           .join(" · ") || null,
@@ -120,6 +128,10 @@ export async function prepareCheckout(
       // F-014 D-11: the offer is the discount, never on top of a promotion.
       promotionId: line.offer ? null : (line.details?.promotionId ?? null),
       ...(line.offer ? { offer: true } : {}),
+      // F-060 CA-13: the date the customer sees now is the one the order keeps.
+      ...(line.reservedUntil
+        ? { reservedUntil: line.reservedUntil, variant: line.details?.variant ?? null }
+        : {}),
     })),
     packaging:
       packaging.kind === "chosen"
@@ -132,6 +144,7 @@ export async function prepareCheckout(
     shipping: { zone: quote.zone, charged: quote.charged },
     country,
     locale,
+    ...(customer ? { customerEmail: customer.email.trim().toLowerCase() } : {}),
   };
   const origin = siteOrigin();
   const input: CheckoutInput = {

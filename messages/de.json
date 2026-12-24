@@ -353,7 +353,8 @@
     "noticeCancelLabel": "Benachrichtigung für {name} abbestellen",
     "toPayTitle": "Offene Zahlungen",
     "toPayLine": "Bestellung {number}: Für eine Änderung sind noch {amount} offen, zahlbar bis zum {date}. Bis dahin versenden wir sie nicht.",
-    "toPayButton": "Differenz zur Bestellung {number} bezahlen"
+    "toPayButton": "Differenz zur Bestellung {number} bezahlen",
+    "reserveNeedsAccount": "Zum Reservieren brauchst du ein Konto mit bestätigter E-Mail. Melde dich an oder erstelle eines; danach geht es zurück zum Warenkorb."
   },
   "Cart": {
     "useCredit": "Mein Guthaben verwenden ({amount} verfügbar)",
@@ -411,7 +412,13 @@
     "error": "Der Warenkorb konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
     "changed": "Dein Warenkorb hat sich geändert. Bitte prüfe ihn vor dem Bezahlen.",
     "paymentUnavailable": "Die Zahlung kann gerade nicht gestartet werden. Bitte versuche es in ein paar Minuten erneut.",
-    "offerLine": "Angebot · mindestens haltbar bis {date}"
+    "offerLine": "Angebot · mindestens haltbar bis {date}",
+    "reserveLine": "Reservierung · wir senden es spätestens am {date}",
+    "notReservable": "Es kann nicht mehr reserviert werden und zählt nicht zum Total.",
+    "backInStock": "Es ist wieder an Lager: keine Reservierung mehr, wir senden es jetzt.",
+    "twoOrders": "Du zahlst einmal und es entstehen zwei Bestellungen: Verfügbares geht jetzt raus, die Reservierung, sobald die Ware da ist. Den zweiten Versand zahlen wir.",
+    "reservationOnly": "Das ist eine Reservierung: Du zahlst jetzt und wir senden sie, sobald die Ware da ist.",
+    "reserveAccount": "Zum Reservieren brauchst du ein Konto mit bestätigter E-Mail."
   },
   "Checkout": {
     "credit": "Guthaben",
@@ -445,7 +452,11 @@
     "cancelledText": "Was du bestellt hast, war während des Bezahlens ausverkauft. Wir haben dir den gesamten Betrag über dasselbe Zahlungsmittel zurückerstattet.",
     "partlyRefunded": "Ein Artikel war während des Bezahlens ausverkauft: Wir haben dir den Betrag zurückerstattet. Die Details stehen in der E-Mail.",
     "legalNotice": "Mit der Zahlung akzeptierst du unsere <terms>AGB</terms>. So gehen wir mit deinen Daten um: <privacy>Datenschutzerklärung</privacy>.",
-    "offerLine": "Angebot · mindestens haltbar bis {date}"
+    "offerLine": "Angebot · mindestens haltbar bis {date}",
+    "reserveLine": "Reservierung · spätestens am {date}",
+    "twoOrders": "Du zahlst einmal und es entstehen zwei Bestellungen: Verfügbares geht jetzt raus, die Reservierung, sobald die Ware da ist. Den zweiten Versand zahlen wir.",
+    "reservationOnly": "Das ist eine Reservierung: Du zahlst jetzt und wir senden sie, sobald die Ware da ist.",
+    "reservationNumber": "Reservierung {number}: Wir senden sie, sobald die Ware da ist."
   },
   "AllProducts": {
     "title": "Alle Produkte",
@@ -597,7 +608,9 @@
     "paymentExpiredSubject": "Deine Bestellung {number} ist wieder wie vorher",
     "paymentExpiredHeading": "Wir haben die Änderung rückgängig gemacht",
     "paymentExpiredIntro": "Wir haben die Zahlung von {amount} für die Änderung der Bestellung {number} nicht erhalten. Deshalb ist die Bestellung wieder wie vorher, mit ihrer Adresse und ihren Produkten.",
-    "paymentExpiredCredit": "Die verwendeten {amount} Guthaben sind wieder auf deinem Konto."
+    "paymentExpiredCredit": "Die verwendeten {amount} Guthaben sind wieder auf deinem Konto.",
+    "orderReservation": "Das ist eine Reservierung: Wir senden sie, sobald die Ware da ist, und melden uns per E-Mail.",
+    "orderReservedUntil": "spätestens am {date}"
   },
   "PackingSlip": {
     "title": "Lieferschein",

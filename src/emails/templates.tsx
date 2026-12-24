@@ -5,6 +5,8 @@ import type { ReactElement, ReactNode } from "react";
 import { SUBJECTS, type Subject } from "@/domain/contact/form";
 import type { TemplateId } from "@/domain/email/outbox";
 import type { EmailLine } from "@/domain/orders/lifecycle-emails";
+import { expiryTimestamp, isDay } from "@/domain/stock/lots";
+import { formatDate } from "@/i18n/formats";
 import { EMAIL_IMAGE_SHOWN } from "@/domain/products/images";
 import type { Settings } from "@/domain/settings/settings";
 import type { Locale } from "@/i18n/locales";
@@ -134,7 +136,11 @@ export interface OrderEmailData {
     refunded: boolean;
     /** F-041 CA-7: absolute URL of the product's first photo; absent in older emails. */
     image?: string | null;
+    /** F-060 CA-13: `YYYY-MM-DD`, only on a line that waits for stock. */
+    reservedUntil?: string;
   }[];
+  /** F-060 CA-8: paid in advance, sent when its stock arrives. */
+  reservation?: boolean;
   /** Rappen. */
   subtotal: number;
   discount: number;
@@ -167,6 +173,7 @@ function orderData(data: Record<string, unknown>): OrderEmailData {
   return {
     number: string("number"),
     cancelled: data.cancelled === true,
+    reservation: data.reservation === true,
     lines: lines.filter((line) => typeof line === "object" && line !== null),
     subtotal: number("subtotal"),
     discount: number("discount"),
@@ -259,6 +266,7 @@ function OrderLines({
     total: string;
     credit: string;
     refundedTotal: string;
+    until: (date: string) => string;
   };
 }) {
   return (
@@ -267,6 +275,11 @@ function OrderLines({
         <PhotoLine key={index} image={photos ? line.image : null}>
           {line.quantity} × {line.name} · {chf(line.amount, locale)}
           {line.refunded ? ` · ${labels.refunded}` : ""}
+          {isDay(line.reservedUntil)
+            ? ` · ${labels.until(
+                formatDate(new Date(expiryTimestamp(line.reservedUntil)), locale),
+              )}`
+            : ""}
         </PhotoLine>
       ))}
       <Text style={{ ...row, marginTop: "16px" }}>
@@ -327,6 +340,7 @@ function orderConfirmation({ locale, settings, data }: TemplateContext): Compose
         </Heading>
         <Text style={paragraph}>{t("orderNumber", { number: order.number })}</Text>
         <Text style={paragraph}>{intro}</Text>
+        {order.reservation && <Text style={paragraph}>{t("orderReservation")}</Text>}
         {!order.cancelled && order.refunded > 0 && (
           <Text style={paragraph}>
             {t("orderShortage", { amount: chf(order.refunded, locale) })}
@@ -346,6 +360,7 @@ function orderConfirmation({ locale, settings, data }: TemplateContext): Compose
             total: t("orderTotal"),
             credit: t("orderCredit"),
             refundedTotal: t("orderRefundedTotal"),
+            until: (date) => t("orderReservedUntil", { date }),
           }}
         />
         {!order.cancelled && (
@@ -370,7 +385,7 @@ function orderNewAdmin({ settings, data }: TemplateContext): ComposedEmail {
   const order = orderData(data);
   const subject = order.cancelled
     ? `Pedido ${order.number} cancelado: sin stock, reembolsado`
-    : `Pedido nuevo ${order.number} · ${chf(order.total, "es")}`;
+    : `${order.reservation ? "Reserva nueva" : "Pedido nuevo"} ${order.number} · ${chf(order.total, "es")}`;
   return {
     subject,
     element: (
@@ -386,7 +401,11 @@ function orderNewAdmin({ settings, data }: TemplateContext): ComposedEmail {
         address={null}
       >
         <Heading as="h1" style={heading}>
-          {order.cancelled ? "Pedido cancelado por falta de stock" : "Pedido nuevo"}
+          {order.cancelled
+            ? "Pedido cancelado por falta de stock"
+            : order.reservation
+              ? "Reserva nueva"
+              : "Pedido nuevo"}
         </Heading>
         <Text style={paragraph}>
           {order.number} · {order.shippingName} · {order.email}
@@ -414,6 +433,7 @@ function orderNewAdmin({ settings, data }: TemplateContext): ComposedEmail {
             total: "Total",
             credit: "De ello, con saldo a favor",
             refundedTotal: "Reembolsado",
+            until: (date) => `reservada, como muy tarde el ${date}`,
           }}
         />
         {!order.cancelled && (

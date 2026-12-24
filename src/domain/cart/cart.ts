@@ -21,15 +21,35 @@ export interface CartLine {
    * may be in the cart twice, once of each.
    */
   offer?: boolean;
+  /** F-060 D-2: a prepaid reservation of a sold-out variant. Never together with `offer`. */
+  reserve?: boolean;
 }
 
+/** Where a line's units come from: stock, the lots on offer (F-014) or the next lot (F-060). */
+export type LinePool = "normal" | "offer" | "reserve";
+
+type Pooled = Pick<CartLine, "offer" | "reserve">;
+
+export const poolOf = (line: Pooled): LinePool =>
+  line.offer ? "offer" : line.reserve ? "reserve" : "normal";
+
+const POOL_FIELDS: Record<LinePool, Pooled> = {
+  normal: {},
+  offer: { offer: true },
+  reserve: { reserve: true },
+};
+/** The pool in the cookie; a normal line has none. */
+const POOL_CODES: Partial<Record<LinePool, number>> = { offer: 1, reserve: 2 };
+
 /** F-014 D-10: a line's unique key, for the page and its forms. */
-export const lineKey = (line: { variantId: number; offer?: boolean }): string =>
-  line.offer ? `${line.variantId}-offer` : String(line.variantId);
+export const lineKey = (line: Pooled & { variantId: number }): string => {
+  const pool = poolOf(line);
+  return pool === "normal" ? String(line.variantId) : `${line.variantId}-${pool}`;
+};
 
 /** F-014 D-10: the line of `variantId` in that pool. */
-export const isLine = (line: CartLine, variantId: number, offer = false): boolean =>
-  line.variantId === variantId && (line.offer === true) === offer;
+export const isLine = (line: CartLine, variantId: number, pool: LinePool = "normal"): boolean =>
+  line.variantId === variantId && poolOf(line) === pool;
 
 export interface Cart {
   lines: readonly CartLine[];
@@ -65,8 +85,8 @@ function encode(value: unknown): string {
 
 /**
  * The cookie's value: `{ v: 1, l: [[variantId, quantity, seenPrice, offer?]], c: country,
- * p: packaging }` in base64url; `offer` is `1` on a line from «Ofertas» and absent otherwise
- * (F-014 D-10). Anything that does not fit is dropped without a word; a broken cookie or another
+ * p: packaging }` in base64url; `offer` is `1` on a line from «Ofertas», `2` on a reservation and
+ * absent otherwise (F-014 D-10, F-060 D-2). Anything that does not fit is dropped without a word; a broken cookie or another
  * version is an empty cart.
  */
 export function parseCart(raw: string | null | undefined): Cart {
@@ -80,15 +100,13 @@ export function parseCart(raw: string | null | undefined): Cart {
   for (const entry of Array.isArray(record.l) ? (record.l as unknown[]) : []) {
     if (lines.length === MAX_LINES) break;
     if (!Array.isArray(entry)) continue;
-    const [variantId, quantity, seenPrice, pool] = entry as unknown[];
+    const [variantId, quantity, seenPrice, code] = entry as unknown[];
     if (!isId(variantId) || !isId(quantity) || quantity > MAX_QUANTITY || !isRappen(seenPrice)) {
       continue;
     }
-    const offer = pool === 1;
-    if (lines.some((line) => isLine(line, variantId, offer))) continue;
-    lines.push(
-      offer ? { variantId, quantity, seenPrice, offer } : { variantId, quantity, seenPrice },
-    );
+    const pool: LinePool = code === 1 ? "offer" : code === 2 ? "reserve" : "normal";
+    if (lines.some((line) => isLine(line, variantId, pool))) continue;
+    lines.push({ variantId, quantity, seenPrice, ...POOL_FIELDS[pool] });
   }
   const country = typeof record.c === "string" && /^[A-Z]{2}$/.test(record.c) ? record.c : null;
   const packaging = isId(record.p) ? record.p : null;
@@ -98,11 +116,11 @@ export function parseCart(raw: string | null | undefined): Cart {
 export function serializeCart(cart: Cart): string {
   return encode({
     v: VERSION,
-    l: cart.lines.map((line) =>
-      line.offer
-        ? [line.variantId, line.quantity, line.seenPrice, 1]
-        : [line.variantId, line.quantity, line.seenPrice],
-    ),
+    l: cart.lines.map((line) => {
+      const code = POOL_CODES[poolOf(line)];
+      const own = [line.variantId, line.quantity, line.seenPrice];
+      return code === undefined ? own : [...own, code];
+    }),
     c: cart.country,
     p: cart.packaging,
   });
@@ -126,7 +144,8 @@ const ceiling = (available: number) => Math.min(Math.max(0, available), MAX_QUAN
 
 /**
  * CA-1, CA-3, HU-1: adds `quantity` units at `price` (Rappen). An existing line grows, and the
- * stock counts what is already in the cart. `offer`: the line of «Ofertas» (F-014 D-10).
+ * stock counts what is already in the cart. `pool`: the line of «Ofertas» (F-014 D-10) or the
+ * reservation (F-060 D-2), whose `available` is the technical limit: it has no other (CA-3).
  */
 export function addLine(
   cart: Cart,
@@ -134,9 +153,9 @@ export function addLine(
   quantity: number,
   price: number,
   available: number,
-  offer = false,
+  pool: LinePool = "normal",
 ): CartChange {
-  const existing = cart.lines.find((line) => isLine(line, variantId, offer));
+  const existing = cart.lines.find((line) => isLine(line, variantId, pool));
   const inCart = existing?.quantity ?? 0;
   const limit = ceiling(available);
   if (available <= 0) return { ok: false, reason: "soldOut", available: 0 };
@@ -145,14 +164,13 @@ export function addLine(
   }
   if (!existing && cart.lines.length >= MAX_LINES)
     return { ok: false, reason: "full", available: 0 };
-  const pool = offer ? { offer } : {};
   const lines = existing
     ? cart.lines.map((line) =>
         line === existing
-          ? { variantId, quantity: inCart + quantity, seenPrice: price, ...pool }
+          ? { variantId, quantity: inCart + quantity, seenPrice: price, ...POOL_FIELDS[pool] }
           : line,
       )
-    : [...cart.lines, { variantId, quantity, seenPrice: price, ...pool }];
+    : [...cart.lines, { variantId, quantity, seenPrice: price, ...POOL_FIELDS[pool] }];
   return { ok: true, cart: { ...cart, lines } };
 }
 
@@ -162,24 +180,24 @@ export function setQuantity(
   variantId: number,
   quantity: number,
   available: number,
-  offer = false,
+  pool: LinePool = "normal",
 ): CartChange {
-  if (!cart.lines.some((line) => isLine(line, variantId, offer))) {
+  if (!cart.lines.some((line) => isLine(line, variantId, pool))) {
     return { ok: false, reason: "missing", available: 0 };
   }
-  if (quantity === 0) return { ok: true, cart: removeLine(cart, variantId, offer) };
+  if (quantity === 0) return { ok: true, cart: removeLine(cart, variantId, pool) };
   const limit = ceiling(available);
   if (limit === 0) return { ok: false, reason: "soldOut", available: 0 };
   if (quantity > limit) return { ok: false, reason: "tooMany", available: limit };
   const lines = cart.lines.map((line) =>
-    isLine(line, variantId, offer) ? { ...line, quantity } : line,
+    isLine(line, variantId, pool) ? { ...line, quantity } : line,
   );
   return { ok: true, cart: { ...cart, lines } };
 }
 
 /** CA-2. */
-export function removeLine(cart: Cart, variantId: number, offer = false): Cart {
-  return { ...cart, lines: cart.lines.filter((line) => !isLine(line, variantId, offer)) };
+export function removeLine(cart: Cart, variantId: number, pool: LinePool = "normal"): Cart {
+  return { ...cart, lines: cart.lines.filter((line) => !isLine(line, variantId, pool)) };
 }
 
 /** CA-4. */
@@ -200,7 +218,7 @@ export function setPackaging(cart: Cart, packaging: number | null): Cart {
 export function mergeCarts(account: Cart, guest: Cart): Cart {
   const lines = account.lines.map((line) => ({ ...line }));
   for (const line of guest.lines) {
-    const same = lines.find((own) => isLine(own, line.variantId, line.offer === true));
+    const same = lines.find((own) => isLine(own, line.variantId, poolOf(line)));
     if (same) same.quantity = Math.min(MAX_QUANTITY, same.quantity + line.quantity);
     else if (lines.length < MAX_LINES) lines.push({ ...line });
   }
@@ -221,6 +239,8 @@ export interface CatalogEntry {
   price: number;
   /** Rappen, the variant's own price before the promotion. */
   original: number;
+  /** F-060 CA-1: the latest day a reservation of it would be sent, or null: it cannot be. */
+  reserveUntil?: string | null;
 }
 
 export type LineStatus =
@@ -248,6 +268,11 @@ export interface ReconciledLine {
   original: number;
   /** Edge case: the price the customer saw, when it is no longer the price. */
   previousPrice: number | null;
+  /** F-060 D-2: a reservation, and the latest day it is sent (`YYYY-MM-DD`) while it counts. */
+  reserve?: true;
+  reservedUntil?: string;
+  /** F-060 D-2: it was a reservation and there is stock again, so it is bought normally. */
+  restocked?: true;
 }
 
 export interface Reconciled {
@@ -259,8 +284,34 @@ export interface Reconciled {
 }
 
 /**
+ * F-060 D-2: the reservations whose variant has stock again, as normal lines (added to the one
+ * the cart may already have).
+ */
+function backInStock(
+  lines: readonly CartLine[],
+  catalog: ReadonlyMap<number, CatalogEntry | undefined>,
+): { line: CartLine; restocked: boolean }[] {
+  const result: { line: CartLine; restocked: boolean }[] = [];
+  for (const line of lines) {
+    const restocked = line.reserve === true && (catalog.get(line.variantId)?.available ?? 0) > 0;
+    const { variantId, quantity, seenPrice } = line;
+    const own = restocked ? { variantId, quantity, seenPrice } : line;
+    const twin = result.find((other) => isLine(other.line, variantId, poolOf(own)));
+    if (twin) {
+      twin.line = {
+        ...twin.line,
+        quantity: Math.min(MAX_QUANTITY, twin.line.quantity + quantity),
+      };
+      twin.restocked = true;
+    } else result.push({ line: own, restocked });
+  }
+  return result;
+}
+
+/**
  * CA-3, CA-6, edge case: the cart against what the server read now. A line of «Ofertas» is read
- * in `offers`, its price and units from the lots on offer (F-014 D-11).
+ * in `offers`, its price and units from the lots on offer (F-014 D-11). A reservation has no
+ * stock to run out of: it counts while its variant can be reserved (F-060 D-2).
  */
 export function reconcile(
   cart: Cart,
@@ -269,9 +320,14 @@ export function reconcile(
 ): Reconciled {
   let changed = false;
   const corrected: CartLine[] = [];
-  const lines = cart.lines.map((line): ReconciledLine => {
+  const lines = backInStock(cart.lines, catalog).map(({ line, restocked }): ReconciledLine => {
     const offer = line.offer === true;
     const entry = (offer ? offers : catalog).get(line.variantId);
+    const kind = {
+      ...(line.reserve ? { reserve: true as const } : {}),
+      ...(restocked ? { restocked: true as const } : {}),
+    };
+    if (restocked) changed = true;
     if (!entry?.sellable) {
       corrected.push(line);
       return {
@@ -284,9 +340,11 @@ export function reconcile(
         price: 0,
         original: 0,
         previousPrice: null,
+        ...kind,
       };
     }
-    const limit = ceiling(entry.available);
+    const until = line.reserve ? (entry.reserveUntil ?? null) : null;
+    const limit = ceiling(line.reserve ? (until ? MAX_QUANTITY : 0) : entry.available);
     const status: LineStatus = limit === 0 ? "soldOut" : line.quantity > limit ? "clamped" : "ok";
     const quantity = status === "clamped" ? limit : line.quantity;
     const previousPrice = line.seenPrice === entry.price ? null : line.seenPrice;
@@ -302,6 +360,8 @@ export function reconcile(
       price: entry.price,
       original: entry.original,
       previousPrice,
+      ...kind,
+      ...(until ? { reservedUntil: until } : {}),
     };
   });
   return { lines, cart: { ...cart, lines: corrected }, changed };
@@ -310,6 +370,16 @@ export function reconcile(
 /** A line counts for the totals unless it is sold out or unavailable (CA-3, CA-6). */
 export const counts = (line: ReconciledLine): boolean =>
   line.status === "ok" || line.status === "clamped";
+
+/**
+ * F-060 CA-6: what a cart would become: one order of either kind, or two (`mixed`) paid at once.
+ * Only the lines that count.
+ */
+export function cartKind(lines: readonly ReconciledLine[]): "sale" | "reservation" | "mixed" {
+  const counted = lines.filter(counts);
+  if (!counted.some((line) => line.reserve)) return "sale";
+  return counted.every((line) => line.reserve) ? "reservation" : "mixed";
+}
 
 /** Rappen: the line's subtotal at the price the customer pays. */
 export const lineTotal = (line: ReconciledLine): number =>

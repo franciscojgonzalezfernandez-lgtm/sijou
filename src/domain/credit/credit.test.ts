@@ -6,6 +6,7 @@ import {
   creditEmail,
   keepsPositive,
   parseAdjustment,
+  moneyLeft,
   refundParts,
   splitRefund,
 } from "./credit";
@@ -130,5 +131,20 @@ describe("refundParts (D-14)", () => {
   it("is all card for an order without credit", () => {
     const plain = { total: 5000, credit: 0, refunded: 1000, creditTaken: 0, creditBack: 0 };
     expect(refundParts(plain, 4000)).toEqual({ money: 4000, credit: 0 });
+  });
+});
+
+describe("moneyLeft (F-060 D-7)", () => {
+  const order = { total: 5000, credit: 2000, refunded: 0, creditTaken: 2000, creditBack: 0 };
+
+  it("is what Stripe charged and has not given back, never below 0", () => {
+    expect(moneyLeft(order)).toBe(3000);
+    expect(moneyLeft({ ...order, refunded: 1000 })).toBe(2000);
+    expect(moneyLeft({ ...order, refunded: 5000, creditBack: 2000 })).toBe(0);
+    expect(moneyLeft({ ...order, refunded: 9000 })).toBe(0);
+  });
+
+  it("knows what an edit already gave back to the card", () => {
+    expect(moneyLeft({ ...order, total: 4500, editCard: 500 })).toBe(2500);
   });
 });

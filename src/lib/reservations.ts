@@ -25,7 +25,8 @@ interface QueueRow extends Record<string, unknown> {
  * Taken before any row by every transaction that can hand units to the queue (a lot, an
  * adjustment, a refund, a return, an edit). Those hold an order or a lot already when they reach
  * `assignReservations`, each in its own order, so without this two of them could deadlock, and a
- * refund would do it after Stripe gave the money back. Sales do not take it.
+ * refund would do it after Stripe gave the money back. A paid reservation takes it too, so a lot
+ * arriving at that moment never misses it. Ordinary sales do not.
  */
 export async function lockQueue(tx: Tx): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('reservations'))`);
