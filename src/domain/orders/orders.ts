@@ -4,6 +4,8 @@
  * Amounts are Rappen and come from Stripe, the source of truth for the money (constitution IV).
  */
 
+import { isDay } from "@/domain/stock/lots";
+
 /* -------------------------------------------------------------------------------------------- */
 /* Order number                                                                                  */
 /* -------------------------------------------------------------------------------------------- */
@@ -73,6 +75,8 @@ export interface DraftLine {
   promotionId: number | null;
   /** F-014 D-13: sold only from the lots on offer. */
   offer: boolean;
+  /** F-060 D-8: reserved, and the latest day the customer was promised (`YYYY-MM-DD`). */
+  reservedUntil?: string;
 }
 
 export interface OrderDraft {
@@ -231,15 +235,18 @@ export function orderDraft(session: PaidSession, site: string): DraftResult {
     if (variantId === null || (kind !== "product" && kind !== "packaging")) {
       return fail("a line without its variant, price or quantity");
     }
+    const reserved = kind === "product" && itemMeta?.pool === "reserve";
+    if (reserved && !isDay(itemMeta?.until)) return fail("a reservation without its date");
     lines.push({
       kind,
       variantId,
-      name: item.description ?? "",
+      name: (reserved ? text(itemMeta?.name) : null) ?? item.description ?? "",
       quantity,
       unitPrice,
       originalPrice: amount(itemMeta?.original) ?? unitPrice,
       promotionId: positiveInt(itemMeta?.promotion),
       offer: kind === "product" && itemMeta?.pool === "offer",
+      ...(reserved ? { reservedUntil: itemMeta?.until } : {}),
     });
   }
   if (discounts !== credit) return fail("a line with a Stripe discount");
@@ -309,7 +316,8 @@ export function orderDraft(session: PaidSession, site: string): DraftResult {
 /* CA-5: lines that got their stock and lines that are refunded                                  */
 /* -------------------------------------------------------------------------------------------- */
 
-export type LineStatus = "allocated" | "refunded";
+/** `reserved` (F-060): paid and waiting for stock. */
+export type LineStatus = "allocated" | "refunded" | "reserved";
 
 export interface AllocatedLine extends DraftLine {
   status: LineStatus;
@@ -320,7 +328,7 @@ export interface AllocatedLine extends DraftLine {
 export interface Allocation {
   lines: AllocatedLine[];
   /** `cancelled` when no product could be sent: everything is refunded (plan D-3). */
-  status: "paid" | "cancelled";
+  status: "paid" | "cancelled" | "reserved";
   /** Rappen to give back through Stripe; 0 when every line got its stock. */
   refund: number;
 }
@@ -365,10 +373,76 @@ export function allocate(
   };
 }
 
+export type OrderKind = "sale" | "reservation";
+
+/** One of the orders a payment makes (F-060 D-5). */
+export interface OrderPart extends OrderDraft {
+  kind: OrderKind;
+}
+
+/** A part of the payment with some of its lines, that pays `shipping` and up to `credit`. */
+function part(
+  draft: OrderDraft,
+  kind: OrderKind,
+  lines: DraftLine[],
+  shipping: number,
+  credit: number,
+): OrderPart {
+  const products = lines.filter((line) => line.kind === "product");
+  const paid = products.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+  const subtotal = products.reduce((sum, line) => sum + line.originalPrice * line.quantity, 0);
+  const packagingAmount = lines
+    .filter((line) => line.kind === "packaging")
+    .reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+  const total = paid + packagingAmount + shipping;
+  return {
+    ...draft,
+    kind,
+    lines,
+    subtotal,
+    discount: subtotal - paid,
+    packagingAmount,
+    shipping,
+    total,
+    credit: Math.min(credit, total),
+  };
+}
+
 /**
- * CA-5b: an order of what is in stock and, with reservations (F-060), a second one linked to the
- * same payment. Until F-060 nothing can be reserved, so there is always one order (plan D-6).
+ * CA-5b, F-060 CA-6 (plan D-4…D-6): what is in stock is one order, with the packaging and the
+ * shipping, and the reservations another, sent at the shop's expense. The credit covers the
+ * first one before the second, so each knows what Stripe charged for it (`total − credit`) and
+ * both add up to the payment. A cart of one kind is one order with everything.
  */
-export function splitReservations<T>(lines: readonly T[]): T[][] {
-  return [[...lines]];
+export function splitReservations(draft: OrderDraft): OrderPart[] {
+  const reserved = draft.lines.filter((line) => line.reservedUntil !== undefined);
+  if (reserved.length === 0) return [{ ...draft, kind: "sale" }];
+  const rest = draft.lines.filter((line) => line.reservedUntil === undefined);
+  if (!rest.some((line) => line.kind === "product")) return [{ ...draft, kind: "reservation" }];
+  const sale = part(draft, "sale", rest, draft.shipping, draft.credit);
+  return [sale, part(draft, "reservation", reserved, 0, draft.credit - sale.credit)];
+}
+
+/**
+ * F-060 D-8: a reservation just paid. `sold[i]` says whether line `i` already got units, because
+ * a lot arrived meanwhile; a product without them waits. Only a packaging that ran out is
+ * refunded.
+ */
+export function allocateReservation(
+  draft: Pick<OrderDraft, "lines">,
+  sold: readonly boolean[],
+): Allocation {
+  const lines = draft.lines.map((line, index): AllocatedLine => {
+    const status = sold[index] ? "allocated" : line.kind === "product" ? "reserved" : "refunded";
+    return {
+      ...line,
+      status,
+      refundedAmount: status === "refunded" ? line.unitPrice * line.quantity : 0,
+    };
+  });
+  return {
+    status: "reserved",
+    refund: lines.reduce((sum, line) => sum + line.refundedAmount, 0),
+    lines,
+  };
 }

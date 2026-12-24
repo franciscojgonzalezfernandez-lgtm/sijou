@@ -191,6 +191,7 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
                 sku: variant.sku,
                 price: variant.price.amount,
                 available: variant.available,
+                reservable: variant.reserveUntil !== null,
                 url: `${url}?v=${encodeURIComponent(variant.sku)}`,
                 priceValidUntil: variant.priceValidUntil,
               })),
@@ -248,6 +249,7 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
                     <NoticeButton
                       variant={variant.id}
                       locale={locale}
+                      secondary={variant.reserveUntil !== null}
                       texts={{
                         ask: p("noticeAsk"),
                         asked: p("noticeAsked"),
@@ -269,11 +271,12 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
           {current && (
             <VariantPicker
               rootId={ROOT_ID}
-              variants={product.variants.map(({ id, sku, values, available }) => ({
+              variants={product.variants.map(({ id, sku, values, available, reserveUntil }) => ({
                 id,
                 sku,
                 values,
                 available,
+                reserveUntil,
               }))}
               options={product.options.map(({ attribute, values }) => ({
                 attribute,

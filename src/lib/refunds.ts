@@ -5,13 +5,15 @@ import type { Payload } from "payload";
 
 import { expireProductStock } from "@/collections/shared";
 import { describeActor } from "@/domain/audit/diff";
-import { refundParts, splitRefund } from "@/domain/credit/credit";
+import { moneyLeft, refundParts, splitRefund } from "@/domain/credit/credit";
 import { PENDING_PAYMENT_MESSAGE } from "@/domain/orders/edits";
 import { myOrdersUrl } from "@/domain/orders/lifecycle-emails";
 import type { LineStatus, OrderStatus } from "@/domain/orders/management";
 import {
   afterRefund,
   missingRefunds,
+  routeRefund,
+  stripeIdOf,
   parseRefund,
   planRefund,
   type OrderForRefund,
@@ -36,8 +38,10 @@ import {
   type EventOutcome,
   type StripeApi,
 } from "./orders";
+import { reportAlert } from "./observability";
 import { packParts } from "./packs";
 import { paymentBlocks } from "./payment-blocks";
+import { assignReservations, completeReservation, lockQueue } from "./reservations";
 import { returnToLots, type Tx } from "./stock";
 
 /**
@@ -64,6 +68,7 @@ interface Withdrawal {
 interface Locked extends OrderForRefund {
   id: number;
   number: string;
+  kind: "sale" | "reservation";
   /** F-045 D-14: the credit the checkout applied, and what the ledger shows for this order. */
   credit: number;
   creditTaken: number;
@@ -85,17 +90,11 @@ interface Locked extends OrderForRefund {
 }
 
 /** The order, locked until the transaction ends, with its lines and refunds. */
-async function lock(
-  tx: Tx,
-  where: { id: number } | { paymentIntentId: string },
-): Promise<Locked | null> {
-  const condition =
-    "id" in where
-      ? sql`id = ${where.id}`
-      : sql`stripe_payment_intent_id = ${where.paymentIntentId}`;
+async function lock(tx: Tx, orderId: number): Promise<Locked | null> {
   const { rows } = await tx.execute<{
     id: number;
     number: string;
+    kind: "sale" | "reservation";
     status: OrderStatus;
     total: string | number;
     shipping: string | number;
@@ -104,9 +103,9 @@ async function lock(
     stripe_payment_intent_id: string | null;
     credit: string | number | null;
   }>(sql`
-    SELECT id, number, status, total, shipping, refunded, refund_status, stripe_payment_intent_id,
-           credit
-    FROM orders WHERE ${condition} FOR UPDATE`);
+    SELECT id, number, kind, status, total, shipping, refunded, refund_status,
+           stripe_payment_intent_id, credit
+    FROM orders WHERE id = ${orderId} FOR UPDATE`);
   const order = rows[0];
   if (!order) return null;
   const id = Number(order.id);
@@ -163,6 +162,7 @@ async function lock(
   return {
     id,
     number: order.number,
+    kind: order.kind,
     status: order.status,
     total: Number(order.total),
     shipping: Number(order.shipping),
@@ -335,7 +335,8 @@ export async function refundOrder(
   const form = parsed.refund;
   const productIds = new Set<number>();
   const result = await payload.db.drizzle.transaction(async (tx) => {
-    const order = await lock(tx, { id: orderId });
+    await lockQueue(tx);
+    const order = await lock(tx, orderId);
     if (!order) throw refuse("id", "El pedido no existe.", 404);
     // Plan D-2: the same form sent twice is the refund it already made.
     const again = order.refunds.find((refund) => refund.requestId === form.requestId);
@@ -460,7 +461,23 @@ export async function refundOrder(
       by: actor.email,
       at: now,
     });
-    const status = await saveTotals(tx, order, { amount: plan.amount, lines }, actor.email, now);
+    let status = await saveTotals(tx, order, { amount: plan.amount, lines }, actor.email, now);
+    // F-060 D-10, D-11: a line refunded in part may fit in the units there are, and without a
+    // refunded line the rest of a reservation may be ready.
+    if (status === "reserved") {
+      for (const { lineId } of lines) {
+        const line = byId.get(lineId);
+        if (line?.status === "reserved") {
+          const served = await assignReservations(payload, tx, line.variantId, { now });
+          if (served.productId !== null) productIds.add(served.productId);
+        }
+      }
+      await completeReservation(payload, tx, orderId, now);
+      const { rows } = await tx.execute<{ status: OrderStatus }>(
+        sql`SELECT status FROM orders WHERE id = ${orderId}`,
+      );
+      status = rows[0]?.status ?? status;
+    }
     await queueRefundEmail(
       payload,
       tx,
@@ -545,49 +562,75 @@ export async function chargeRefunded(
   const intent = charge?.payment_intent;
   const paymentIntentId = typeof intent === "string" ? intent : (intent?.id ?? null);
   if (!paymentIntentId || !stripe.refunds) return { result: "ignored" };
-  const { rows } = await payload.db.drizzle.execute(
-    sql`SELECT id FROM orders WHERE stripe_payment_intent_id = ${paymentIntentId}`,
+  const { rows } = await payload.db.drizzle.execute<{ id: number }>(
+    sql`SELECT id FROM orders WHERE stripe_payment_intent_id = ${paymentIntentId} ORDER BY id`,
   );
   // A payment of another environment sharing the Stripe account, or one that is not an order.
   if (rows.length === 0) return { result: "ignored" };
   const refunds = await stripe.refunds(paymentIntentId);
-  const recorded = await payload.db.drizzle.transaction(async (tx) => {
-    const order = await lock(tx, { paymentIntentId });
-    if (!order) return 0;
-    // F-042 D-5: an edit's refund to the card is already in the order, as the edit.
-    const known = new Set([
-      ...order.refunds.map((refund) => refund.stripeRefundId),
-      ...order.editRefundIds,
-    ]);
-    let state = order;
-    let count = 0;
-    for (const refund of missingRefunds(refunds, known)) {
-      const isNew = await insertRefund(tx, order.id, {
-        stripeRefundId: refund.id,
-        amount: refund.amount,
-        source: refund.source,
-        by: "Stripe",
-        at: now,
-      });
-      if (!isNew || !refund.counts) continue;
-      count += 1;
-      const status = await saveTotals(
-        tx,
-        state,
-        { amount: refund.amount, lines: [] },
-        "Stripe",
-        now,
-      );
-      await queueRefundEmail(
-        payload,
-        tx,
-        state,
-        { id: refund.id, amount: refund.amount, lines: [] },
-        status === "refunded",
-      );
-      state = { ...state, status, refunded: state.refunded + refund.amount };
+  const done = await payload.db.drizzle.transaction(async (tx) => {
+    // F-060 D-7: a mixed cart made two orders with this payment.
+    const orders = new Map<string, Locked>();
+    for (const { id } of rows) {
+      const order = await lock(tx, Number(id));
+      if (order) orders.set(order.number, order);
     }
-    return count;
+    // F-042 D-5: an edit's refund to the card is already in the order, as the edit.
+    const known = new Set(
+      [...orders.values()].flatMap((order) => [
+        ...order.refunds.map((refund) => stripeIdOf(refund.stripeRefundId)),
+        ...order.editRefundIds,
+      ]),
+    );
+    let count = 0;
+    const guessed: string[] = [];
+    for (const refund of missingRefunds(refunds, known)) {
+      const route = routeRefund(
+        refund,
+        [...orders.values()].map((order) => ({
+          number: order.number,
+          kind: order.kind,
+          left: moneyLeft(order),
+        })),
+      );
+      if (route.guessed) guessed.push(refund.id);
+      let written = false;
+      for (const part of route.parts) {
+        const order = orders.get(part.number)!;
+        const isNew = await insertRefund(tx, order.id, {
+          stripeRefundId: part.id,
+          amount: part.amount,
+          source: refund.source,
+          by: "Stripe",
+          at: now,
+        });
+        if (!isNew || !refund.counts) continue;
+        written = true;
+        const status = await saveTotals(
+          tx,
+          order,
+          { amount: part.amount, lines: [] },
+          "Stripe",
+          now,
+        );
+        await queueRefundEmail(
+          payload,
+          tx,
+          order,
+          { id: part.id, amount: part.amount, lines: [] },
+          status === "refunded",
+        );
+        orders.set(part.number, { ...order, status, refunded: order.refunded + part.amount });
+      }
+      if (written) count += 1;
+    }
+    return { count, guessed, numbers: [...orders.keys()] };
   });
-  return { result: "refunds", recorded };
+  if (done.guessed.length > 0) {
+    reportAlert("stripe-webhook", "A refund made in Stripe was shared between two orders", {
+      orders: done.numbers.join(", "),
+      refunds: done.guessed.join(", "),
+    });
+  }
+  return { result: "refunds", recorded: done.count };
 }

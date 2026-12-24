@@ -70,7 +70,12 @@
     "noticeAsked": "Wir schreiben dir, sobald es wieder da ist.",
     "noticeCancel": "Benachrichtigung abbestellen",
     "noticeSaved": "Erledigt: Wir sagen dir Bescheid, sobald es wieder da ist.",
-    "noticeCancelled": "Benachrichtigung abbestellt."
+    "noticeCancelled": "Benachrichtigung abbestellt.",
+    "reserve": "Reservieren",
+    "reserveUntil": "Wir senden es spätestens am {date}",
+    "reserveAccount": "Du bezahlst jetzt. Zum Reservieren brauchst du ein Konto mit bestätigter E-Mail.",
+    "reserved": "Reservierung zum Warenkorb hinzugefügt.",
+    "notReservable": "Im Moment kann es nicht reserviert werden."
   },
   "Common": {
     "skipToContent": "Zum Inhalt springen",
@@ -353,7 +358,8 @@
     "noticeCancelLabel": "Benachrichtigung für {name} abbestellen",
     "toPayTitle": "Offene Zahlungen",
     "toPayLine": "Bestellung {number}: Für eine Änderung sind noch {amount} offen, zahlbar bis zum {date}. Bis dahin versenden wir sie nicht.",
-    "toPayButton": "Differenz zur Bestellung {number} bezahlen"
+    "toPayButton": "Differenz zur Bestellung {number} bezahlen",
+    "reserveNeedsAccount": "Zum Reservieren brauchst du ein Konto mit bestätigter E-Mail. Melde dich an oder erstelle eines; danach geht es zurück, wo du warst."
   },
   "Cart": {
     "useCredit": "Mein Guthaben verwenden ({amount} verfügbar)",
@@ -411,7 +417,13 @@
     "error": "Der Warenkorb konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
     "changed": "Dein Warenkorb hat sich geändert. Bitte prüfe ihn vor dem Bezahlen.",
     "paymentUnavailable": "Die Zahlung kann gerade nicht gestartet werden. Bitte versuche es in ein paar Minuten erneut.",
-    "offerLine": "Angebot · mindestens haltbar bis {date}"
+    "offerLine": "Angebot · mindestens haltbar bis {date}",
+    "reserveLine": "Reservierung · wir senden es spätestens am {date}",
+    "notReservable": "Es kann nicht mehr reserviert werden und zählt nicht zum Total.",
+    "backInStock": "Es ist wieder an Lager: keine Reservierung mehr, wir senden es jetzt.",
+    "twoOrders": "Du zahlst einmal und es entstehen zwei Bestellungen: Verfügbares geht jetzt raus, die Reservierung, sobald die Ware da ist. Den zweiten Versand zahlen wir.",
+    "reservationOnly": "Das ist eine Reservierung: Du zahlst jetzt und wir senden sie, sobald die Ware da ist.",
+    "reserveAccount": "Zum Reservieren brauchst du ein Konto mit bestätigter E-Mail."
   },
   "Checkout": {
     "credit": "Guthaben",
@@ -445,7 +457,11 @@
     "cancelledText": "Was du bestellt hast, war während des Bezahlens ausverkauft. Wir haben dir den gesamten Betrag über dasselbe Zahlungsmittel zurückerstattet.",
     "partlyRefunded": "Ein Artikel war während des Bezahlens ausverkauft: Wir haben dir den Betrag zurückerstattet. Die Details stehen in der E-Mail.",
     "legalNotice": "Mit der Zahlung akzeptierst du unsere <terms>AGB</terms>. So gehen wir mit deinen Daten um: <privacy>Datenschutzerklärung</privacy>.",
-    "offerLine": "Angebot · mindestens haltbar bis {date}"
+    "offerLine": "Angebot · mindestens haltbar bis {date}",
+    "reserveLine": "Reservierung · spätestens am {date}",
+    "twoOrders": "Du zahlst einmal und es entstehen zwei Bestellungen: Verfügbares geht jetzt raus, die Reservierung, sobald die Ware da ist. Den zweiten Versand zahlen wir.",
+    "reservationOnly": "Das ist eine Reservierung: Du zahlst jetzt und wir senden sie, sobald die Ware da ist.",
+    "reservationNumber": "Reservierung {number}: Wir senden sie, sobald die Ware da ist."
   },
   "AllProducts": {
     "title": "Alle Produkte",
@@ -538,6 +554,10 @@
     "shippedCarrier": "Versanddienst: {carrier}",
     "shippedTracking": "Sendungsnummer: {number}",
     "shippedTrack": "Sendung verfolgen",
+    "reservationReadySubject": "Deine Reservierung {number} ist da",
+    "reservationReadyHeading": "Deine Reservierung ist da",
+    "reservationReadyIntro": "Die Ware für deine Reservierung {number} ist eingetroffen und wir bereiten sie vor. Wir melden uns, sobald sie unterwegs ist.",
+    "reservationReadyLines": "Das bekommst du",
     "deliveredSubject": "Deine Bestellung {number} ist angekommen. Wie gefällt sie dir?",
     "deliveredHeading": "Deine Bestellung ist angekommen",
     "deliveredHeadingName": "{name}, deine Bestellung ist angekommen",
@@ -593,7 +613,11 @@
     "paymentExpiredSubject": "Deine Bestellung {number} ist wieder wie vorher",
     "paymentExpiredHeading": "Wir haben die Änderung rückgängig gemacht",
     "paymentExpiredIntro": "Wir haben die Zahlung von {amount} für die Änderung der Bestellung {number} nicht erhalten. Deshalb ist die Bestellung wieder wie vorher, mit ihrer Adresse und ihren Produkten.",
-    "paymentExpiredCredit": "Die verwendeten {amount} Guthaben sind wieder auf deinem Konto."
+    "paymentExpiredCredit": "Die verwendeten {amount} Guthaben sind wieder auf deinem Konto.",
+    "orderReservation": "Das ist eine Reservierung: Wir senden sie, sobald die Ware da ist, und melden uns per E-Mail.",
+    "orderReservedUntil": "spätestens am {date}",
+    "orderReserve": "{name} kann reserviert werden.",
+    "orderReserveLink": "{name} reservieren"
   },
   "PackingSlip": {
     "title": "Lieferschein",
@@ -640,7 +664,12 @@
     "noParcels": "Es ist noch kein Paket unterwegs.",
     "otherOrders": "Deine anderen Bestellungen",
     "contact": "Fragen zu einer Bestellung? Schreib uns an <email></email>.",
-    "keepShopping": "Weiter einkaufen"
+    "keepShopping": "Weiter einkaufen",
+    "statusReserved": "Reserviert",
+    "statusReservedText": "Wir warten auf die Ware für deine Reservierung. Wir melden uns, sobald wir sie vorbereiten.",
+    "lineReserved": "Wartet auf Ware",
+    "reservedUntil": "Spätestens am {date}.",
+    "queuePosition": "Platz {position} in der Reservierungsliste."
   },
   "Pages": {
     "letters": "Buchstabenindex",

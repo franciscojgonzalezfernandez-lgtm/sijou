@@ -81,6 +81,7 @@ export default async function AccountPage({
     );
   }
 
+  const next = safeNext(query.next, "");
   const texts = await accountFormTexts(locale, {
     submit: "signIn",
     pending: "signingIn",
@@ -94,14 +95,20 @@ export default async function AccountPage({
             {t("deleted")}
           </p>
         )}
+        {query.reserve === "1" && (
+          // F-060 CA-4, CA-5: sent here by «Reservar», or by «Pagar» with a reservation.
+          <p role="status" className="border-accent rounded-md border p-3">
+            {t("reserveNeedsAccount")}
+          </p>
+        )}
         <h2 className="type-heading text-brand">{t("signInTitle")}</h2>
         <AccountForm
           kind="signIn"
           fields={["email", "password"]}
-          hidden={{ locale, next: safeNext(query.next, "") }}
+          hidden={{ locale, next }}
           texts={texts}
         />
-        <AccountLinks locale={locale} links={["register", "forgot", "resend"]} />
+        <AccountLinks locale={locale} links={["register", "forgot", "resend"]} next={next} />
       </SimpleMain>
     </PageShell>
   );

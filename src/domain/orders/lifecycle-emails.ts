@@ -140,16 +140,45 @@ export function deliveredEmail(order: LifecycleOrder, origin: string): Lifecycle
   };
 }
 
+/** The stored data of «Tu reserva ya está aquí». */
+export interface ReservationReadyEmailData {
+  number: string;
+  lines: EmailLine[];
+  myOrdersUrl: string;
+}
+
+/** F-060 CA-11: one email per reservation, when all of it has its stock. */
+export function reservationReadyEmail(
+  order: LifecycleOrder,
+  lines: readonly EmailLine[],
+  origin: string,
+): LifecycleEmail {
+  const data: ReservationReadyEmailData = {
+    number: order.number,
+    lines: lines.map((line) => ({ name: line.name, quantity: line.quantity, image: line.image })),
+    myOrdersUrl: myOrdersUrl(origin, order.locale, order.accessToken),
+  };
+  return {
+    key: `reservation-ready:${order.id}`,
+    template: "reservation-ready",
+    locale: order.locale,
+    to: order.email,
+    orderId: order.id,
+    data: { ...data },
+  };
+}
+
 /* -------------------------------------------------------------------------------------------- */
 /* «Mis pedidos»: what the customer is told                                                      */
 /* -------------------------------------------------------------------------------------------- */
 
-/** The eight states of the panel, in the five things a customer cares about. */
-export type CustomerStatus = "received" | "preparing" | "shipped" | "delivered" | "cancelled";
+/** The states of the panel, in the six things a customer cares about. */
+export type CustomerStatus =
+  "received" | "reserved" | "preparing" | "shipped" | "delivered" | "cancelled";
 
 const CUSTOMER_STATUS: Record<string, CustomerStatus> = {
   paid: "received",
-  reserved: "received",
+  reserved: "reserved",
   preparing: "preparing",
   shipped: "shipped",
   delivered: "delivered",
@@ -164,11 +193,13 @@ export function customerStatus(status: string): CustomerStatus {
   return CUSTOMER_STATUS[status] ?? "received";
 }
 
-/** A line of «Mis pedidos»: sent, on its way to be sent, or given back. */
-export type CustomerLineStatus = "pending" | "shipped" | "refunded";
+/** A line of «Mis pedidos»: sent, on its way to be sent, waiting for stock, or given back. */
+export type CustomerLineStatus = "pending" | "reserved" | "shipped" | "refunded";
 
 export function customerLineStatus(status: string): CustomerLineStatus {
-  return status === "shipped" ? "shipped" : status === "refunded" ? "refunded" : "pending";
+  return status === "shipped" || status === "refunded" || status === "reserved"
+    ? status
+    : "pending";
 }
 
 /** Only web links leave for the customer's browser. */

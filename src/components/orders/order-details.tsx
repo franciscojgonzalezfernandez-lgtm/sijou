@@ -9,6 +9,7 @@ import type { LinkOrder } from "@/lib/my-orders";
 /** F-041 CA-3, CA-7 and F-034 CA-1: one order as its customer sees it. No JavaScript. */
 export const STATUS_TEXT = {
   received: ["statusReceived", "statusReceivedText"],
+  reserved: ["statusReserved", "statusReservedText"],
   preparing: ["statusPreparing", "statusPreparingText"],
   shipped: ["statusShipped", "statusShippedText"],
   delivered: ["statusDelivered", "statusDeliveredText"],
@@ -17,6 +18,7 @@ export const STATUS_TEXT = {
 
 const STATUS_TONE: Record<CustomerStatus, BadgeTone> = {
   received: "neutral",
+  reserved: "neutral",
   preparing: "olive",
   shipped: "olive",
   delivered: "success",
@@ -25,6 +27,7 @@ const STATUS_TONE: Record<CustomerStatus, BadgeTone> = {
 
 const LINE_TEXT = {
   pending: "linePending",
+  reserved: "lineReserved",
   shipped: "lineShipped",
   refunded: "lineRefunded",
 } as const satisfies Record<CustomerLineStatus, string>;
@@ -85,6 +88,17 @@ export function OrderDetails({
               <span className="type-body flex flex-col gap-1">
                 <span>{t("lineQuantity", { count: line.quantity, name: line.name })}</span>
                 <span className="type-body-sm text-ink-muted">{t(LINE_TEXT[line.status])}</span>
+                {/* F-060 CA-8 */}
+                {line.reservation && (
+                  <span
+                    className="type-body-sm text-ink-muted"
+                    data-queue={line.reservation.position}
+                  >
+                    {line.reservation.until &&
+                      `${t("reservedUntil", { date: date(line.reservation.until) })} `}
+                    {t("queuePosition", { position: line.reservation.position })}
+                  </span>
+                )}
               </span>
             </li>
           ))}

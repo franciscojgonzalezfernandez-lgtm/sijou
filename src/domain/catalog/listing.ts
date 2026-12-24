@@ -68,8 +68,8 @@ export type StockBadge =
 /**
  * D-3: each variant has its own stock. Sold out when no active variant has units; «only X left»
  * when exactly one variant has stock and it is 5 or fewer (X is that variant's own stock). With
- * stock in two or more variants, no badge: the product page shows each one (F-022). Reservable
- * comes with F-060.
+ * stock in two or more variants, no badge: the product page shows each one (F-022). Without
+ * any, «Se puede reservar» while the shop takes reservations (F-060).
  */
 export function stockBadge(available: readonly number[], reservable = false): StockBadge {
   const inStock = available.filter((units) => units > 0);

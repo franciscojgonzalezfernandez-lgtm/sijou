@@ -1,3 +1,4 @@
+import { waitingReservations } from "@/lib/reservations";
 import {
   APIError,
   commitTransaction,
@@ -480,6 +481,8 @@ export const Products: CollectionConfig = {
           : [];
         // F-015 CA-6: components that cannot be sold leave the pack sold out.
         const blocked = id ? await unsellableComponents(req.payload, Number(id), req) : [];
+        // F-060: archiving never touches the reservations already paid; the panel says there are some.
+        const waiting = id ? await waitingReservations(req.payload, Number(id)) : 0;
         return Response.json({
           ready: readiness.ready,
           lines: formatMissing(readiness.missing),
@@ -491,6 +494,11 @@ export const Products: CollectionConfig = {
               (c) =>
                 `Componente no disponible: ${c.sku} (${c.reason === "inactive" ? "variante desactivada" : "producto archivado"}). El pack se ve agotado.`,
             ),
+            ...(waiting > 0
+              ? [
+                  `Reservas pagadas esperando stock: ${waiting}. Si archivas el producto, siguen activas hasta que se sirvan o se reembolsen.`,
+                ]
+              : []),
           ],
         });
       },
@@ -570,6 +578,19 @@ export const Products: CollectionConfig = {
         // F-015 CA-7: a pack is never restocked or reserved. F-016: packaging is not in the shop.
         condition: (data) => isStandard(data),
         components: { Field: NATIVE_SELECT },
+      },
+    },
+    {
+      // F-060 D-1: the latest day the shop promises a reservation.
+      name: "restockBy",
+      type: "date",
+      label: "Fecha máxima de reposición",
+      admin: {
+        position: "sidebar",
+        description:
+          "Con una fecha, lo agotado se puede reservar pagando por adelantado, y la tienda promete enviarlo como muy tarde ese día. Sin fecha, o cuando ya ha pasado, no se aceptan reservas nuevas. Cambiarla no afecta a las ya hechas.",
+        condition: (data) => isStandard(data) && data?.restockType !== "limited",
+        components: { Field: "/components/admin/ZurichDay#ZurichDay" },
       },
     },
     {

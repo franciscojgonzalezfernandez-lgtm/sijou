@@ -20,6 +20,8 @@ import {
 import { mainImage } from "@/domain/products/gallery";
 import { responsiveImage, type ResponsiveImage } from "@/domain/products/images";
 import type { NetUnit } from "@/domain/products/unit-price";
+import { canReserve } from "@/domain/orders/reservations";
+import { expiryDay, zurichToday } from "@/domain/stock/lots";
 import { promotedPrice } from "@/domain/promotions/price";
 import type { Locale } from "@/i18n/locales";
 
@@ -150,7 +152,15 @@ export async function listingPage(
       collection: "products",
       locale,
       where: { id: { in: ids } },
-      select: { name: true, slug: true, gallery: true },
+      select: {
+        name: true,
+        slug: true,
+        gallery: true,
+        status: true,
+        kind: true,
+        restockType: true,
+        restockBy: true,
+      },
       depth: 1,
       pagination: false,
     }),
@@ -166,6 +176,7 @@ export async function listingPage(
   const unitsOf = (id: number) => stock.available.get(id) ?? 0;
   const origin = serverEnv().NEXT_PUBLIC_SITE_URL;
   const byId = new Map(docs.map((doc) => [doc.id, doc]));
+  const today = zurichToday(new Date(now));
 
   result.products = shown.flatMap((entry): ProductCard[] => {
     const doc = byId.get(entry.id);
@@ -187,8 +198,21 @@ export async function listingPage(
             available: unitsOf(v.id),
           })),
         ),
-        // F-060 adds «reservable».
-        badge: stockBadge(own.map((v) => unitsOf(v.id))),
+        // F-060 CA-14: only shown when no variant has stock, so any of them will do.
+        badge: stockBadge(
+          own.map((v) => unitsOf(v.id)),
+          canReserve(
+            {
+              status: doc.status,
+              kind: doc.kind,
+              restockType: doc.restockType,
+              active: true,
+              available: 0,
+              restockBy: expiryDay(doc.restockBy),
+            },
+            today,
+          ),
+        ),
       },
     ];
   });

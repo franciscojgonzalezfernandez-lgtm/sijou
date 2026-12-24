@@ -9,7 +9,7 @@ import { siteKey, siteOrigin } from "./checkout";
 import { currentTermsVersion } from "./pages";
 import {
   handleStripeEvent,
-  orderBySession,
+  ordersBySession,
   purgeStripeEvents,
   type CheckoutEvent,
   type StripeApi,
@@ -305,12 +305,10 @@ describe.runIf(url)("orders from Stripe events in Postgres (F-033)", () => {
     expect(stripe.refunds).toEqual([]);
     // F-053 CA-4: the order keeps the terms in force when it was paid (none = empty).
     expect(order?.terms_version ?? null).toBe(await currentTermsVersion(payload));
-    expect(await orderBySession(payload, entry.session.id)).toEqual({
-      number: order?.number,
-      status: "paid",
-      refunded: 0,
-    });
-    expect(await orderBySession(payload, "cs_test_unknown")).toBeNull();
+    expect(await ordersBySession(payload, entry.session.id)).toEqual([
+      { number: order?.number, kind: "sale", status: "paid", refunded: 0 },
+    ]);
+    expect(await ordersBySession(payload, "cs_test_unknown")).toEqual([]);
   });
 
   it("CA-2: the same event twice creates one order and takes the stock once", async () => {

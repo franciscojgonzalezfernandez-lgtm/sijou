@@ -11,6 +11,7 @@ import {
   myOrdersPath,
   myOrdersUrl,
   payUrl,
+  reservationReadyEmail,
   safeTrackingUrl,
   shippedEmail,
   type LifecycleOrder,
@@ -143,10 +144,28 @@ describe("the thank-you that asks for an opinion (CA-2)", () => {
   });
 });
 
+describe("the reservation that has its stock (F-060 CA-11)", () => {
+  it("goes once per order, with its products and no prices", () => {
+    const lines = [{ name: "Reisseife", quantity: 2, image: null, unitPrice: 800 }];
+    expect(reservationReadyEmail(order, lines, ORIGIN)).toEqual({
+      key: "reservation-ready:41",
+      template: "reservation-ready",
+      locale: "de",
+      to: "ana@example.com",
+      orderId: 41,
+      data: {
+        number: "SJ-2026-000041",
+        lines: [{ name: "Reisseife", quantity: 2, image: null }],
+        myOrdersUrl: `${ORIGIN}/de/meine-bestellungen/${TOKEN}`,
+      },
+    });
+  });
+});
+
 describe("what «Mis pedidos» tells the customer", () => {
   it("turns the panel's states into the customer's five", () => {
     expect(customerStatus("paid")).toBe("received");
-    expect(customerStatus("reserved")).toBe("received");
+    expect(customerStatus("reserved")).toBe("reserved");
     expect(customerStatus("preparing")).toBe("preparing");
     expect(customerStatus("shipped")).toBe("shipped");
     expect(customerStatus("delivered")).toBe("delivered");
@@ -159,6 +178,7 @@ describe("what «Mis pedidos» tells the customer", () => {
   it("tells each line as sent, waiting or given back", () => {
     expect(customerLineStatus("shipped")).toBe("shipped");
     expect(customerLineStatus("refunded")).toBe("refunded");
+    expect(customerLineStatus("reserved")).toBe("reserved");
     expect(customerLineStatus("allocated")).toBe("pending");
   });
 

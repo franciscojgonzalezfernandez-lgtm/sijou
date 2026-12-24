@@ -27,6 +27,8 @@ export const TEMPLATE_IDS = [
   // F-042 CA-6: the order changed before shipping.
   "order-edited",
   "order-payment-expired",
+  // F-060 CA-11: a reservation has its stock.
+  "reservation-ready",
 ] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -71,6 +73,7 @@ export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   refund: "Reembolso",
   "order-edited": "Pedido modificado",
   "order-payment-expired": "Edición deshecha por falta de pago",
+  "reservation-ready": "Reserva con stock, en preparación",
 };
 
 /** F-052 D-7: a contact message is answered to the customer; every other email, to the shop. */

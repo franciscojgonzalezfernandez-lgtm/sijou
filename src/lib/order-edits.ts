@@ -30,6 +30,7 @@ import { createPayment, snapshotOrder, type Snapshot } from "./order-payments";
 import { paymentBlocks } from "./payment-blocks";
 import { packParts, sell } from "./packs";
 import { readShippingRules } from "./shipping";
+import { lockQueue } from "./reservations";
 import { returnToLots, type Tx } from "./stock";
 
 /**
@@ -391,6 +392,7 @@ export async function applyEdit(
   const productIds = new Set<number>();
 
   const result = await payload.db.drizzle.transaction(async (tx) => {
+    await lockQueue(tx);
     const order = await lock(tx, orderId, true);
     if (!order) throw refuse("id", "El pedido no existe.", 404);
     // The same form sent twice is the edit it already made.

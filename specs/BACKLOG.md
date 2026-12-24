@@ -89,7 +89,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 
 | ID | Feature | PRD | Depende de | Prio | Estado |
 |---|---|---|---|---|---|
-| [F-040](./F-040-gestion-pedidos/spec.md) | **Gestión de pedidos**: listado con filtros, detalle, estados, varios envíos con seguimiento, notas, exportación CSV, uso cómodo en móvil. Pendiente: CA-11 (con F-060) | RF-PED-01/02/07, RF-ADM-02 | F-033 | P0 | ✅ |
+| [F-040](./F-040-gestion-pedidos/spec.md) | **Gestión de pedidos**: listado con filtros, detalle, estados, varios envíos con seguimiento, notas, exportación CSV, uso cómodo en móvil | RF-PED-01/02/07, RF-ADM-02 | F-033 | P0 | ✅ |
 | [F-041](./F-041-emails-ciclo-pedido/spec.md) | **Emails del ciclo del pedido**: enviado (con seguimiento) y entregado (con petición de opinión, TA-12); avisos al admin de pedidos nuevos | RF-PED-03/08 | F-040, F-006 | P0 | ✅ |
 | [F-042](./F-042-editar-pedido/spec.md) | **Edición del pedido antes del envío**: dirección, añadir, quitar o sustituir líneas; recálculo del stock; diferencia cobrada por Stripe o abonada como saldo (TA-05) | RF-PED-04 | F-040, F-045 | P0 | ✅ |
 | [F-043](./F-043-reembolsos/spec.md) | **Reembolsos** totales y parciales vía Stripe, con devolución opcional al stock | RF-PED-05 | F-040 | P0 | 🔨 |
@@ -109,7 +109,7 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 
 | ID | Feature | PRD | Depende de | Prio | Estado |
 |---|---|---|---|---|---|
-| [F-060](./F-060-reservas/spec.md) | **Reservas con pago anticipado**: fecha máxima, carrito mixto, segundo envío gratis, asignación por orden de llegada al entrar un lote | RF-RES-01…05 | F-033, F-013 | P1 | 📐 |
+| [F-060](./F-060-reservas/spec.md) | **Reservas con pago anticipado**: fecha máxima, carrito mixto, segundo envío gratis, asignación por orden de llegada al entrar un lote | RF-RES-01…05 | F-033, F-013 | P1 | ✅ |
 | [F-061](./F-061-plazo-reserva-superado/spec.md) | **Fecha máxima superada**: email para elegir entre esperar o cancelar con reembolso | RF-RES-06 | F-060, F-043 | P1 | 📐 |
 | [F-062](./F-062-panel-reservas/spec.md) | **Panel de reservas**, ordenable por número de reservas o antigüedad | RF-RES-07 | F-060 | P1 | 📐 |
 | [F-063](./F-063-avisame/spec.md) | **Avísame cuando vuelva**: suscripción (cuenta verificada), envío a todos al reponer, gestión en la cuenta | RF-AVI | F-007, F-013, F-006 | P1 | 🔨 |

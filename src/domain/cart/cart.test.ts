@@ -21,6 +21,7 @@ import {
   setCountry,
   setPackaging,
   setQuantity,
+  cartKind,
 } from "./cart";
 
 const cart = (lines: [number, number, number][], extra: Partial<Cart> = {}): Cart => ({
@@ -404,12 +405,12 @@ describe("F-014 D-10, D-11: lines of «Ofertas»", () => {
   it("names each line by variant and pool", () => {
     expect(lineKey({ variantId: 4 })).toBe("4");
     expect(lineKey({ variantId: 4, offer: true })).toBe("4-offer");
-    expect(isLine(offerLine(4, 1, 1), 4, true)).toBe(true);
+    expect(isLine(offerLine(4, 1, 1), 4, "offer")).toBe(true);
     expect(isLine(offerLine(4, 1, 1), 4)).toBe(false);
   });
 
   it("adds, changes and removes the offer line apart from the normal one", () => {
-    const added = addLine(cart([[5, 2, 1000]]), 5, 1, 700, 3, true);
+    const added = addLine(cart([[5, 2, 1000]]), 5, 1, 700, 3, "offer");
     expect(added).toEqual({
       ok: true,
       cart: {
@@ -418,31 +419,31 @@ describe("F-014 D-10, D-11: lines of «Ofertas»", () => {
       },
     });
     if (!added.ok) return;
-    const grown = addLine(added.cart, 5, 2, 700, 3, true);
+    const grown = addLine(added.cart, 5, 2, 700, 3, "offer");
     expect(grown.ok && grown.cart.lines).toEqual([
       { variantId: 5, quantity: 2, seenPrice: 1000 },
       offerLine(5, 3, 700),
     ]);
     // The offer's own units: two more do not fit in a pool of three.
-    expect(addLine(grown.ok ? grown.cart : EMPTY_CART, 5, 1, 700, 3, true)).toEqual({
+    expect(addLine(grown.ok ? grown.cart : EMPTY_CART, 5, 1, 700, 3, "offer")).toEqual({
       ok: false,
       reason: "tooMany",
       available: 0,
     });
-    const changed = setQuantity(added.cart, 5, 2, 3, true);
+    const changed = setQuantity(added.cart, 5, 2, 3, "offer");
     expect(changed.ok && changed.cart.lines).toEqual([
       { variantId: 5, quantity: 2, seenPrice: 1000 },
       offerLine(5, 2, 700),
     ]);
-    expect(setQuantity(cart([[5, 2, 1000]]), 5, 1, 3, true)).toEqual({
+    expect(setQuantity(cart([[5, 2, 1000]]), 5, 1, 3, "offer")).toEqual({
       ok: false,
       reason: "missing",
       available: 0,
     });
-    expect(removeLine(added.cart, 5, true).lines).toEqual([
+    expect(removeLine(added.cart, 5, "offer").lines).toEqual([
       { variantId: 5, quantity: 2, seenPrice: 1000 },
     ]);
-    const emptied = setQuantity(added.cart, 5, 0, 3, true);
+    const emptied = setQuantity(added.cart, 5, 0, 3, "offer");
     expect(emptied.ok && emptied.cart.lines).toEqual([
       { variantId: 5, quantity: 2, seenPrice: 1000 },
     ]);
@@ -494,5 +495,96 @@ describe("F-014 D-10, D-11: lines of «Ofertas»", () => {
     expect(merchandise(result.lines)).toEqual({ subtotal: 3000, discounts: 700 });
     // Without an offers map every offer line is unavailable.
     expect(reconcile(start, new Map([[7, entry(10, 1000)]])).lines[1]?.status).toBe("unavailable");
+  });
+});
+
+describe("reservations in the cart (F-060 D-2)", () => {
+  const reserve = (quantity: number, seenPrice = 1000) => ({
+    variantId: 5,
+    quantity,
+    seenPrice,
+    reserve: true,
+  });
+  const entry = (over: Partial<CatalogEntry> = {}): CatalogEntry => ({
+    sellable: true,
+    available: 0,
+    price: 1000,
+    original: 1000,
+    reserveUntil: "2027-04-01",
+    ...over,
+  });
+  const read = (lines: Cart["lines"], over: Partial<CatalogEntry> = {}) =>
+    reconcile({ ...EMPTY_CART, lines }, new Map([[5, entry(over)]]));
+
+  it("keeps its pool in the cookie, apart from the normal line and the offer", () => {
+    const lines = [
+      { variantId: 5, quantity: 1, seenPrice: 1000 },
+      { variantId: 5, quantity: 1, seenPrice: 700, offer: true },
+      reserve(3),
+    ];
+    const saved = { ...EMPTY_CART, lines };
+    expect(parseCart(serializeCart(saved))).toEqual(saved);
+    expect(lines.map(lineKey)).toEqual(["5", "5-offer", "5-reserve"]);
+  });
+
+  it("CA-3: has no limit but the technical one", () => {
+    const added = addLine(EMPTY_CART, 5, 60, 1000, MAX_QUANTITY, "reserve");
+    expect(added).toEqual({ ok: true, cart: { ...EMPTY_CART, lines: [reserve(60)] } });
+    expect(read([reserve(99)]).lines[0]).toMatchObject({
+      status: "ok",
+      quantity: 99,
+      limit: 99,
+      reserve: true,
+      reservedUntil: "2027-04-01",
+    });
+  });
+
+  it("does not count once it cannot be reserved", () => {
+    for (const reserveUntil of [null, undefined]) {
+      const [line] = read([reserve(2)], { reserveUntil }).lines;
+      expect(line).toMatchObject({ status: "soldOut", limit: 0, reserve: true });
+      expect(line).not.toHaveProperty("reservedUntil");
+    }
+    expect(read([reserve(2)], { sellable: false }).lines[0]).toMatchObject({
+      status: "unavailable",
+      reserve: true,
+    });
+  });
+
+  it("is unavailable when its variant is gone", () => {
+    const back = reconcile({ ...EMPTY_CART, lines: [reserve(1)] }, new Map());
+    expect(back.lines[0]).toMatchObject({ status: "unavailable", reserve: true });
+  });
+
+  it("becomes a normal line when there is stock again, within that stock", () => {
+    const back = read([reserve(4)], { available: 3, reserveUntil: null });
+    expect(back.changed).toBe(true);
+    expect(back.lines).toHaveLength(1);
+    expect(back.lines[0]).toMatchObject({ status: "clamped", quantity: 3, restocked: true });
+    expect(back.lines[0]).not.toHaveProperty("reserve");
+    expect(back.cart.lines).toEqual([{ variantId: 5, quantity: 3, seenPrice: 1000 }]);
+  });
+
+  it("joins the normal line the cart already has, in either order", () => {
+    const own = { variantId: 5, quantity: 1, seenPrice: 1000 };
+    for (const lines of [
+      [own, reserve(2)],
+      [reserve(2), own],
+    ]) {
+      const back = read(lines, { available: 9, reserveUntil: null });
+      expect(back.cart.lines).toEqual([{ ...own, quantity: 3 }]);
+      expect(back.lines[0]).toMatchObject({ status: "ok", restocked: true });
+    }
+  });
+
+  it("CA-6: says which orders the cart becomes, from the lines that count", () => {
+    const [normal] = read([{ variantId: 5, quantity: 1, seenPrice: 1000 }], { available: 1 }).lines;
+    const [waiting] = read([reserve(1)]).lines;
+    const [gone] = read([reserve(1)], { reserveUntil: null }).lines;
+    expect(cartKind([normal!])).toBe("sale");
+    expect(cartKind([waiting!])).toBe("reservation");
+    expect(cartKind([normal!, waiting!])).toBe("mixed");
+    expect(cartKind([normal!, gone!])).toBe("sale");
+    expect(cartKind([])).toBe("sale");
   });
 });

@@ -246,6 +246,69 @@ describe("F-041 order emails", () => {
     },
   );
 
+  it.each([
+    ["es", "Es una reserva", "como muy tarde el 1 de abril de 2027"],
+    ["en", "This is a reservation", "by 1 April 2027 at the latest"],
+    ["de", "Das ist eine Reservierung", "spätestens am 1. April 2027"],
+  ] as [Locale, string, string][])(
+    "F-060 CA-8: the confirmation of a reservation says so and until when, in %s",
+    async (locale, sentence, until) => {
+      const line = { name: "Crema", quantity: 1, amount: 500, refunded: false };
+      const data = {
+        number: "SJ-2026-000042",
+        reservation: true,
+        lines: [
+          { ...line, reservedUntil: "2027-04-01" },
+          { ...line, reservedUntil: "someday" },
+        ],
+      };
+      const email = await renderEmail("order-confirmation", { locale, settings, data });
+      expect(email.text).toContain(sentence);
+      expect(email.text).toContain(until);
+      expect(email.text).not.toContain("someday");
+      const shop = await renderEmail("order-new-admin", { locale: "es", settings, data });
+      expect(shop.subject).toContain("Reserva nueva SJ-2026-000042");
+      expect(shop.text).toContain("reservada, como muy tarde el");
+    },
+  );
+
+  it("F-033 CA-5: the confirmation links what ran out and can be reserved, only to web pages", async () => {
+    const line = { name: "Crema", quantity: 1, amount: 500, refunded: true };
+    const data = {
+      number: "SJ-2026-000042",
+      refunded: 1000,
+      lines: [
+        { ...line, reserveUrl: "https://shop.example/es/productos/crema?v=CR" },
+        { ...line, name: "Jabón", reserveUrl: "javascript:alert(1)" },
+      ],
+    };
+    const email = await renderEmail("order-confirmation", { locale: "es", settings, data });
+    expect(email.html).toContain("https://shop.example/es/productos/crema?v=CR");
+    expect(email.text).toContain("Crema se puede reservar.");
+    expect(email.text).not.toContain("Jabón se puede reservar.");
+    expect(email.html).not.toContain("javascript:");
+  });
+
+  it.each([
+    ["es", "Tu reserva SJ-2026-000041 ya está aquí"],
+    ["en", "Your reservation SJ-2026-000041 is here"],
+    ["de", "Deine Reservierung SJ-2026-000041 ist da"],
+  ] as [Locale, string][])(
+    "F-060 CA-11: the reservation with its stock, in %s",
+    async (locale, subject) => {
+      const email = await renderEmail("reservation-ready", {
+        locale,
+        settings,
+        data: { number: "SJ-2026-000041", myOrdersUrl, lines: [{ name: "Soap", quantity: 2 }] },
+      });
+      expect(email.subject).toBe(subject);
+      expect(email.text).toContain("2 × Soap");
+      expect(email.html).toContain(`href="${myOrdersUrl}"`);
+      const bare = await renderEmail("reservation-ready", { locale, settings, data: {} });
+      expect(bare.html).not.toContain("<img");
+    },
+  );
+
   it("the thank-you still reads without a name or a link", async () => {
     const email = await renderEmail("order-delivered", { locale: "en", settings, data: {} });
     expect(email.html).toContain("Your order has arrived");

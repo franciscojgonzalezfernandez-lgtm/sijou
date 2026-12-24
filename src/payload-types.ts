@@ -192,6 +192,10 @@ export interface Product {
   publishedAt?: string | null;
   restockType?: ('replenishable' | 'limited') | null;
   /**
+   * Con una fecha, lo agotado se puede reservar pagando por adelantado, y la tienda promete enviarlo como muy tarde ese día. Sin fecha, o cuando ya ha pasado, no se aceptan reservas nuevas. Cambiarla no afecta a las ya hechas.
+   */
+  restockBy?: string | null;
+  /**
    * Cuando a un lote le quedan pocos días para caducar, se vende en Ofertas con este descuento.
    */
   offerDiscount?: number | null;
@@ -562,7 +566,7 @@ export interface Order {
          * En céntimos (Rappen).
          */
         originalPrice: number;
-        status: 'allocated' | 'shipped' | 'refunded';
+        status: 'reserved' | 'allocated' | 'shipped' | 'refunded';
         /**
          * En céntimos (Rappen).
          */
@@ -572,6 +576,7 @@ export interface Order {
         promotionId?: number | null;
         promotionName?: string | null;
         offer?: boolean | null;
+        reservedUntil?: string | null;
         image?: (number | null) | Media;
         id?: string | null;
       }[]
@@ -620,6 +625,8 @@ export interface Order {
   company?: string | null;
   vatId?: string | null;
   shippingZone?: string | null;
+  kind: 'sale' | 'reservation';
+  linkedOrder?: (number | null) | Order;
   /**
    * Versión y fecha de las condiciones generales vigentes al pagar.
    */
@@ -1020,7 +1027,8 @@ export interface Email {
     | 'stock-digest'
     | 'refund'
     | 'order-edited'
-    | 'order-payment-expired';
+    | 'order-payment-expired'
+    | 'reservation-ready';
   locale: 'es' | 'en' | 'de';
   attempts: number;
   nextAttemptAt?: string | null;
@@ -1430,6 +1438,7 @@ export interface ProductsSelect<T extends boolean = true> {
   status?: T;
   publishedAt?: T;
   restockType?: T;
+  restockBy?: T;
   offerDiscount?: T;
   categories?: T;
   name?: T;
@@ -1827,6 +1836,7 @@ export interface OrdersSelect<T extends boolean = true> {
         promotionId?: T;
         promotionName?: T;
         offer?: T;
+        reservedUntil?: T;
         image?: T;
         id?: T;
       };
@@ -1850,6 +1860,8 @@ export interface OrdersSelect<T extends boolean = true> {
   company?: T;
   vatId?: T;
   shippingZone?: T;
+  kind?: T;
+  linkedOrder?: T;
   termsVersion?: T;
   stripeSessionId?: T;
   stripePaymentIntentId?: T;

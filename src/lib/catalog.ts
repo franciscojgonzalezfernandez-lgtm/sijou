@@ -17,6 +17,8 @@ import { valuesOf } from "@/domain/products/variant-options";
 import { isPack } from "@/domain/packs/packs";
 import { promotedPrice } from "@/domain/promotions/price";
 import type { Locale } from "@/i18n/locales";
+import { reserveUntil } from "@/domain/orders/reservations";
+import { expiryDay, zurichToday } from "@/domain/stock/lots";
 import type { Product } from "@/payload-types";
 
 import { categoryTree } from "./navigation";
@@ -24,6 +26,8 @@ import { promotionsForPage, promotionTargets } from "./promotions";
 import { availabilityOf, type PackContentLine, packContents } from "./packs";
 
 export interface ProductPageVariant extends PageVariant {
+  /** F-060 CA-2: the latest day of a reservation, or null when it cannot be reserved. */
+  reserveUntil: string | null;
   /** This variant's own price, «before» price and unit price (F-021 D-4). */
   price: CardPrice;
   /** F-025 CA-6: ISO end of the promotion that sets the price, if any. */
@@ -144,6 +148,7 @@ export async function getPublishedProduct(
   // F-015: a component's stock change refreshes its packs' pages too (F-021 D-3).
   if (stock.componentProducts.length) cacheTag(...stock.componentProducts.map(stockTag));
   const options = pageOptions(product.options);
+  const today = zurichToday(new Date(now));
   const variants = sortByOptions(
     variantDocs.map((doc): ProductPageVariant => {
       const available = stock.available.get(doc.id) ?? 0;
@@ -153,6 +158,17 @@ export async function getPublishedProduct(
         sku: doc.sku,
         values: valuesOf(doc),
         available,
+        reserveUntil: reserveUntil(
+          {
+            status: product.status,
+            kind: product.kind,
+            restockType: product.restockType,
+            active: true,
+            available,
+            restockBy: expiryDay(product.restockBy),
+          },
+          today,
+        ),
         price: cardPrice([{ ...doc, ...promoted, available }]) as CardPrice,
         priceValidUntil: promoted.promotion?.endsAt ?? null,
       };

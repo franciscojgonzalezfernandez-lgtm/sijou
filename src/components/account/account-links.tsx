@@ -14,9 +14,12 @@ const LINKS = {
 export async function AccountLinks({
   locale,
   links,
+  next = "",
 }: {
   locale: Locale;
   links: readonly (keyof typeof LINKS)[];
+  /** F-060 CA-4: signing up comes back here too. */
+  next?: string;
 }) {
   const t = await getTranslations({ locale, namespace: "Account" });
   return (
@@ -26,7 +29,12 @@ export async function AccountLinks({
         return (
           <li key={key}>
             {link.lead && <>{t(link.lead)} </>}
-            <Link variant="nav" href={link.href}>
+            <Link
+              variant="nav"
+              href={
+                key === "register" && next ? { pathname: link.href, query: { next } } : link.href
+              }
+            >
               {t(link.text)}
             </Link>
           </li>

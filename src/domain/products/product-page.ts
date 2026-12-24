@@ -1,3 +1,5 @@
+import { MAX_QUANTITY } from "@/domain/cart/cart";
+
 import type { RestockType } from "./status";
 import { type Attribute, type Combination, combinationKey } from "./variant-options";
 
@@ -11,6 +13,8 @@ export interface PageVariant {
   values: Combination;
   /** Units available now (F-013), this variant's own (F-021 D-3). */
   available: number;
+  /** F-060 CA-2: `YYYY-MM-DD` it is sent by when it can be reserved; otherwise null or absent. */
+  reserveUntil?: string | null;
 }
 
 export interface PageOption {
@@ -91,15 +95,29 @@ export function soldOutValues(
   return soldOut;
 }
 
-export type ButtonState = "add" | "soldOut" | "comingBack";
+export type ButtonState = "add" | "reserve" | "soldOut" | "comingBack";
 
 /**
- * CA-5: «Añadir al carrito» with stock; «Agotado» without. A replenishable product also says it
- * comes back; «Reservar» (F-060) and «Avísame» (F-063) will take that case.
+ * CA-5: «Añadir al carrito» with stock, «Reservar» while the shop promises a date (F-060 CA-2),
+ * «Agotado» without. A replenishable product also says it comes back, with «Avísame» (F-063).
  */
-export function buttonState(available: number, restockType: RestockType): ButtonState {
+export function buttonState(
+  available: number,
+  restockType: RestockType,
+  reserveUntil?: string | null,
+): ButtonState {
   if (available > 0) return "add";
+  if (reserveUntil) return "reserve";
   return restockType === "limited" ? "soldOut" : "comingBack";
+}
+
+/** The most units the page lets choose: its stock, or the cart's limit to reserve (F-060 CA-3). */
+export function maxUnits({
+  available,
+  reserveUntil,
+}: Pick<PageVariant, "available" | "reserveUntil">): number {
+  if (available > 0) return available;
+  return reserveUntil ? MAX_QUANTITY : 1;
 }
 
 /**

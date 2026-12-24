@@ -70,7 +70,12 @@
     "noticeAsked": "We'll email you when it's back.",
     "noticeCancel": "Cancel the notice",
     "noticeSaved": "Done: we'll tell you when it's back.",
-    "noticeCancelled": "Notice cancelled."
+    "noticeCancelled": "Notice cancelled.",
+    "reserve": "Reserve",
+    "reserveUntil": "We ship it by {date} at the latest",
+    "reserveAccount": "You pay now. To reserve you need an account with a verified email.",
+    "reserved": "Reservation added to the cart.",
+    "notReservable": "It cannot be reserved right now."
   },
   "Common": {
     "skipToContent": "Skip to content",
@@ -353,7 +358,8 @@
     "noticeCancelLabel": "Cancel the notice for {name}",
     "toPayTitle": "Payments due",
     "toPayLine": "Order {number}: {amount} is still to be paid for a change, until {date}. We will not ship it until then.",
-    "toPayButton": "Pay the difference for order {number}"
+    "toPayButton": "Pay the difference for order {number}",
+    "reserveNeedsAccount": "To reserve you need an account with a verified email. Sign in or create one; you then go back to where you were."
   },
   "Cart": {
     "useCredit": "Use my store credit ({amount} available)",
@@ -411,7 +417,13 @@
     "error": "The cart could not be updated. Please try again.",
     "changed": "Your cart has changed. Please check it before paying.",
     "paymentUnavailable": "We can't start the payment right now. Please try again in a few minutes.",
-    "offerLine": "Offer · best before {date}"
+    "offerLine": "Offer · best before {date}",
+    "reserveLine": "Reservation · we ship it by {date} at the latest",
+    "notReservable": "It can no longer be reserved. It does not count towards the total.",
+    "backInStock": "It is back in stock: it is no longer a reservation and we ship it now.",
+    "twoOrders": "You pay once and we create two orders: what is in stock ships now, and the reservation when the stock arrives. We pay for the second shipment.",
+    "reservationOnly": "This is a reservation: you pay now and we ship it when the stock arrives.",
+    "reserveAccount": "To reserve you need an account with a verified email."
   },
   "Checkout": {
     "credit": "Store credit",
@@ -445,7 +457,11 @@
     "cancelledText": "What you ordered sold out while you were paying. We have refunded the full amount to the same payment method.",
     "partlyRefunded": "An item sold out while you were paying: we have refunded its amount. The details are in the email.",
     "legalNotice": "By paying you accept our <terms>terms and conditions</terms>. How we handle your data: <privacy>privacy policy</privacy>.",
-    "offerLine": "Offer · best before {date}"
+    "offerLine": "Offer · best before {date}",
+    "reserveLine": "Reservation · by {date} at the latest",
+    "twoOrders": "You pay once and we create two orders: what is in stock ships now, and the reservation when the stock arrives. We pay for the second shipment.",
+    "reservationOnly": "This is a reservation: you pay now and we ship it when the stock arrives.",
+    "reservationNumber": "Reservation {number}: we ship it when the stock arrives."
   },
   "AllProducts": {
     "title": "All products",
@@ -538,6 +554,10 @@
     "shippedCarrier": "Carrier: {carrier}",
     "shippedTracking": "Tracking number: {number}",
     "shippedTrack": "Track the parcel",
+    "reservationReadySubject": "Your reservation {number} is here",
+    "reservationReadyHeading": "Your reservation is here",
+    "reservationReadyIntro": "The stock for your reservation {number} has arrived and we are preparing it. We will let you know when it ships.",
+    "reservationReadyLines": "What you will receive",
     "deliveredSubject": "Your order {number} has arrived. How was it?",
     "deliveredHeading": "Your order has arrived",
     "deliveredHeadingName": "{name}, your order has arrived",
@@ -593,7 +613,11 @@
     "paymentExpiredSubject": "Your order {number} is back as it was",
     "paymentExpiredHeading": "We have undone the change",
     "paymentExpiredIntro": "We did not receive the payment of {amount} for the change to order {number}, so the order is back as it was, with its address and its products.",
-    "paymentExpiredCredit": "The {amount} of store credit that had been used is back in your balance."
+    "paymentExpiredCredit": "The {amount} of store credit that had been used is back in your balance.",
+    "orderReservation": "This is a reservation: we will ship it as soon as the stock arrives, and let you know by email.",
+    "orderReservedUntil": "by {date} at the latest",
+    "orderReserve": "You can reserve {name}.",
+    "orderReserveLink": "Reserve {name}"
   },
   "PackingSlip": {
     "title": "Packing slip",
@@ -640,7 +664,12 @@
     "noParcels": "No parcel has left yet.",
     "otherOrders": "Your other orders",
     "contact": "Any question about an order? Write to us at <email></email>.",
-    "keepShopping": "Keep shopping"
+    "keepShopping": "Keep shopping",
+    "statusReserved": "Reserved",
+    "statusReservedText": "We are waiting for the stock of your reservation. We will tell you when we prepare it.",
+    "lineReserved": "Waiting for stock",
+    "reservedUntil": "By {date} at the latest.",
+    "queuePosition": "Number {position} in the reservation queue."
   },
   "Pages": {
     "letters": "Index by letter",

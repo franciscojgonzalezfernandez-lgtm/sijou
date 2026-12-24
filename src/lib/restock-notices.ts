@@ -192,6 +192,18 @@ async function describe(
   return described;
 }
 
+/** The absolute address of a visible variant's page, with it chosen, or null. */
+export async function variantLink(
+  payload: Payload,
+  variantId: number,
+  locale: Locale,
+): Promise<string | null> {
+  const about = (await describe(payload, [variantId], locale)).get(variantId);
+  if (!about?.slug) return null;
+  const origin = serverEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  return `${origin}${productPath(locale, about.slug)}?v=${encodeURIComponent(about.sku)}`;
+}
+
 /** CA-6: the account's notices, newest first; the sent ones say when. */
 export async function noticesOf(
   payload: Payload,

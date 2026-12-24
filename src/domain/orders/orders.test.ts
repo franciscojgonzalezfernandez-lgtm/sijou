@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   allocate,
+  allocateReservation,
   eventAction,
   orderDraft,
   orderNumber,
@@ -475,9 +476,103 @@ describe("allocate (CA-5, plan D-3)", () => {
   });
 });
 
-describe("splitReservations (CA-5b, plan D-6)", () => {
-  it("is one order until reservations exist (F-060)", () => {
-    expect(splitReservations([1, 2, 3])).toEqual([[1, 2, 3]]);
+/** 2 × 8.00 in stock, 1 × 5.00 reserved, packaging 3.00 and shipping 7.90. */
+const reserved = (until: string | undefined = "2027-04-01") =>
+  item(
+    {
+      kind: "product",
+      variant: "9",
+      original: "600",
+      pool: "reserve",
+      name: "Crema",
+      ...(until ? { until } : {}),
+    },
+    500,
+    1,
+    "Crema · Reserva · como muy tarde el 1 de abril",
+  );
+const available = item({ kind: "product", variant: "7", original: "1000" }, 800, 2);
+const packaging = item({ kind: "packaging", variant: "20" }, 300, 1, "Packaging: Caja");
+
+describe("splitReservations (CA-5b, F-060 CA-6)", () => {
+  const mixed = () => draftOf({ line_items: { data: [available, reserved(), packaging] } });
+
+  it("is one order when nothing is reserved", () => {
+    expect(splitReservations(draftOf())).toEqual([{ ...draftOf(), kind: "sale" }]);
+  });
+
+  it("reads the reservation's date and its name without it (D-8)", () => {
+    expect(mixed().lines[1]).toMatchObject({ name: "Crema", reservedUntil: "2027-04-01" });
+    const nameless = reserved();
+    nameless.price.product = {
+      metadata: { kind: "product", variant: "9", pool: "reserve", until: "2027-04-01" },
+    };
+    expect(
+      draftOf({ line_items: { data: [available, nameless, packaging] } }).lines[1]?.name,
+    ).toContain("Reserva");
+    const undated = { data: [available, reserved(""), packaging] };
+    expect(reasonOf({ line_items: undated })).toBe("a reservation without its date");
+  });
+
+  it("a mixed cart is two orders: the sale pays the shipping and has the packaging", () => {
+    const [sale, reservation, ...none] = splitReservations(mixed());
+    expect(none).toEqual([]);
+    expect(sale).toMatchObject({
+      kind: "sale",
+      subtotal: 2000,
+      discount: 400,
+      packagingAmount: 300,
+      shipping: 790,
+      total: 2690,
+    });
+    expect(reservation).toMatchObject({
+      kind: "reservation",
+      subtotal: 600,
+      discount: 100,
+      packagingAmount: 0,
+      shipping: 0,
+      total: 500,
+    });
+    expect(sale!.total + reservation!.total).toBe(mixed().total);
+  });
+
+  it.each([
+    [1000, 1000, 0],
+    [2690, 2690, 0],
+    [3000, 2690, 310],
+    [3190, 2690, 500],
+  ])("D-6: %i of credit is %i on the sale and %i on the reservation", (credit, first, second) => {
+    const parts = splitReservations({ ...mixed(), credit });
+    expect(parts.map((part) => part.credit)).toEqual([first, second]);
+  });
+
+  it("only reservations: one order that pays the normal shipping and has the packaging", () => {
+    const draft = draftOf({
+      amount_total: 1590,
+      line_items: { data: [reserved(), packaging] },
+    });
+    expect(splitReservations(draft)).toEqual([{ ...draft, kind: "reservation" }]);
+    expect(draft.shipping).toBe(790);
+  });
+});
+
+describe("allocateReservation (F-060 D-8)", () => {
+  const draft = draftOf({ amount_total: 1590, line_items: { data: [reserved(), packaging] } });
+
+  it("a product without units waits; one with them is assigned", () => {
+    expect(allocateReservation(draft, [false, true])).toMatchObject({
+      status: "reserved",
+      refund: 0,
+      lines: [{ status: "reserved" }, { status: "allocated" }],
+    });
+    expect(allocateReservation(draft, [true, true]).lines[0]?.status).toBe("allocated");
+  });
+
+  it("a packaging that ran out is refunded", () => {
+    expect(allocateReservation(draft, [false, false])).toMatchObject({
+      refund: 300,
+      lines: [{ refundedAmount: 0 }, { status: "refunded", refundedAmount: 300 }],
+    });
   });
 });
 

@@ -1,8 +1,10 @@
 import { cookies } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 
+import { EMPTY_CART } from "@/domain/cart/cart";
 import { defaultLocale, isLocale } from "@/i18n/locales";
 import { getPathname } from "@/i18n/navigation";
+import { currentCustomer, saveAccountCart, SESSION_COOKIES } from "@/lib/auth/customer";
 import { CART_COOKIE } from "@/lib/cart";
 import { CART_COUNT_COOKIE } from "@/lib/cart-count";
 import { CHECKOUT_COOKIE, checkoutSummary } from "@/lib/checkout";
@@ -31,6 +33,11 @@ export async function GET(request: NextRequest): Promise<Response> {
     jar.delete({ name: CART_COOKIE, path: "/" });
     jar.delete({ name: CART_COUNT_COOKIE, path: "/" });
     jar.delete({ name: CHECKOUT_COOKIE, path: "/" });
+    // F-007 D-9: the account's copy too, or the next sign-in would bring back what was paid.
+    if (SESSION_COOKIES.some((name) => jar.get(name))) {
+      const customer = await currentCustomer();
+      if (customer) await saveAccountCart(customer.id, EMPTY_CART);
+    }
   }
   const confirmation = getPathname({ locale, href: "/checkout/confirmation" });
   return to(`${confirmation}?session_id=${encodeURIComponent(sessionId ?? "")}`);

@@ -1,9 +1,12 @@
-import { Button, Column, Heading, Img, Row, Text } from "@react-email/components";
+import { Button, Column, Heading, Img, Link, Row, Text } from "@react-email/components";
 import { createTranslator } from "next-intl";
 import type { ReactElement, ReactNode } from "react";
 
 import { SUBJECTS, type Subject } from "@/domain/contact/form";
 import type { TemplateId } from "@/domain/email/outbox";
+import type { EmailLine } from "@/domain/orders/lifecycle-emails";
+import { expiryTimestamp, isDay } from "@/domain/stock/lots";
+import { formatDate } from "@/i18n/formats";
 import { EMAIL_IMAGE_SHOWN } from "@/domain/products/images";
 import type { Settings } from "@/domain/settings/settings";
 import type { Locale } from "@/i18n/locales";
@@ -133,7 +136,13 @@ export interface OrderEmailData {
     refunded: boolean;
     /** F-041 CA-7: absolute URL of the product's first photo; absent in older emails. */
     image?: string | null;
+    /** F-060 CA-13: `YYYY-MM-DD`, only on a line that waits for stock. */
+    reservedUntil?: string;
+    /** F-033 CA-5, F-060: where to reserve what ran out while it was being paid. */
+    reserveUrl?: string;
   }[];
+  /** F-060 CA-8: paid in advance, sent when its stock arrives. */
+  reservation?: boolean;
   /** Rappen. */
   subtotal: number;
   discount: number;
@@ -166,6 +175,7 @@ function orderData(data: Record<string, unknown>): OrderEmailData {
   return {
     number: string("number"),
     cancelled: data.cancelled === true,
+    reservation: data.reservation === true,
     lines: lines.filter((line) => typeof line === "object" && line !== null),
     subtotal: number("subtotal"),
     discount: number("discount"),
@@ -258,6 +268,7 @@ function OrderLines({
     total: string;
     credit: string;
     refundedTotal: string;
+    until: (date: string) => string;
   };
 }) {
   return (
@@ -266,6 +277,11 @@ function OrderLines({
         <PhotoLine key={index} image={photos ? line.image : null}>
           {line.quantity} × {line.name} · {chf(line.amount, locale)}
           {line.refunded ? ` · ${labels.refunded}` : ""}
+          {isDay(line.reservedUntil)
+            ? ` · ${labels.until(
+                formatDate(new Date(expiryTimestamp(line.reservedUntil)), locale),
+              )}`
+            : ""}
         </PhotoLine>
       ))}
       <Text style={{ ...row, marginTop: "16px" }}>
@@ -326,11 +342,21 @@ function orderConfirmation({ locale, settings, data }: TemplateContext): Compose
         </Heading>
         <Text style={paragraph}>{t("orderNumber", { number: order.number })}</Text>
         <Text style={paragraph}>{intro}</Text>
+        {order.reservation && <Text style={paragraph}>{t("orderReservation")}</Text>}
         {!order.cancelled && order.refunded > 0 && (
           <Text style={paragraph}>
             {t("orderShortage", { amount: chf(order.refunded, locale) })}
           </Text>
         )}
+        {order.lines.map((line, index) => {
+          const url = webUrl(line.reserveUrl);
+          return url ? (
+            <Text key={index} style={paragraph}>
+              {t("orderReserve", { name: line.name })}{" "}
+              <Link href={url}>{t("orderReserveLink", { name: line.name })}</Link>
+            </Text>
+          ) : null;
+        })}
         <OrderLines
           order={order}
           locale={locale}
@@ -345,6 +371,7 @@ function orderConfirmation({ locale, settings, data }: TemplateContext): Compose
             total: t("orderTotal"),
             credit: t("orderCredit"),
             refundedTotal: t("orderRefundedTotal"),
+            until: (date) => t("orderReservedUntil", { date }),
           }}
         />
         {!order.cancelled && (
@@ -369,7 +396,7 @@ function orderNewAdmin({ settings, data }: TemplateContext): ComposedEmail {
   const order = orderData(data);
   const subject = order.cancelled
     ? `Pedido ${order.number} cancelado: sin stock, reembolsado`
-    : `Pedido nuevo ${order.number} · ${chf(order.total, "es")}`;
+    : `${order.reservation ? "Reserva nueva" : "Pedido nuevo"} ${order.number} · ${chf(order.total, "es")}`;
   return {
     subject,
     element: (
@@ -385,7 +412,11 @@ function orderNewAdmin({ settings, data }: TemplateContext): ComposedEmail {
         address={null}
       >
         <Heading as="h1" style={heading}>
-          {order.cancelled ? "Pedido cancelado por falta de stock" : "Pedido nuevo"}
+          {order.cancelled
+            ? "Pedido cancelado por falta de stock"
+            : order.reservation
+              ? "Reserva nueva"
+              : "Pedido nuevo"}
         </Heading>
         <Text style={paragraph}>
           {order.number} · {order.shippingName} · {order.email}
@@ -413,6 +444,7 @@ function orderNewAdmin({ settings, data }: TemplateContext): ComposedEmail {
             total: "Total",
             credit: "De ello, con saldo a favor",
             refundedTotal: "Reembolsado",
+            until: (date) => `reservada, como muy tarde el ${date}`,
           }}
         />
         {!order.cancelled && (
@@ -496,6 +528,45 @@ function orderShipped({ locale, settings, data }: TemplateContext): ComposedEmai
           </Button>
         )}
         <MyOrdersLink url={parcel.myOrdersUrl} label={t("myOrdersLink")} hint={t("myOrdersHint")} />
+      </EmailLayout>
+    ),
+  };
+}
+
+/** F-060 CA-11: the stock of a reservation arrived and it is being prepared. */
+function reservationReady({ locale, settings, data }: TemplateContext): ComposedEmail {
+  const t = translator(locale);
+  const number = typeof data.number === "string" ? data.number : "";
+  const lines = (Array.isArray(data.lines) ? data.lines : []).filter(
+    (line): line is EmailLine => typeof line === "object" && line !== null,
+  );
+  const subject = t("reservationReadySubject", { number });
+  const intro = t("reservationReadyIntro", { number });
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang={locale}
+        title={subject}
+        preview={intro}
+        texts={layoutTexts(locale, settings)}
+        address={settings.impressumAddress}
+      >
+        <Heading as="h1" style={heading}>
+          {t("reservationReadyHeading")}
+        </Heading>
+        <Text style={paragraph}>{intro}</Text>
+        {lines.length > 0 && <Text style={strong}>{t("reservationReadyLines")}</Text>}
+        {lines.map((line, index) => (
+          <PhotoLine key={index} image={line.image}>
+            {`${line.quantity} × ${line.name}`}
+          </PhotoLine>
+        ))}
+        <MyOrdersLink
+          url={webUrl(data.myOrdersUrl) ?? undefined}
+          label={t("myOrdersLink")}
+          hint={t("myOrdersHint")}
+        />
       </EmailLayout>
     ),
   };
@@ -1011,6 +1082,7 @@ export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => Compose
   "order-new-admin": orderNewAdmin,
   "order-shipped": orderShipped,
   "order-delivered": orderDelivered,
+  "reservation-ready": reservationReady,
   "account-verify": (context) => accountEmail("Verify", context),
   "account-reset": (context) => accountEmail("Reset", context),
   "account-exists": (context) => accountEmail("Exists", context),

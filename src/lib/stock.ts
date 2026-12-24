@@ -24,6 +24,7 @@ import {
 
 import { resolveSettings } from "@/domain/settings/settings";
 
+import { assignReservations, lockQueue } from "./reservations";
 import { notifyRestocked, unitsAvailable } from "./restock-notices";
 
 /**
@@ -193,6 +194,7 @@ export async function receiveLot(
   const receivedAt = entry.receivedAt ?? new Date().toISOString();
 
   const result = await payload.db.drizzle.transaction(async (tx) => {
+    await lockQueue(tx);
     const variant = await variantInfo(tx, entry.variantId);
     if (variant === null)
       throw new StockError([{ path: "variant", message: "La variante no existe." }]);
@@ -231,6 +233,8 @@ export async function receiveLot(
     // F-014 D-6: a lot already within the offer window goes straight to «Ofertas».
     const onOffer = goesOnOffer(lot, today, await offerDays(tx));
     if (onOffer) await putOnOffer(tx, lot, sku, "lot");
+    // F-060 CA-9: reservations first; the notices only when something is left for sale.
+    await assignReservations(payload, tx, entry.variantId);
     if (restocked(before, await unitsAvailable(tx, entry.variantId))) {
       await notifyRestocked(payload, tx, entry.variantId);
     }
@@ -255,6 +259,7 @@ export async function adjustLot(
   adjustment: Adjustment,
 ): Promise<StockLot> {
   const { after, productId } = await payload.db.drizzle.transaction(async (tx) => {
+    await lockQueue(tx);
     const { rows } = await tx.execute<LotRow>(
       sql`SELECT ${LOT_COLUMNS} FROM lots WHERE id = ${adjustment.lotId} FOR UPDATE`,
     );
@@ -284,6 +289,7 @@ export async function adjustLot(
       refType: "adjustment",
       actor: describeActor(user),
     });
+    if (delta > 0) await assignReservations(payload, tx, lot.variantId);
     if (delta > 0 && restocked(before, await unitsAvailable(tx, lot.variantId))) {
       await notifyRestocked(payload, tx, lot.variantId);
     }
@@ -428,6 +434,8 @@ export async function returnToLots(
       actor: back.actor,
     });
   }
+  // F-060 CA-9: units that come back serve the reservations of other orders first.
+  await assignReservations(payload, tx, back.variantId, { except: back.orderId });
   // F-063: a sold-out variant that comes back tells the customers waiting for it.
   if (restocked(before, await unitsAvailable(tx, back.variantId))) {
     await notifyRestocked(payload, tx, back.variantId);

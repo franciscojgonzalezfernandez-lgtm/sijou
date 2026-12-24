@@ -127,7 +127,8 @@ export async function signUp(_: AccountState, form: FormData): Promise<AccountSt
   const keys = [await ipKey("sign-up"), mailKey(email)];
   if (await tooManyFailures(keys, now)) return { status: "limited" };
   await recordFailure(keys, now);
-  await startSignUp({ email, name, locale });
+  const next = safeNext(form.get("next"), "");
+  await startSignUp({ email, name, locale, ...(next && { next }) });
   return { status: "sent" };
 }
 
@@ -150,7 +151,8 @@ export async function createAccount(_: AccountState, form: FormData): Promise<Ac
     headers: await headers(),
   });
   await welcome(created.userId);
-  redirect(`${accountPath(locale)}?verified=1`);
+  // F-060 CA-4: back to what they were reserving when they had to sign up.
+  redirect(created.next ?? `${accountPath(locale)}?verified=1`);
 }
 
 /** CA-3, D-5: the same answer whether or not the email has an account. */

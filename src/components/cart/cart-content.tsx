@@ -38,7 +38,9 @@ function Hidden({ locale, intent }: { locale: Locale; intent?: string }) {
 function LineNotice({ line, locale, t }: { line: CartLineView; locale: Locale; t: CartT }) {
   const notes: string[] = [];
   if (line.status === "unavailable") notes.push(t("unavailable"));
-  if (line.status === "soldOut") notes.push(t("soldOut"));
+  if (line.status === "soldOut") notes.push(t(line.reserve ? "notReservable" : "soldOut"));
+  // F-060 D-2: the reservation is an ordinary purchase now.
+  if (line.restocked && line.status !== "unavailable") notes.push(t("backInStock"));
   if (line.status === "clamped") notes.push(t("clamped", { count: line.quantity }));
   if (line.previousPrice !== null && line.status !== "unavailable") {
     notes.push(t("priceChanged", { before: chf(line.previousPrice, locale) }));
@@ -117,6 +119,13 @@ function Line({
             )}
           </h3>
           {details?.variant && <p className="type-body-sm text-ink-muted">{details.variant}</p>}
+          {line.reservedUntil && (
+            <p className="type-body-sm text-ink-muted">
+              {t("reserveLine", {
+                date: formatDate(new Date(expiryTimestamp(line.reservedUntil)), locale),
+              })}
+            </p>
+          )}
           {offerDetails && (
             <p className="type-body-sm text-ink-muted">
               {t("offerLine", {
@@ -131,6 +140,7 @@ function Line({
           <Hidden locale={locale} />
           <input type="hidden" name="variant" value={line.variantId} />
           {line.offer && <input type="hidden" name="offer" value="1" />}
+          {line.reserve && <input type="hidden" name="reserve" value="1" />}
           {counted && (
             <>
               <div className="flex w-20 flex-col gap-1">
@@ -348,6 +358,13 @@ function Summary({
           </dd>
         </div>
       </dl>
+      {view.kind !== "sale" && (
+        // F-060 CA-5, CA-7: two orders and one payment, and the account it takes.
+        <div data-reservation-notice={view.kind} className="type-body-sm flex flex-col gap-2">
+          <p>{t(view.kind === "mixed" ? "twoOrders" : "reservationOnly")}</p>
+          <p>{t("reserveAccount")}</p>
+        </div>
+      )}
       {payable ? (
         // F-032: a plain form post, so «Pagar» works without JavaScript. The server reads the
         // whole cart again before opening the Stripe session (CA-1).

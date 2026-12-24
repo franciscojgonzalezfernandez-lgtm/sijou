@@ -10,6 +10,7 @@ import {
   type Cart,
   CART_MAX_AGE,
   cartCount,
+  cartKind,
   cartTotals,
   type CartTotals,
   type CatalogEntry,
@@ -27,6 +28,8 @@ import {
 import { toRappen } from "@/domain/products/price";
 import { responsiveImage, type ResponsiveImage } from "@/domain/products/images";
 import { isVisibleInStore } from "@/domain/products/status";
+import { reserveUntil } from "@/domain/orders/reservations";
+import { expiryDay, zurichToday } from "@/domain/stock/lots";
 import { ATTRIBUTES } from "@/domain/products/variant-options";
 import { DEFAULT_OFFER_DISCOUNT, isValidOfferDiscount, offerPrice } from "@/domain/stock/offers";
 import { countryName, HOME_COUNTRY } from "@/domain/shipping/countries";
@@ -160,6 +163,8 @@ export async function readCartCatalog(
         options: true,
         gallery: true,
         offerDiscount: true,
+        restockType: true,
+        restockBy: true,
       },
       depth: 1,
       pagination: false,
@@ -170,14 +175,29 @@ export async function readCartCatalog(
   ]);
 
   const origin = serverEnv().NEXT_PUBLIC_SITE_URL;
+  const today = zurichToday();
   for (const variant of variants) {
     const product = products.find((doc) => doc.id === idOf(variant.product));
     const price = prices.get(variant.id);
     if (!product || !price) continue;
     const sellable = Boolean(variant.active) && isVisibleInStore(product.status, product.kind);
+    const available = stock.available.get(variant.id) ?? 0;
+    const until = reserveUntil(
+      {
+        status: product.status,
+        kind: product.kind,
+        restockType: product.restockType,
+        active: Boolean(variant.active),
+        available,
+        restockBy: expiryDay(product.restockBy),
+      },
+      today,
+    );
     entries.set(variant.id, {
       sellable,
-      available: stock.available.get(variant.id) ?? 0,
+      available,
+      // F-060 CA-1: only a sold-out variant with its latest date ahead has one.
+      reserveUntil: until,
       price: toRappen(price.price),
       original: toRappen(price.original),
     });
@@ -247,6 +267,8 @@ export interface CartView {
   lines: CartLineView[];
   totals: CartTotals;
   count: number;
+  /** F-060 CA-6: the orders this cart becomes: one of either kind, or both. */
+  kind: ReturnType<typeof cartKind>;
   /** D-4: the cookie needs the corrections shown (the island saves them on load). */
   stale: boolean;
   shipping: {
@@ -304,6 +326,7 @@ export async function cartView(locale: Locale, options?: { fresh?: boolean }): P
   return {
     lines,
     totals,
+    kind: cartKind(lines),
     count: cartCount(reconciled.cart),
     stale,
     shipping: {

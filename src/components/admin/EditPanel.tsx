@@ -396,86 +396,91 @@ export function EditPanel({
             })}
           </fieldset>
 
-          <fieldset className="order-panel__lines">
-            <legend>Quitar unidades</legend>
-            {lines.filter(editableLine).map((line) => {
-              const id = `${base}-remove-${line.id}`;
-              return (
-                <div key={line.id} className="order-panel__field" data-edit-line={line.id}>
-                  <label htmlFor={id}>Unidades de {line.name} que se quitan</label>
-                  <input
-                    id={id}
-                    onKeyDown={keepForm}
-                    type="number"
-                    min={0}
-                    max={line.quantity}
-                    inputMode="numeric"
-                    value={remove[line.id] ?? ""}
-                    aria-describedby={`${id}-hint ${describedBy("remove") ?? ""}`.trim()}
-                    onChange={(event) =>
-                      setRemoveUnits({ ...remove, [line.id]: event.target.value })
-                    }
-                  />
-                  <p id={`${id}-hint`} className="order-panel__hint">
-                    En el pedido: {line.quantity} · {money(line.unitPrice)} cada una
-                  </p>
-                </div>
-              );
-            })}
-            {error("remove")}
-          </fieldset>
+          {/* F-060 D-11: a reservation only changes its address until its stock arrives. */}
+          {order.status !== "reserved" && (
+            <fieldset className="order-panel__lines">
+              <legend>Quitar unidades</legend>
+              {lines.filter(editableLine).map((line) => {
+                const id = `${base}-remove-${line.id}`;
+                return (
+                  <div key={line.id} className="order-panel__field" data-edit-line={line.id}>
+                    <label htmlFor={id}>Unidades de {line.name} que se quitan</label>
+                    <input
+                      id={id}
+                      onKeyDown={keepForm}
+                      type="number"
+                      min={0}
+                      max={line.quantity}
+                      inputMode="numeric"
+                      value={remove[line.id] ?? ""}
+                      aria-describedby={`${id}-hint ${describedBy("remove") ?? ""}`.trim()}
+                      onChange={(event) =>
+                        setRemoveUnits({ ...remove, [line.id]: event.target.value })
+                      }
+                    />
+                    <p id={`${id}-hint`} className="order-panel__hint">
+                      En el pedido: {line.quantity} · {money(line.unitPrice)} cada una
+                    </p>
+                  </div>
+                );
+              })}
+              {error("remove")}
+            </fieldset>
+          )}
 
-          <fieldset className="order-panel__lines">
-            <legend>Añadir productos</legend>
-            {add.map((row, index) => (
-              <div key={index} className="order-panel__row" data-edit-add={index}>
-                <div className="order-panel__field">
-                  <label htmlFor={`${base}-sku-${index}`}>SKU</label>
-                  <input
-                    id={`${base}-sku-${index}`}
-                    onKeyDown={keepForm}
-                    value={row.sku}
-                    aria-describedby={describedBy("add")}
-                    onChange={(event) =>
-                      setAddRows(
-                        add.map((item, at) =>
-                          at === index ? { ...item, sku: event.target.value } : item,
-                        ),
-                      )
-                    }
-                  />
+          {order.status !== "reserved" && (
+            <fieldset className="order-panel__lines">
+              <legend>Añadir productos</legend>
+              {add.map((row, index) => (
+                <div key={index} className="order-panel__row" data-edit-add={index}>
+                  <div className="order-panel__field">
+                    <label htmlFor={`${base}-sku-${index}`}>SKU</label>
+                    <input
+                      id={`${base}-sku-${index}`}
+                      onKeyDown={keepForm}
+                      value={row.sku}
+                      aria-describedby={describedBy("add")}
+                      onChange={(event) =>
+                        setAddRows(
+                          add.map((item, at) =>
+                            at === index ? { ...item, sku: event.target.value } : item,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="order-panel__field">
+                    <label htmlFor={`${base}-quantity-${index}`}>Unidades</label>
+                    <input
+                      id={`${base}-quantity-${index}`}
+                      onKeyDown={keepForm}
+                      type="number"
+                      min={1}
+                      inputMode="numeric"
+                      value={row.quantity}
+                      onChange={(event) =>
+                        setAddRows(
+                          add.map((item, at) =>
+                            at === index ? { ...item, quantity: event.target.value } : item,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
                 </div>
-                <div className="order-panel__field">
-                  <label htmlFor={`${base}-quantity-${index}`}>Unidades</label>
-                  <input
-                    id={`${base}-quantity-${index}`}
-                    onKeyDown={keepForm}
-                    type="number"
-                    min={1}
-                    inputMode="numeric"
-                    value={row.quantity}
-                    onChange={(event) =>
-                      setAddRows(
-                        add.map((item, at) =>
-                          at === index ? { ...item, quantity: event.target.value } : item,
-                        ),
-                      )
-                    }
-                  />
-                </div>
+              ))}
+              <div>
+                <button
+                  type="button"
+                  className="btn btn--style-secondary btn--size-small"
+                  onClick={() => setAddRows([...add, { sku: "", quantity: "" }])}
+                >
+                  Añadir otra fila
+                </button>
               </div>
-            ))}
-            <div>
-              <button
-                type="button"
-                className="btn btn--style-secondary btn--size-small"
-                onClick={() => setAddRows([...add, { sku: "", quantity: "" }])}
-              >
-                Añadir otra fila
-              </button>
-            </div>
-            {error("add")}
-          </fieldset>
+              {error("add")}
+            </fieldset>
+          )}
 
           <label className="order-panel__check">
             <input

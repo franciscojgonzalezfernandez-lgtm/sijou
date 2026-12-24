@@ -35,7 +35,7 @@ const order = (over: Partial<OrderState> = {}): OrderState => ({
 
 describe("CA-2: the state machine", () => {
   const allowed: Record<OrderStatus, OrderStatus[]> = {
-    reserved: ["paid", "cancelled", "refunded"],
+    reserved: ["paid", "preparing", "cancelled", "refunded"],
     paid: ["preparing", "shipped", "cancelled", "refunded", "exchange"],
     preparing: ["paid", "shipped", "cancelled", "refunded", "exchange"],
     shipped: ["delivered", "refunded", "exchange"],

@@ -70,7 +70,12 @@
     "noticeAsked": "Te avisaremos por email cuando vuelva.",
     "noticeCancel": "Cancelar el aviso",
     "noticeSaved": "Hecho: te avisaremos cuando vuelva.",
-    "noticeCancelled": "Aviso cancelado."
+    "noticeCancelled": "Aviso cancelado.",
+    "reserve": "Reservar",
+    "reserveUntil": "Te lo enviamos como muy tarde el {date}",
+    "reserveAccount": "Se paga ahora. Para reservar hace falta una cuenta con el email verificado.",
+    "reserved": "Reserva añadida al carrito.",
+    "notReservable": "Ahora mismo no se puede reservar."
   },
   "Common": {
     "skipToContent": "Saltar al contenido",
@@ -353,7 +358,8 @@
     "noticeCancelLabel": "Cancelar el aviso de {name}",
     "toPayTitle": "Pagos pendientes",
     "toPayLine": "Pedido {number}: falta por pagar {amount} de una modificación, hasta el {date}. Hasta entonces no lo enviamos.",
-    "toPayButton": "Pagar la diferencia del pedido {number}"
+    "toPayButton": "Pagar la diferencia del pedido {number}",
+    "reserveNeedsAccount": "Para reservar hace falta una cuenta con el email verificado. Entra o crea una; después vuelves a donde estabas."
   },
   "Cart": {
     "useCredit": "Usar mi saldo a favor ({amount} disponibles)",
@@ -411,7 +417,13 @@
     "error": "No se ha podido actualizar el carrito. Inténtalo de nuevo.",
     "changed": "Tu carrito ha cambiado. Revísalo antes de pagar.",
     "paymentUnavailable": "Ahora mismo no se puede iniciar el pago. Inténtalo de nuevo en unos minutos.",
-    "offerLine": "Oferta · caduca el {date}"
+    "offerLine": "Oferta · caduca el {date}",
+    "reserveLine": "Reserva · te lo enviamos como muy tarde el {date}",
+    "notReservable": "Ya no se puede reservar. No cuenta para el total.",
+    "backInStock": "Vuelve a haber stock: ya no es una reserva y te lo enviamos ahora.",
+    "twoOrders": "Pagas una sola vez y se crean dos pedidos: lo disponible sale ya y la reserva, cuando llegue el stock. El segundo envío lo pagamos nosotros.",
+    "reservationOnly": "Es una reserva: pagas ahora y te la enviamos cuando llegue el stock.",
+    "reserveAccount": "Para reservar hace falta una cuenta con el email verificado."
   },
   "Checkout": {
     "credit": "Saldo a favor",
@@ -445,7 +457,11 @@
     "cancelledText": "Lo que pediste se agotó mientras pagabas. Te hemos devuelto el importe completo por el mismo medio de pago.",
     "partlyRefunded": "Algún artículo se agotó mientras pagabas: te hemos devuelto su importe. Los detalles van en el email.",
     "legalNotice": "Al pagar aceptas nuestras <terms>condiciones generales</terms>. Así tratamos tus datos: <privacy>política de privacidad</privacy>.",
-    "offerLine": "Oferta · caduca el {date}"
+    "offerLine": "Oferta · caduca el {date}",
+    "reserveLine": "Reserva · como muy tarde el {date}",
+    "twoOrders": "Pagas una sola vez y se crean dos pedidos: lo disponible sale ya y la reserva, cuando llegue el stock. El segundo envío lo pagamos nosotros.",
+    "reservationOnly": "Es una reserva: pagas ahora y te la enviamos cuando llegue el stock.",
+    "reservationNumber": "Reserva {number}: te la enviamos cuando llegue el stock."
   },
   "AllProducts": {
     "title": "Todos los productos",
@@ -538,6 +554,10 @@
     "shippedCarrier": "Transportista: {carrier}",
     "shippedTracking": "Número de seguimiento: {number}",
     "shippedTrack": "Seguir el envío",
+    "reservationReadySubject": "Tu reserva {number} ya está aquí",
+    "reservationReadyHeading": "Tu reserva ya está aquí",
+    "reservationReadyIntro": "Ha llegado el stock de tu reserva {number} y la estamos preparando. Te avisaremos cuando salga.",
+    "reservationReadyLines": "Lo que vas a recibir",
     "deliveredSubject": "Tu pedido {number} ha llegado. ¿Qué te ha parecido?",
     "deliveredHeading": "Tu pedido ha llegado",
     "deliveredHeadingName": "{name}, tu pedido ha llegado",
@@ -593,7 +613,11 @@
     "paymentExpiredSubject": "Tu pedido {number} vuelve a estar como antes",
     "paymentExpiredHeading": "Hemos deshecho la modificación",
     "paymentExpiredIntro": "No hemos recibido el pago de {amount} de la modificación del pedido {number}, así que el pedido vuelve a estar como antes, con su dirección y sus productos.",
-    "paymentExpiredCredit": "Te hemos devuelto a tu saldo a favor los {amount} que se habían usado."
+    "paymentExpiredCredit": "Te hemos devuelto a tu saldo a favor los {amount} que se habían usado.",
+    "orderReservation": "Es una reserva: te la enviaremos en cuanto llegue el stock, y te avisaremos por email.",
+    "orderReservedUntil": "como muy tarde el {date}",
+    "orderReserve": "{name} se puede reservar.",
+    "orderReserveLink": "Reservar {name}"
   },
   "PackingSlip": {
     "title": "Albarán",
@@ -640,7 +664,12 @@
     "noParcels": "Todavía no ha salido ningún paquete.",
     "otherOrders": "Tus otros pedidos",
     "contact": "¿Alguna duda con un pedido? Escríbenos a <email></email>.",
-    "keepShopping": "Seguir comprando"
+    "keepShopping": "Seguir comprando",
+    "statusReserved": "Reservado",
+    "statusReservedText": "Esperamos el stock de tu reserva. Te avisaremos cuando la preparemos.",
+    "lineReserved": "Esperando stock",
+    "reservedUntil": "Como muy tarde el {date}.",
+    "queuePosition": "Puesto {position} en la lista de reservas."
   },
   "Pages": {
     "letters": "Índice por letra",
