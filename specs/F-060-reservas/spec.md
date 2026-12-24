@@ -21,7 +21,7 @@ Los productos reponibles sin stock se pueden reservar pagando el 100 % por adela
 - **CA-3** No hay límite de unidades por reserva.
 - **CA-4** Reservar exige una cuenta con el email verificado. Si el usuario pulsa "Reservar" sin haber iniciado sesión, se le explica que hace falta una cuenta y se le ofrece iniciar sesión o registrarse. Después vuelve a la ficha con la misma variante seleccionada.
 - **CA-5** Un carrito con líneas para reservar exige haber iniciado sesión antes del checkout, con el mismo mensaje.
-- **CA-6** **Dos pedidos, un pago:** si el carrito mezcla productos disponibles y reservas, se paga una sola vez, pero se generan **2 pedidos** vinculados al mismo pago: uno con lo disponible, que se envía ya y paga el envío normal, y otro de reserva, con envío gratis a cargo de la tienda. Cada pedido tiene su estado. Un carrito que solo tiene reservas genera un único pedido de reserva.
+- **CA-6** **Dos pedidos, un pago:** si el carrito mezcla productos disponibles y reservas, se paga una sola vez, pero se generan **2 pedidos** vinculados al mismo pago: uno con lo disponible, que se envía ya y paga el envío normal, y otro de reserva, con envío gratis a cargo de la tienda. Cada pedido tiene su estado. Un carrito que solo tiene reservas genera un único pedido de reserva, que paga el envío normal porque es su único envío (responsable, 24-12-2026).
 - **CA-7** El checkout explica, antes de pagar, que se generarán dos pedidos y que el segundo envío corre de cuenta de la tienda.
 - **CA-8** El pedido de reserva queda en `Reservado / esperando stock`, con la fecha de la reserva, la fecha máxima y la posición en la cola de cada línea.
 - **CA-9** Al dar de alta un lote de una variante con reservas, en la misma transacción se asignan las unidades por orden de reserva y se crean los movimientos. Lo que sobra queda a la venta.
@@ -45,7 +45,7 @@ Los productos reponibles sin stock se pueden reservar pagando el 100 % por adela
 - Pago parcial o señal.
 
 ## Dudas
-- [DUDA: CA-10, ¿se salta a la siguiente reserva que cabe o se espera a poder servir la primera? Se propone saltar.]
+- Ninguna. CA-10: se salta a la siguiente que cabe (responsable, 24-12-2026).
 
 ## Notas de otras features
 - **F-033 (14-12-2026):** el segundo pedido de un carrito mixto (CA-5b de F-033) se hace aquí. El punto de enganche es `splitReservations()` en `src/domain/orders/orders.ts`, que hoy devuelve siempre un solo pedido. El email de confirmación ya avisa de las líneas agotadas; aquí se añade la frase y el enlace para reservar.
