@@ -32,6 +32,7 @@ export const REFUND_STATUSES = {
   done: "Reembolsado",
 } as const;
 export const LINE_KINDS = { product: "Producto", packaging: "Packaging" } as const;
+export const ORDER_KINDS = { sale: "Venta", reservation: "Reserva" } as const;
 export const LINE_STATUSES = LINE_STATUS_LABELS;
 
 /** CHF with two decimals, as the panel shows every amount. */
@@ -105,6 +106,8 @@ export const Orders: CollectionConfig = {
     components: { beforeListTable: ["/components/admin/OrderFilters#OrderFilters"] },
   },
   defaultSort: "-createdAt",
+  // F-060 D-5: one payment makes at most one order of each kind, however often Stripe calls.
+  indexes: [{ fields: ["stripeSessionId", "kind"], unique: true }],
   fields: [
     {
       // F-040: state, actions, shipments, notes and history, above the order's data.
@@ -211,6 +214,13 @@ export const Orders: CollectionConfig = {
             { name: "offer", type: "checkbox", label: "Vendida de Ofertas", defaultValue: false },
           ],
         },
+        {
+          // F-060 CA-13: the latest date promised when it was reserved; later changes keep it.
+          name: "reservedUntil",
+          type: "date",
+          label: "Fecha máxima de la reserva",
+          admin: { components: { Field: READ_ONLY_DATE } },
+        },
         // F-041 CA-7 (plan D-10): the product's first photo when it was bought.
         { name: "image", type: "relationship", relationTo: "media", label: "Foto" },
       ],
@@ -291,6 +301,27 @@ export const Orders: CollectionConfig = {
     },
     { name: "shippingZone", type: "text", label: "Zona de envío" },
     {
+      type: "row",
+      fields: [
+        {
+          // F-060 CA-6: a mixed cart makes one order of each kind, with one payment.
+          name: "kind",
+          type: "select",
+          label: "Tipo de pedido",
+          required: true,
+          defaultValue: "sale",
+          options: options(ORDER_KINDS),
+          admin: { components: { Field: NATIVE_SELECT } },
+        },
+        {
+          name: "linkedOrder",
+          type: "relationship",
+          relationTo: ORDERS,
+          label: "Pedido pagado a la vez",
+        },
+      ],
+    },
+    {
       // F-053 CA-4: the version of the terms in force when the order was paid.
       name: "termsVersion",
       type: "text",
@@ -308,7 +339,6 @@ export const Orders: CollectionConfig = {
           type: "text",
           label: "Sesión de Stripe",
           required: true,
-          unique: true,
           index: true,
         },
         { name: "stripePaymentIntentId", type: "text", label: "Pago de Stripe", index: true },

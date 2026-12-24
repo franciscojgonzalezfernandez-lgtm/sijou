@@ -573,6 +573,14 @@ export const Products: CollectionConfig = {
       },
     },
     {
+      // F-060 D-1: the latest day the shop promises a reservation. Shown in phase 3, when the
+      // shop can take reservations.
+      name: "restockBy",
+      type: "date",
+      label: "Fecha máxima de reposición",
+      admin: { hidden: true },
+    },
+    {
       // F-014 D-1: what lots near their expiry cost in «Ofertas».
       name: "offerDiscount",
       type: "number",

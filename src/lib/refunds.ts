@@ -38,6 +38,7 @@ import {
 } from "./orders";
 import { packParts } from "./packs";
 import { paymentBlocks } from "./payment-blocks";
+import { assignReservations, completeReservation, lockQueue } from "./reservations";
 import { returnToLots, type Tx } from "./stock";
 
 /**
@@ -335,6 +336,7 @@ export async function refundOrder(
   const form = parsed.refund;
   const productIds = new Set<number>();
   const result = await payload.db.drizzle.transaction(async (tx) => {
+    await lockQueue(tx);
     const order = await lock(tx, { id: orderId });
     if (!order) throw refuse("id", "El pedido no existe.", 404);
     // Plan D-2: the same form sent twice is the refund it already made.
@@ -460,7 +462,23 @@ export async function refundOrder(
       by: actor.email,
       at: now,
     });
-    const status = await saveTotals(tx, order, { amount: plan.amount, lines }, actor.email, now);
+    let status = await saveTotals(tx, order, { amount: plan.amount, lines }, actor.email, now);
+    // F-060 D-10, D-11: a line refunded in part may fit in the units there are, and without a
+    // refunded line the rest of a reservation may be ready.
+    if (status === "reserved") {
+      for (const { lineId } of lines) {
+        const line = byId.get(lineId);
+        if (line?.status === "reserved") {
+          const served = await assignReservations(payload, tx, line.variantId, { now });
+          if (served.productId !== null) productIds.add(served.productId);
+        }
+      }
+      await completeReservation(payload, tx, orderId, now);
+      const { rows } = await tx.execute<{ status: OrderStatus }>(
+        sql`SELECT status FROM orders WHERE id = ${orderId}`,
+      );
+      status = rows[0]?.status ?? status;
+    }
     await queueRefundEmail(
       payload,
       tx,

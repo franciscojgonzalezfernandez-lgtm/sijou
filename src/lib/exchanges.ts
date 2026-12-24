@@ -34,6 +34,7 @@ import {
 } from "./order-management";
 import { packParts, sell } from "./packs";
 import { paymentBlocks } from "./payment-blocks";
+import { lockQueue } from "./reservations";
 import { returnToLots, type Tx } from "./stock";
 
 /**
@@ -198,6 +199,7 @@ export async function receiveExchange(
 ): Promise<{ refundDue: number | null }> {
   const productIds = new Set<number>();
   const result = await payload.db.drizzle.transaction(async (tx) => {
+    await lockQueue(tx);
     const order = await lock(tx, orderId);
     const exchange = caseOf(order, exchangeId);
     const receipt = parseReceipt(exchange, input);

@@ -140,6 +140,34 @@ export function deliveredEmail(order: LifecycleOrder, origin: string): Lifecycle
   };
 }
 
+/** The stored data of «Tu reserva ya está aquí». */
+export interface ReservationReadyEmailData {
+  number: string;
+  lines: EmailLine[];
+  myOrdersUrl: string;
+}
+
+/** F-060 CA-11: one email per reservation, when all of it has its stock. */
+export function reservationReadyEmail(
+  order: LifecycleOrder,
+  lines: readonly EmailLine[],
+  origin: string,
+): LifecycleEmail {
+  const data: ReservationReadyEmailData = {
+    number: order.number,
+    lines: lines.map((line) => ({ name: line.name, quantity: line.quantity, image: line.image })),
+    myOrdersUrl: myOrdersUrl(origin, order.locale, order.accessToken),
+  };
+  return {
+    key: `reservation-ready:${order.id}`,
+    template: "reservation-ready",
+    locale: order.locale,
+    to: order.email,
+    orderId: order.id,
+    data: { ...data },
+  };
+}
+
 /* -------------------------------------------------------------------------------------------- */
 /* «Mis pedidos»: what the customer is told                                                      */
 /* -------------------------------------------------------------------------------------------- */

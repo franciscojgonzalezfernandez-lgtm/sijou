@@ -11,6 +11,7 @@ import {
   myOrdersPath,
   myOrdersUrl,
   payUrl,
+  reservationReadyEmail,
   safeTrackingUrl,
   shippedEmail,
   type LifecycleOrder,
@@ -140,6 +141,24 @@ describe("the thank-you that asks for an opinion (CA-2)", () => {
     });
     // CA-5 (D-3): the last parcel and the admin's button give the same key.
     expect(deliveredEmail(order, ORIGIN).key).toBe(email.key);
+  });
+});
+
+describe("the reservation that has its stock (F-060 CA-11)", () => {
+  it("goes once per order, with its products and no prices", () => {
+    const lines = [{ name: "Reisseife", quantity: 2, image: null, unitPrice: 800 }];
+    expect(reservationReadyEmail(order, lines, ORIGIN)).toEqual({
+      key: "reservation-ready:41",
+      template: "reservation-ready",
+      locale: "de",
+      to: "ana@example.com",
+      orderId: 41,
+      data: {
+        number: "SJ-2026-000041",
+        lines: [{ name: "Reisseife", quantity: 2, image: null }],
+        myOrdersUrl: `${ORIGIN}/de/meine-bestellungen/${TOKEN}`,
+      },
+    });
   });
 });
 

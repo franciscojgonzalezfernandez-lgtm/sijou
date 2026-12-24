@@ -489,3 +489,43 @@ describe("F-042 CA-4, plan D-12, D-14: the payment link", () => {
     expect(paymentView({ status: "closed", expiresAt }, now)).toBe("expired");
   });
 });
+
+describe("a reservation waiting for stock (F-060 D-11)", () => {
+  const rules = resolveShippingRules({
+    zones: [{ name: "Schweiz", rate: 7, countries: ["CH", "DE"] }],
+  });
+  const reserved = order({
+    status: "reserved",
+    shipping: 0,
+    lines: [line({ status: "reserved" })],
+  });
+  const edit = (overrides: Partial<EditInput>): EditInput => ({
+    requestId: REQUEST,
+    address: null,
+    remove: [],
+    add: [],
+    toCard: false,
+    ...overrides,
+  });
+
+  it("changes its address without charging the shipping the shop pays", () => {
+    expect(editBlocker(reserved)).toBeNull();
+    const result = planEdit(
+      reserved,
+      edit({ address: { ...address, addressLine1: "Bahnhofstrasse 2" } }),
+      new Map(),
+      rules,
+    );
+    expect(result.ok && result.plan.difference).toBe(0);
+    expect(result.ok && result.plan.shippingAfter).toBe(0);
+  });
+
+  it.each([
+    [{ remove: [{ lineId: "l1", quantity: 1 }] }, "status"],
+    [{ add: [{ sku: "X", quantity: 1 }] }, "status"],
+    [{ address: { ...address, country: "DE" } }, "address.country"],
+  ] as [Partial<EditInput>, string][])("refuses anything else: %j", (change, path) => {
+    const result = planEdit(reserved, edit(change), new Map(), rules);
+    expect(!result.ok && result.errors.map((error) => error.path)).toEqual([path]);
+  });
+});

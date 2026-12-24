@@ -4,6 +4,7 @@ import type { ReactElement, ReactNode } from "react";
 
 import { SUBJECTS, type Subject } from "@/domain/contact/form";
 import type { TemplateId } from "@/domain/email/outbox";
+import type { EmailLine } from "@/domain/orders/lifecycle-emails";
 import { EMAIL_IMAGE_SHOWN } from "@/domain/products/images";
 import type { Settings } from "@/domain/settings/settings";
 import type { Locale } from "@/i18n/locales";
@@ -496,6 +497,45 @@ function orderShipped({ locale, settings, data }: TemplateContext): ComposedEmai
           </Button>
         )}
         <MyOrdersLink url={parcel.myOrdersUrl} label={t("myOrdersLink")} hint={t("myOrdersHint")} />
+      </EmailLayout>
+    ),
+  };
+}
+
+/** F-060 CA-11: the stock of a reservation arrived and it is being prepared. */
+function reservationReady({ locale, settings, data }: TemplateContext): ComposedEmail {
+  const t = translator(locale);
+  const number = typeof data.number === "string" ? data.number : "";
+  const lines = (Array.isArray(data.lines) ? data.lines : []).filter(
+    (line): line is EmailLine => typeof line === "object" && line !== null,
+  );
+  const subject = t("reservationReadySubject", { number });
+  const intro = t("reservationReadyIntro", { number });
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang={locale}
+        title={subject}
+        preview={intro}
+        texts={layoutTexts(locale, settings)}
+        address={settings.impressumAddress}
+      >
+        <Heading as="h1" style={heading}>
+          {t("reservationReadyHeading")}
+        </Heading>
+        <Text style={paragraph}>{intro}</Text>
+        {lines.length > 0 && <Text style={strong}>{t("reservationReadyLines")}</Text>}
+        {lines.map((line, index) => (
+          <PhotoLine key={index} image={line.image}>
+            {`${line.quantity} × ${line.name}`}
+          </PhotoLine>
+        ))}
+        <MyOrdersLink
+          url={webUrl(data.myOrdersUrl) ?? undefined}
+          label={t("myOrdersLink")}
+          hint={t("myOrdersHint")}
+        />
       </EmailLayout>
     ),
   };
@@ -1011,6 +1051,7 @@ export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => Compose
   "order-new-admin": orderNewAdmin,
   "order-shipped": orderShipped,
   "order-delivered": orderDelivered,
+  "reservation-ready": reservationReady,
   "account-verify": (context) => accountEmail("Verify", context),
   "account-reset": (context) => accountEmail("Reset", context),
   "account-exists": (context) => accountEmail("Exists", context),

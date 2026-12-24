@@ -18,6 +18,7 @@ import { reportAlert } from "./observability";
 import { type Actor, lifecycleOrder } from "./order-management";
 import type { CheckoutEvent, EventOutcome, StripeApi } from "./orders";
 import { packParts, sell } from "./packs";
+import { lockQueue } from "./reservations";
 import { returnToLots, type Tx } from "./stock";
 import { stripeClient } from "./stripe";
 
@@ -342,6 +343,7 @@ class Stuck extends Error {}
  */
 async function revertOne(payload: Payload, paymentId: number, now: Date, productIds: Set<number>) {
   return payload.db.drizzle.transaction(async (tx) => {
+    await lockQueue(tx);
     const { rows } = await tx.execute<{
       id: number;
       order_id: number;
