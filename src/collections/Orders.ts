@@ -318,6 +318,8 @@ export const Orders: CollectionConfig = {
           type: "relationship",
           relationTo: ORDERS,
           label: "Pedido pagado a la vez",
+          // The management panel links it; Payload's picker fails axe.
+          admin: { hidden: true },
         },
       ],
     },
