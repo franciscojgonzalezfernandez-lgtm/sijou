@@ -19,4 +19,5 @@
 - [ ] CA-6 restauración en una rama de Neon, documentada
 - [x] CA-8 webhooks de pagos ([asvs.md](./asvs.md))
 - [x] CA-9 análisis de seguridad asistido por IA (pagos incluidos)
+- [x] Alertas altas y críticas de `pnpm audit` a 24-12-2026: 0 (quedan 3 moderadas: `esbuild` de `drizzle-kit` y `glob` de Sentry, solo en desarrollo y compilación)
 - [ ] `pnpm audit` antes del lanzamiento (F-071)
