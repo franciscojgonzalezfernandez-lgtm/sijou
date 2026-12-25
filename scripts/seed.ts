@@ -71,6 +71,7 @@ await seedEditOrder(payload);
 await seedPaymentOrder(payload);
 await seedReservationOrders(payload);
 await seedLateOrders(payload);
+await seedAlertEmail(payload);
 await seedContentPages(payload);
 await seedBlogPosts(payload);
 await seedLegalPages(payload);
@@ -917,5 +918,15 @@ async function seedLateOrder(
     await addMovement(tx, { ...credit, amount: total, reason: "manual", comment: "Test data" });
     await addMovement(tx, { ...credit, amount: -total, reason: "purchase", orderId: id });
     await recordHistory(tx, id, null, "reserved", null, placed);
+  });
+}
+
+/** F-014: someone to write the shop's own emails to (the daily digest), unless there is already. */
+async function seedAlertEmail(payload: Payload) {
+  const settings = await payload.findGlobal({ slug: "settings", depth: 0 });
+  if (settings.contactEmail || (settings.alertEmails ?? []).length > 0) return;
+  await payload.updateGlobal({
+    slug: "settings",
+    data: { alertEmails: [{ email: "sample-shop@example.com" }] },
   });
 }
