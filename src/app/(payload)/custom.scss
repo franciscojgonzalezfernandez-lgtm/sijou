@@ -1228,3 +1228,68 @@ $sj-entities: (
     justify-self: start;
   }
 }
+
+/* F-062: reservations panel. Cards at every width: facts in a row on wide screens, stacked on phones. */
+.reservations {
+  padding-block: var(--base) calc(var(--base) * 3);
+
+  h1 {
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: calc(var(--base) / 2) 0;
+  }
+
+  .btn {
+    margin: 0;
+  }
+
+  &__sorts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--base) / 2);
+    margin: var(--base) 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__list {
+    display: grid;
+    gap: var(--base);
+    margin: var(--base) 0 0;
+    padding: 0;
+    list-style: none;
+
+    > li {
+      min-width: 0;
+      padding: var(--base);
+      border: 1px solid var(--theme-elevation-200);
+      border-radius: var(--style-radius-m);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.125rem;
+      overflow-wrap: anywhere;
+    }
+
+    dl {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+      gap: calc(var(--base) / 2) var(--base);
+      margin: calc(var(--base) / 2) 0;
+    }
+
+    dt {
+      color: var(--theme-elevation-800);
+      font-size: 0.8125rem;
+    }
+
+    dd {
+      margin: 0;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+  }
+}

@@ -51,7 +51,25 @@ export default buildConfig({
     user: Users.slug,
     importMap: { baseDir: path.resolve(dirname) },
     // F-024: names for controls Payload leaves unnamed (axe).
-    components: { providers: ["/components/admin/AccessibleControls#AccessibleControls"] },
+    components: {
+      providers: ["/components/admin/AccessibleControls#AccessibleControls"],
+      // F-062: the reservations panel. Each view checks the session itself (D-7).
+      afterNavLinks: ["/components/admin/ReservationsNavLink#ReservationsNavLink"],
+      views: {
+        reservations: {
+          Component: "/components/admin/ReservationsView#ReservationsView",
+          path: "/reservas",
+          exact: true,
+          meta: { title: "Reservas" },
+        },
+        reservationQueue: {
+          Component: "/components/admin/ReservationQueueView#ReservationQueueView",
+          path: "/reservas/:variant",
+          exact: true,
+          meta: { title: "Cola de reservas" },
+        },
+      },
+    },
     meta: {
       titleSuffix: " · Sijôu",
       // F-002 CA-8: the admin panel must never be indexed.

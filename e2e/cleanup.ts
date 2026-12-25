@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { request, type APIRequestContext, type FullConfig } from "@playwright/test";
 
-import { SEED_SKU, seedProduct, seedTaxonomy } from "../scripts/seed-data";
+import { SEED_SKU, seedProduct, seedReservations, seedTaxonomy } from "../scripts/seed-data";
 
 /**
  * Every preview shares one database (ADR-15). The specs create products, variants, categories,
@@ -38,13 +38,18 @@ interface Doc {
 
 const seedSlugs = new Set<string>([
   seedProduct.slug.es,
+  seedReservations.slug,
   seedTaxonomy.category.slug.es,
   seedTaxonomy.subcategory.slug.es,
   seedTaxonomy.collection.slug.es,
 ]);
 
+const seedSkus = new Set<string>([SEED_SKU, seedReservations.busy.sku, seedReservations.large.sku]);
+
 const isSeedOrDemo = (doc: Doc) =>
-  Boolean(doc.demoKey) || (doc.slug != null && seedSlugs.has(doc.slug)) || doc.sku === SEED_SKU;
+  Boolean(doc.demoKey) ||
+  (doc.slug != null && seedSlugs.has(doc.slug)) ||
+  (doc.sku != null && seedSkus.has(doc.sku));
 
 export default async function globalTeardown(config: FullConfig): Promise<void> {
   const [run, session] = await Promise.all([

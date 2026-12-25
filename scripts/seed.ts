@@ -26,6 +26,7 @@ import {
   seedLegal,
   seedPages,
   seedProduct,
+  seedReservations,
   seedTaxonomy,
 } from "./seed-data";
 
@@ -62,6 +63,7 @@ await seedOrder(payload);
 await seedExchangeOrder(payload);
 await seedEditOrder(payload);
 await seedPaymentOrder(payload);
+await seedReservationOrders(payload);
 await seedContentPages(payload);
 await seedBlogPosts(payload);
 await seedLegalPages(payload);
@@ -738,4 +740,75 @@ async function seedEditOrder(payload: Payload) {
     await recordHistory(tx, orderId, null, "paid", null, new Date());
   });
   payload.logger.info(`Seed: paid order ${SEED_EDIT_ORDER_NUMBER} for order edits`);
+}
+
+/**
+ * F-062: three paid reservations of a draft product, for the reservations panel. The one at risk
+ * is moved to three days ahead on every run, so it stays at risk.
+ */
+async function seedReservationOrders(payload: Payload) {
+  const db = payload.db.drizzle;
+  const { busy, large, orders, name, slug } = seedReservations;
+  const { rows: found } = await db.execute<{ id: number; sku: string }>(
+    sql`SELECT id, sku FROM variants WHERE sku IN (${busy.sku}, ${large.sku})`,
+  );
+  const variants = new Map(found.map((row) => [row.sku, Number(row.id)]));
+  if (variants.size === 0) {
+    const product = await payload.create({
+      collection: "products",
+      locale: "es",
+      data: {
+        name,
+        slug,
+        status: "draft",
+        restockType: "replenishable",
+        options: [{ attribute: "size", values: [{ label: busy.size }, { label: large.size }] }],
+      },
+    });
+    for (const { sku, size } of [busy, large]) {
+      const variant = await payload.create({
+        collection: "variants",
+        data: { product: product.id, sku, size: size.replace(" ", "-"), price: 10, active: true },
+      });
+      variants.set(sku, variant.id);
+    }
+  }
+  const soon = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  const wanted = [
+    { number: orders.overdue, sku: busy.sku, units: 2, at: "2026-01-10", until: "2026-02-01" },
+    { number: orders.atRisk, sku: busy.sku, units: 1, at: "2026-01-11", until: soon },
+    { number: orders.onTime, sku: large.sku, units: 5, at: "2026-01-12", until: "2099-01-01" },
+  ];
+  for (const { number, sku, units, at, until } of wanted) {
+    const lineId = `seed-reservation-${number}`;
+    const placed = `${at}T10:00:00.000Z`;
+    const latest = `${until.slice(0, 10)}T12:00:00.000Z`;
+    await db.transaction(async (tx) => {
+      const { rows } = await tx.execute<{ id: number }>(sql`
+        INSERT INTO orders
+          (number, status, kind, email, locale, subtotal, discount, packaging_amount, shipping,
+           total, refunded, refund_status, currency, shipping_name, address_line1, postal_code,
+           city, country, stripe_session_id, access_token, updated_at, created_at)
+        SELECT ${number}, 'reserved', 'reservation', 'sample-reservation@example.com', 'es',
+           ${units * 1000}, 0, 0, 0, ${units * 1000}, 0, 'none', 'CHF', 'Sample Customer',
+           'Musterstrasse 5', '8000', 'Zürich', 'CH', ${`cs_test_seed_${number}`},
+           ${`sample-reservation-token-for-test-data-${number}`}, ${placed}, ${placed}
+        WHERE NOT EXISTS (SELECT 1 FROM orders WHERE number = ${number})
+        RETURNING id`);
+      if (!rows[0]) {
+        await tx.execute(
+          sql`UPDATE orders_lines SET reserved_until = ${latest} WHERE id = ${lineId}`,
+        );
+        return;
+      }
+      await tx.execute(sql`
+        INSERT INTO orders_lines
+          (_order, _parent_id, id, name, sku, kind, quantity, unit_price, original_price, status,
+           refunded_amount, variant_id, reserved_until)
+        VALUES (1, ${Number(rows[0].id)}, ${lineId}, ${name}, ${sku}, 'product', ${units}, 1000,
+           1000, 'reserved', 0, ${variants.get(sku)!}, ${latest})`);
+      await recordHistory(tx, Number(rows[0].id), null, "reserved", null, new Date(placed));
+    });
+  }
+  payload.logger.info("Seed: reservations for the panel ready");
 }
