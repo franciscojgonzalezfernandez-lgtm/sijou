@@ -110,8 +110,8 @@ Fuente: [PRD](../docs/PRD.md) · [Arquitectura](../docs/ARCHITECTURE.md) · Proc
 | ID | Feature | PRD | Depende de | Prio | Estado |
 |---|---|---|---|---|---|
 | [F-060](./F-060-reservas/spec.md) | **Reservas con pago anticipado**: fecha máxima, carrito mixto, segundo envío gratis, asignación por orden de llegada al entrar un lote | RF-RES-01…05 | F-033, F-013 | P1 | ✅ |
-| [F-061](./F-061-plazo-reserva-superado/spec.md) | **Fecha máxima superada**: email para elegir entre esperar o cancelar con reembolso | RF-RES-06 | F-060, F-043 | P1 | 📝 |
-| [F-062](./F-062-panel-reservas/spec.md) | **Panel de reservas**, ordenable por número de reservas o antigüedad | RF-RES-07 | F-060 | P1 | 📝 |
+| [F-061](./F-061-plazo-reserva-superado/spec.md) | **Fecha máxima superada**: email para elegir entre esperar o cancelar con reembolso | RF-RES-06 | F-060, F-043 | P1 | 📐 |
+| [F-062](./F-062-panel-reservas/spec.md) | **Panel de reservas**, ordenable por número de reservas o antigüedad | RF-RES-07 | F-060 | P1 | 📐 |
 | [F-063](./F-063-avisame/spec.md) | **Avísame cuando vuelva**: suscripción (cuenta verificada), envío a todos al reponer, gestión en la cuenta | RF-AVI | F-007, F-013, F-006 | P1 | 🔨 |
 
 ## Fase 7 — Lanzamiento
