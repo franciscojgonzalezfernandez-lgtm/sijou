@@ -31,6 +31,20 @@ export const SEED_PAYMENT_ORDER_NUMBER = "SJ-0000-000004";
 export const SEED_PAYMENT_TOKEN = "sample-payment-token-only-for-test-data-004";
 export const SEED_PAYMENT_AMOUNT = 1250;
 
+/**
+ * F-062: reservations that wait forever, for the panel's E2E test. Their product is a draft that
+ * no test gives stock to. Never seeded in production.
+ */
+export const seedReservations = {
+  slug: "muestra-de-reservas",
+  name: "Muestra de reservas",
+  /** Two reservations: one overdue, one at risk. */
+  busy: { sku: "SEED-RES-50", size: "50 ml" },
+  /** One newer reservation of more units, with time ahead. */
+  large: { sku: "SEED-RES-100", size: "100 ml" },
+  orders: { overdue: "SJ-0000-000005", atRisk: "SJ-0000-000006", onTime: "SJ-0000-000007" },
+} as const;
+
 export const seedProduct = {
   slug: { es: "crema-facial-de-lavanda", en: "lavender-face-cream", de: "lavendel-gesichtscreme" },
   name: { es: "Crema facial de lavanda", en: "Lavender face cream", de: "Lavendel-Gesichtscreme" },

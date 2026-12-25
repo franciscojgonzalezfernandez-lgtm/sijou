@@ -146,15 +146,15 @@ interface NoticeRow extends Record<string, unknown> {
 const iso = (value: string | Date | null) =>
   value === null ? null : (value instanceof Date ? value : new Date(value)).toISOString();
 
-interface About {
+export interface About {
   product: string;
   variant: string;
   slug: string | null;
   sku: string;
 }
 
-/** The product page of a variant in one language, with `?v={sku}` (F-022 CA-4). */
-async function describe(
+/** The names and product page of some variants in one language, with `?v={sku}` (F-022 CA-4). */
+export async function describeVariants(
   payload: Payload,
   variantIds: readonly number[],
   locale: Locale,
@@ -198,7 +198,7 @@ export async function variantLink(
   variantId: number,
   locale: Locale,
 ): Promise<string | null> {
-  const about = (await describe(payload, [variantId], locale)).get(variantId);
+  const about = (await describeVariants(payload, [variantId], locale)).get(variantId);
   if (!about?.slug) return null;
   const origin = serverEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
   return `${origin}${productPath(locale, about.slug)}?v=${encodeURIComponent(about.sku)}`;
@@ -213,7 +213,7 @@ export async function noticesOf(
   const { rows } = await payload.db.drizzle.execute<NoticeRow>(sql`
     SELECT id, variant_id, created_at, notified_at FROM restock_notices
     WHERE user_id = ${userId} ORDER BY created_at DESC, id DESC`);
-  const described = await describe(
+  const described = await describeVariants(
     payload,
     rows.map((row) => Number(row.variant_id)),
     locale,
@@ -256,11 +256,11 @@ export async function notifyRestocked(
   const texts = new Map<Locale, { about: About; pathLocale: Locale } | null>();
   const describeIn = async (locale: Locale) => {
     if (!texts.has(locale)) {
-      const own = (await describe(payload, [variantId], locale)).get(variantId);
+      const own = (await describeVariants(payload, [variantId], locale)).get(variantId);
       const fallback =
         own?.slug || locale === CONTENT_LOCALE
           ? null
-          : (await describe(payload, [variantId], CONTENT_LOCALE)).get(variantId);
+          : (await describeVariants(payload, [variantId], CONTENT_LOCALE)).get(variantId);
       const about = own?.slug ? own : (fallback ?? own);
       texts.set(
         locale,

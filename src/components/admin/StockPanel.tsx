@@ -249,6 +249,14 @@ export const StockPanel: UIFieldClientComponent = () => {
     };
   }, [api, variantId, valid, page, filters, version]);
 
+  // F-062 CA-5: a link to `#stock` arrives before the document form has drawn the block.
+  const loaded = lots !== null;
+  useEffect(() => {
+    if (loaded && window.location.hash === "#stock") {
+      document.getElementById("stock")?.scrollIntoView();
+    }
+  }, [loaded]);
+
   if (!valid) {
     return (
       <section className="stock-panel" aria-labelledby={`${uid}-title`}>

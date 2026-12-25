@@ -67,3 +67,63 @@ export function reservationReady(
     lines.some((line) => line.kind === "product" && line.status === "allocated")
   );
 }
+
+export type ReservationDue = "onTime" | "atRisk" | "overdue";
+
+/** F-062 D-5: days before the latest date a reservation counts as at risk (F-061 CA-1). */
+export const RESERVATION_WARNING_DAYS = 7;
+
+/**
+ * F-062 CA-4, F-061 D-1: overdue from the day after its latest day; at risk while `days` days or
+ * fewer are left, the day itself included. Zurich days, `YYYY-MM-DD`.
+ */
+export function reservationDue(
+  reservedUntil: string | null,
+  today: string,
+  days: number = RESERVATION_WARNING_DAYS,
+): ReservationDue {
+  if (reservedUntil === null) return "onTime";
+  if (reservedUntil < today) return "overdue";
+  const limit = new Date(`${today}T00:00:00Z`);
+  limit.setUTCDate(limit.getUTCDate() + days);
+  return reservedUntil <= limit.toISOString().slice(0, 10) ? "atRisk" : "onTime";
+}
+
+export const DEMAND_SORTS = ["reservas", "unidades", "antiguedad"] as const;
+export type DemandSort = (typeof DEMAND_SORTS)[number];
+
+/** The panel's order, from its URL. Most reservations first unless it says otherwise (D-3). */
+export function demandSort(value: unknown): DemandSort {
+  return DEMAND_SORTS.find((sort) => sort === value) ?? "reservas";
+}
+
+/** F-062 CA-1: what customers wait for in one variant. */
+export interface Demand {
+  variantId: number;
+  reservations: number;
+  units: number;
+  /** ISO instant of the oldest reservation, or null when there are only restock notices. */
+  oldest: string | null;
+  notices: number;
+}
+
+/** CA-2, D-3: a total, stable order. «antiguedad» puts the longest wait first. */
+export function sortDemand<T extends Demand>(rows: readonly T[], sort: DemandSort): T[] {
+  // ISO instants sort as text, and «~» goes after any digit: no reservation, last.
+  const age = (a: T, b: T) => {
+    const [x, y] = [a.oldest ?? "~", b.oldest ?? "~"];
+    return x < y ? -1 : x > y ? 1 : 0;
+  };
+  const reservations = (a: T, b: T) => b.reservations - a.reservations;
+  const units = (a: T, b: T) => b.units - a.units;
+  const first = { reservas: reservations, unidades: units, antiguedad: age }[sort];
+  return rows.toSorted(
+    (a, b) =>
+      first(a, b) ||
+      reservations(a, b) ||
+      units(a, b) ||
+      age(a, b) ||
+      b.notices - a.notices ||
+      a.variantId - b.variantId,
+  );
+}

@@ -7,4 +7,4 @@
 - [x] Botón «Avísame» en las variantes agotadas de la ficha; `GET /api/account/notices`
 - [x] Sección «Avisos de reposición» en «Mi cuenta»; exportación
 - [x] Unitarias, integración y E2E con axe
-- [ ] CA-8 con F-062
+- [x] CA-8 con F-062

@@ -9,6 +9,7 @@ import config from "@/payload.config";
 import { addShipment, OrderError } from "./order-management";
 import type { StripeApi } from "./orders";
 import { refundOrder } from "./refunds";
+import { reservationDemand, reservationQueue } from "./reservation-panel";
 import { toggleNotice } from "./restock-notices";
 import { adjustLot, consume, receiveLot, returnToLots } from "./stock";
 
@@ -341,5 +342,99 @@ describe("F-060 D-11: refunding a reservation", () => {
     await lot(soap, 1);
     expect(await units(soap)).toBe(1);
     expect(await sales(order)).toEqual([]);
+  });
+});
+
+describe("F-062: the reservations panel", () => {
+  const rowOf = async (variantId: number) =>
+    (await reservationDemand(payload, "reservas", "2027-03-28")).find(
+      (row) => row.variantId === variantId,
+    );
+
+  it("CA-1: adds up what waits for a variant, and forgets what was served or refunded", async () => {
+    const soap = await soldOut();
+    const other = await soldOut();
+    expect(await rowOf(soap)).toBeUndefined();
+    const first = await reserve(1, [{ variant: soap, quantity: 2 }]);
+    const second = await reserve(2, [
+      { variant: soap, quantity: 3 },
+      { variant: other, quantity: 1 },
+    ]);
+    await payload.db.drizzle.execute(sql`
+      UPDATE orders_lines SET reserved_until = '2027-04-02T12:00:00Z' WHERE _parent_id = ${second.id}`);
+    await payload.db.drizzle.execute(sql`
+      UPDATE orders_lines SET reserved_until = '2027-03-27T12:00:00Z' WHERE _parent_id = ${first.id}`);
+    expect(await rowOf(soap)).toMatchObject({
+      product: expect.stringContaining(tag) as string,
+      reservations: 2,
+      units: 5,
+      oldest: "2027-01-01T10:01:00.000Z",
+      until: "2027-03-27",
+      due: "overdue",
+      notices: 0,
+    });
+    // The first is served; what is left is the second, at risk.
+    await lot(soap, 2);
+    expect(await rowOf(soap)).toMatchObject({ reservations: 1, units: 3, due: "atRisk" });
+    await refundOrder(
+      payload,
+      admin,
+      second.id,
+      { requestId: randomUUID(), lines: [{ lineId: second.lines[0], quantity: 3 }] },
+      fakeStripe(),
+    );
+    expect(await rowOf(soap)).toBeUndefined();
+    expect(await rowOf(other)).toMatchObject({ reservations: 1, units: 1 });
+  });
+
+  it("CA-3, D-4: shows the queue in the order a lot serves it", async () => {
+    const soap = await soldOut();
+    const third = await reserve(3, [{ variant: soap, quantity: 1 }]);
+    const first = await reserve(1, [{ variant: soap, quantity: 1 }]);
+    // Same moment as the first: the lower id goes before.
+    const second = await reserve(1, [{ variant: soap, quantity: 1 }]);
+    const shown = await reservationQueue(payload, soap, "2027-03-28");
+    expect(shown!.queue.map((entry) => entry.orderId)).toEqual([first.id, second.id, third.id]);
+    expect(shown!.queue[0]).toMatchObject({
+      customer: "Ana Muster",
+      email: `${tag}@example.com`,
+      units: 1,
+      at: "2027-01-01T10:01:00.000Z",
+    });
+    const served: number[] = [];
+    for (let unit = 0; unit < 3; unit += 1) {
+      await lot(soap, 1);
+      for (const order of [first, second, third]) {
+        if (!served.includes(order.id) && (await state(order))[0] === "preparing") {
+          served.push(order.id);
+        }
+      }
+    }
+    expect(served).toEqual(shown!.queue.map((entry) => entry.orderId));
+    expect((await reservationQueue(payload, soap))!.queue).toEqual([]);
+  });
+
+  it("F-063 CA-8: counts the open notices, also without reservations", async () => {
+    const soap = await soldOut();
+    const user = `${tag}-notice`;
+    await payload.db.drizzle.execute(sql`
+      INSERT INTO auth_user (id, name, email, email_verified, created_at, updated_at)
+      VALUES (${user}, 'Ana', ${`${user}@example.com`}, true, now(), now())`);
+    expect(await toggleNotice(payload, user, soap)).toBe(true);
+    expect(await rowOf(soap)).toMatchObject({
+      reservations: 0,
+      units: 0,
+      oldest: null,
+      until: null,
+      due: "onTime",
+      notices: 1,
+    });
+    expect(await reservationQueue(payload, soap)).toMatchObject({ notices: 1, queue: [] });
+    await payload.db.drizzle.execute(sql`DELETE FROM auth_user WHERE id = ${user}`);
+  });
+
+  it("no queue for a variant that does not exist", async () => {
+    expect(await reservationQueue(payload, 2_147_483_647)).toBeNull();
+    expect(await reservationQueue(payload, 99_999_999_999)).toBeNull();
   });
 });
