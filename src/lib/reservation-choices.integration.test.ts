@@ -260,8 +260,8 @@ describe("F-061 CA-1, CA-2: the daily pass", () => {
 describe("F-061: a customer who deleted the account (F-034 CA-8)", () => {
   it("gets no email, and the old link is nothing", async () => {
     const placed = await reserved([{ variant: await variant(), unit: 800 }]);
-    const silent = await reserved([{ variant: await variant(), unit: 800 }]);
     const token = await asked(placed);
+    const silent = await reserved([{ variant: await variant(), unit: 800 }]);
     for (const { email } of [placed, silent]) {
       await deleteAccount(payload, { id: `none-${tag}`, email, name: "", locale: "de" });
     }
