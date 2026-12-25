@@ -103,6 +103,9 @@ export const ATTEMPT_WINDOW_MS = 15 * 60_000;
  */
 export const CHECKOUT_SESSION_LIMIT = 20;
 
+/** F-061: confirmations of an overdue reservation's choice, per IP in the same window. */
+export const RESERVATION_ATTEMPT_LIMIT = 20;
+
 export function isLimited(countInWindow: number, limit: number = ATTEMPT_LIMIT): boolean {
   return countInWindow >= limit;
 }

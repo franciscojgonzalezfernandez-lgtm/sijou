@@ -98,15 +98,28 @@ export interface DigestVariant {
   units: number;
 }
 
+/** F-061 CA-1, CA-2: a reserved line near its latest date, or past it. */
+export interface DigestReservation {
+  number: string;
+  product: string;
+  units: number;
+  /** `YYYY-MM-DD`. */
+  until: string;
+}
+
 /** CA-5, D-8: the daily email to the admin. */
 export interface Digest {
   day: string;
   offered: DigestLot[];
   expiring: DigestLot[];
   lowStock: DigestVariant[];
+  atRisk: DigestReservation[];
+  /** Overdue since the last run: their customers have just been asked. */
+  overdue: DigestReservation[];
 }
 
 /** CA-5: nothing to tell, so no email. */
 export function digestIsEmpty(digest: Digest): boolean {
-  return digest.offered.length + digest.expiring.length + digest.lowStock.length === 0;
+  const { offered, expiring, lowStock, atRisk, overdue } = digest;
+  return [offered, expiring, lowStock, atRisk, overdue].every((rows) => rows.length === 0);
 }

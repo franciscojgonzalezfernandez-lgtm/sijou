@@ -30,6 +30,7 @@ describe("resolveSettings (F-018 CA-1, CA-2)", () => {
         lowStockThreshold: 0,
         offerDaysBeforeExpiry: 0,
         expiryWarningDays: 14,
+        reservationWarningDays: 3,
         alertEmails: [{ email: "a@example.com" }, { email: " " }, { email: null }],
         season: "auto",
       }),
@@ -41,6 +42,7 @@ describe("resolveSettings (F-018 CA-1, CA-2)", () => {
       lowStockThreshold: 0,
       offerDaysBeforeExpiry: 0,
       expiryWarningDays: 14,
+      reservationWarningDays: 3,
       alertEmails: ["a@example.com"],
       season: "auto",
     });

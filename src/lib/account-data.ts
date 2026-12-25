@@ -217,6 +217,8 @@ export async function deleteAccount(payload: Payload, customer: Customer): Promi
           access_token = ${randomBytes(32).toString("base64url")},
           updated_at = now()
         WHERE id = ${id}`);
+      // F-061: and the links that ask about its overdue reservations.
+      await tx.execute(sql`DELETE FROM reservation_choices WHERE order_id = ${id}`);
     }
     await tx.execute(sql`
       UPDATE emails SET "to" = 'borrado@invalid', data = NULL, subject = NULL, updated_at = now()

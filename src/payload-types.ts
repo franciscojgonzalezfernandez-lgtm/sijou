@@ -1028,7 +1028,9 @@ export interface Email {
     | 'refund'
     | 'order-edited'
     | 'order-payment-expired'
-    | 'reservation-ready';
+    | 'reservation-ready'
+    | 'reservation-overdue'
+    | 'reservation-new-date';
   locale: 'es' | 'en' | 'de';
   attempts: number;
   nextAttemptAt?: string | null;
@@ -2331,6 +2333,10 @@ export interface Setting {
    */
   expiryWarningDays?: number | null;
   /**
+   * Se avisa de las reservas a las que les quedan estos días para su fecha máxima.
+   */
+  reservationWarningDays?: number | null;
+  /**
    * Hasta 5. Si no hay ninguno, se usa el email de contacto.
    */
   alertEmails?:
@@ -2476,6 +2482,7 @@ export interface SettingsSelect<T extends boolean = true> {
   lowStockThreshold?: T;
   offerDaysBeforeExpiry?: T;
   expiryWarningDays?: T;
+  reservationWarningDays?: T;
   alertEmails?:
     | T
     | {

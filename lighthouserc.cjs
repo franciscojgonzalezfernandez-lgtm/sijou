@@ -98,6 +98,12 @@ const MY_ORDERS_PATHS = [
   "/de/meine-bestellungen/sample-order-token-only-for-test-data-0001",
   "/es/mis-pedidos/sample-order-token-only-for-test-data-0001",
 ];
+// F-061: wait or cancel, for the seeded overdue reservation (scripts/seed-data.ts). Noindex too.
+const RESERVATION_PATHS = [
+  "/en/reservation/sample-late-choice-only-for-test-data-00008",
+  "/de/reservierung/sample-late-choice-only-for-test-data-00008",
+  "/es/reserva/sample-late-choice-only-for-test-data-00008",
+];
 // F-004 CA-9: the component catalogue is noindex, so it is only audited where is-crawlable is
 // skipped (deployed URLs, below).
 const CATALOG_PATHS = ["/en/catalog", "/de/katalog", "/es/catalogo"];
@@ -111,7 +117,9 @@ const urlsFor = (base) =>
     ...(withProducts ? [...PRODUCT_PATHS, ...TAXONOMY_PATHS, ...CONTENT_PATHS] : []),
     ...(withDemo ? DEMO_PATHS : []),
     ...(likeDeployed ? [...CATALOG_PATHS, ...NOINDEX_PATHS] : []),
-    ...(likeDeployed && withProducts ? [...SEARCH_PATHS, ...MY_ORDERS_PATHS] : []),
+    ...(likeDeployed && withProducts
+      ? [...SEARCH_PATHS, ...MY_ORDERS_PATHS, ...RESERVATION_PATHS]
+      : []),
     ...(likeDeployed && withDemo ? CART_WITH_LINES : []),
   ]
     .filter(inLocale)

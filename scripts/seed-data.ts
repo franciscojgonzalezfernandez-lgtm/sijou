@@ -45,6 +45,33 @@ export const seedReservations = {
   orders: { overdue: "SJ-0000-000005", atRisk: "SJ-0000-000006", onTime: "SJ-0000-000007" },
 } as const;
 
+/**
+ * F-061: the test customer's reservation past its date, with the secret of its choice's page.
+ * The tests open it and never confirm. Never seeded in production.
+ */
+export const SEED_LATE_ORDER_NUMBER = "SJ-0000-000008";
+export const SEED_LATE_TOKEN = "sample-late-choice-only-for-test-data-00008";
+
+/**
+ * F-061: two reservations past their date for each run of the E2E test (device and retry), which
+ * chooses for real: one is cancelled and refunded, the other waits. Both paid with store credit,
+ * so the refund needs no Stripe. A product each, so that no run touches another's queue.
+ */
+export const LATE_DAY = "2026-02-01";
+export const LATE_PROJECTS = ["mobile-chrome", "mobile-safari", "desktop-chrome"] as const;
+export const lateSample = (project: string, retry: number) => ({
+  slug: `muestra-vencida-${project}-${retry}`,
+  sku: `SEED-LATE-${project}-${retry}`.toUpperCase(),
+  name: `Muestra vencida ${project} ${retry}`,
+  cancel: `sample-late-cancel-${project}-${retry}@example.com`,
+  wait: `sample-late-wait-${project}-${retry}@example.com`,
+});
+/** The first is the test customer's (`SEED_LATE_ORDER_NUMBER`). */
+export const lateSamples = [
+  lateSample("cuenta", 0),
+  ...LATE_PROJECTS.flatMap((project) => [0, 1].map((retry) => lateSample(project, retry))),
+];
+
 export const seedProduct = {
   slug: { es: "crema-facial-de-lavanda", en: "lavender-face-cream", de: "lavendel-gesichtscreme" },
   name: { es: "Crema facial de lavanda", en: "Lavender face cream", de: "Lavendel-Gesichtscreme" },

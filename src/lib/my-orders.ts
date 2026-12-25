@@ -11,7 +11,9 @@ import {
   type CustomerLineStatus,
   type CustomerStatus,
 } from "@/domain/orders/lifecycle-emails";
+import { reservationDue } from "@/domain/orders/reservations";
 import { sameOriginPath } from "@/domain/products/images";
+import { expiryDay, zurichToday } from "@/domain/stock/lots";
 import { serverEnv } from "@/env";
 
 /**
@@ -28,7 +30,14 @@ export interface MyOrderLine {
   quantity: number;
   status: CustomerLineStatus;
   /** F-060 CA-8: while it waits for stock, the date it was promised by and its place in line. */
-  reservation: { until: string | null; position: number } | null;
+  reservation: {
+    until: string | null;
+    position: number;
+    /** F-061 D-8: past its date; who chose to wait is `waiting` until there is a new one. */
+    late: "asking" | "waiting" | null;
+    /** For the account's own forms; the secret link never offers them. */
+    lineId: string;
+  } | null;
   /** CA-7: the product's first photo when it was bought, or null. */
   image: string | null;
 }
@@ -70,6 +79,8 @@ interface OrderRow extends Record<string, unknown> {
 }
 
 const iso = (value: string | Date) => new Date(value).toISOString();
+const isLate = (until: string | Date | null, today: string) =>
+  until !== null && reservationDue(expiryDay(iso(until)), today) === "overdue";
 
 /**
  * The orders behind a «Mis pedidos» link, or null when the secret is not an order's. The first
@@ -116,12 +127,15 @@ export async function ordersByEmail(
     image: string | null;
     original: string | null;
     reserved_until: string | Date | null;
+    choice: string | null;
   }>(sql`
     SELECT line._parent_id AS order_id, line.id, line.name, line.quantity, line.status,
-           line.variant_id, line.kind, line.reserved_until,
+           line.variant_id, line.kind, line.reserved_until, c.choice,
            media.sizes_w240_url AS image, media.url AS original
     FROM orders_lines AS line
     LEFT JOIN media ON media.id = line.image_id
+    LEFT JOIN reservation_choices AS c ON c.line_id = line.id
+      AND c.until = (line.reserved_until AT TIME ZONE 'Europe/Zurich')::date
     WHERE line._parent_id IN (${sql.join(ids, sql`, `)})
     ORDER BY line._parent_id, line._order`);
   const places = await queuePlaces(
@@ -144,6 +158,7 @@ export async function ordersByEmail(
     ORDER BY _parent_id, _order`);
 
   const origin = serverEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  const today = zurichToday();
   return orders.map((order) => {
     const own = lines.filter((line) => Number(line.order_id) === Number(order.id));
     const names = new Map(own.map((line) => [line.id, line.name]));
@@ -165,6 +180,12 @@ export async function ordersByEmail(
             ? {
                 until: line.reserved_until ? iso(line.reserved_until) : null,
                 position: places.get(line.id)!,
+                late: isLate(line.reserved_until, today)
+                  ? line.choice === "wait"
+                    ? "waiting"
+                    : "asking"
+                  : null,
+                lineId: line.id,
               }
             : null,
           image: photo ? sameOriginPath(photo, origin) : null,

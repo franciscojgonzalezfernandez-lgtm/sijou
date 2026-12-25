@@ -42,12 +42,15 @@ export function OrderDetails({
   locale,
   t,
   headingLevel,
+  late,
   children,
 }: {
   order: LinkOrder;
   locale: Locale;
   t: Translator;
   headingLevel: "h2" | "h3";
+  /** F-061 D-8: what the account offers on a line past its latest date. */
+  late?: (line: LinkOrder["lines"][number]) => React.ReactNode;
   /** F-034: what the account adds below the order (total, repeat, help). */
   children?: React.ReactNode;
 }) {
@@ -85,7 +88,7 @@ export function OrderDetails({
                   className="bg-surface size-16 shrink-0 rounded-sm object-cover"
                 />
               )}
-              <span className="type-body flex flex-col gap-1">
+              <div className="type-body flex flex-col gap-1">
                 <span>{t("lineQuantity", { count: line.quantity, name: line.name })}</span>
                 <span className="type-body-sm text-ink-muted">{t(LINE_TEXT[line.status])}</span>
                 {/* F-060 CA-8 */}
@@ -99,7 +102,8 @@ export function OrderDetails({
                     {t("queuePosition", { position: line.reservation.position })}
                   </span>
                 )}
-              </span>
+                {line.reservation?.late && late?.(line)}
+              </div>
             </li>
           ))}
         </ul>

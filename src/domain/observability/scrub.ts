@@ -77,8 +77,9 @@ const TOKEN_PATTERNS = [
   /\bwhsec_\w+/g,
   /\beyJ[\w-]+\.[\w-]+\.[\w-]+/g,
   /\bpayload-token=[^;\s]+/g,
-  // F-041: the secret of a «Mis pedidos» link, wherever its URL shows up.
-  /(?<=\/(?:mis-pedidos|my-orders|meine-bestellungen)\/)[\w-]{32,}/g,
+  // The secret of a link (F-041 «Mis pedidos», F-042 a payment, F-061 a reservation), wherever its
+  // URL shows up.
+  /(?<=\/(?:mis-pedidos|my-orders|meine-bestellungen|pagar|pay|bezahlen|reserva|reservation|reservierung)\/)[\w-]{32,}/g,
 ];
 
 /** Replaces emails, tokens and phone numbers inside a string. */

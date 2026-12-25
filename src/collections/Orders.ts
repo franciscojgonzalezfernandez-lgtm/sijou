@@ -538,6 +538,23 @@ export const Orders: CollectionConfig = {
   ],
   endpoints: [
     {
+      // F-061 CA-5: a new latest date for a variant's overdue reservations. Before `/:id` routes.
+      path: "/reservations/new-date",
+      method: "post",
+      handler: async (req) => {
+        if (!req.user) return unauthorized();
+        const data = await body(req);
+        const variant = idOf(data.variant);
+        if (variant === undefined) return notFound();
+        try {
+          const { setNewDate } = await import("@/lib/reservation-choices");
+          return Response.json(await setNewDate(req.payload, req.user, variant, data.until));
+        } catch (error) {
+          return refused(error);
+        }
+      },
+    },
+    {
       // CA-7: the list's filters, as a CSV for Excel. Before `/:id` routes so it is not an id.
       path: "/export",
       method: "get",

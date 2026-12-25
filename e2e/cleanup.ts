@@ -3,7 +3,13 @@ import path from "node:path";
 
 import { request, type APIRequestContext, type FullConfig } from "@playwright/test";
 
-import { SEED_SKU, seedProduct, seedReservations, seedTaxonomy } from "../scripts/seed-data";
+import {
+  lateSamples,
+  SEED_SKU,
+  seedProduct,
+  seedReservations,
+  seedTaxonomy,
+} from "../scripts/seed-data";
 
 /**
  * Every preview shares one database (ADR-15). The specs create products, variants, categories,
@@ -39,12 +45,18 @@ interface Doc {
 const seedSlugs = new Set<string>([
   seedProduct.slug.es,
   seedReservations.slug,
+  ...lateSamples.map((sample) => sample.slug),
   seedTaxonomy.category.slug.es,
   seedTaxonomy.subcategory.slug.es,
   seedTaxonomy.collection.slug.es,
 ]);
 
-const seedSkus = new Set<string>([SEED_SKU, seedReservations.busy.sku, seedReservations.large.sku]);
+const seedSkus = new Set<string>([
+  SEED_SKU,
+  seedReservations.busy.sku,
+  seedReservations.large.sku,
+  ...lateSamples.map((sample) => sample.sku),
+]);
 
 const isSeedOrDemo = (doc: Doc) =>
   Boolean(doc.demoKey) ||

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isCategoryPath, movedCategoryPath } from "./lib/category-gate";
 import { productRoute } from "./lib/product-gate";
-import { collectionExists, currentSlug } from "./lib/slug-gate";
+import { collectionExists, currentSlug, reservationLinkExists } from "./lib/slug-gate";
 import proxy from "./proxy";
 
 vi.mock("./lib/category-gate", () => ({
@@ -14,6 +14,7 @@ vi.mock("./lib/product-gate", () => ({ productRoute: vi.fn() }));
 vi.mock("./lib/slug-gate", () => ({
   collectionExists: vi.fn(() => Promise.resolve(true)),
   currentSlug: vi.fn(() => Promise.resolve(null)),
+  reservationLinkExists: vi.fn(() => Promise.resolve(true)),
 }));
 const gate = vi.mocked(isCategoryPath);
 const products = vi.mocked(productRoute);
@@ -247,5 +248,27 @@ describe("proxy: old slugs (F-025 CA-8)", () => {
     const unknown = await proxy(request("/en/collections/nunca"));
     expect(new URL(rewrite(unknown) ?? "").pathname).toBe("/en/404");
     expect(current).not.toHaveBeenCalledWith("collection", "de", "verano");
+  });
+});
+
+describe("F-061 CA-3: the link of an overdue reservation", () => {
+  const exists = vi.mocked(reservationLinkExists);
+  const token = "t".repeat(43);
+  const rewritten = (res: Response) => res.headers.get("x-middleware-rewrite");
+
+  it("lets a known secret through, in its own language's address", async () => {
+    exists.mockResolvedValueOnce(true);
+    expect(rewritten(await proxy(request(`/de/reservierung/${token}`))) ?? "").not.toMatch(/404$/);
+    expect(exists).toHaveBeenCalledWith(token);
+  });
+
+  it("answers 404 to an unknown, malformed or longer one", async () => {
+    exists.mockResolvedValueOnce(false);
+    expect(rewritten(await proxy(request(`/es/reserva/${token}`)))).toMatch(/\/es\/404$/);
+    exists.mockClear();
+    for (const path of ["/es/reserva/x", `/es/reserva/${token}/more`, "/en/reservation"]) {
+      expect(rewritten(await proxy(request(path)))).toMatch(/404$/);
+    }
+    expect(exists).not.toHaveBeenCalled();
   });
 });

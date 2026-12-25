@@ -81,11 +81,11 @@ describe("CA-11: when it can be prepared (plan D-10)", () => {
 
 describe("F-062 CA-4: overdue and at risk", () => {
   it("overdue from the day after, at risk from 7 days before, the day itself included", () => {
-    expect(reservationDue("2027-03-09", TODAY)).toBe("overdue");
-    expect(reservationDue("2027-03-10", TODAY)).toBe("atRisk");
-    expect(reservationDue("2027-03-17", TODAY)).toBe("atRisk");
-    expect(reservationDue("2027-03-18", TODAY)).toBe("onTime");
-    expect(reservationDue(null, TODAY)).toBe("onTime");
+    expect(reservationDue("2027-03-09", TODAY, 7)).toBe("overdue");
+    expect(reservationDue("2027-03-10", TODAY, 7)).toBe("atRisk");
+    expect(reservationDue("2027-03-17", TODAY, 7)).toBe("atRisk");
+    expect(reservationDue("2027-03-18", TODAY, 7)).toBe("onTime");
+    expect(reservationDue(null, TODAY, 7)).toBe("onTime");
   });
 
   it("counts calendar days across the clock change, with other limits too", () => {

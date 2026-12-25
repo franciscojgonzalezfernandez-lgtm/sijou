@@ -617,7 +617,17 @@
     "orderReservation": "This is a reservation: we will ship it as soon as the stock arrives, and let you know by email.",
     "orderReservedUntil": "by {date} at the latest",
     "orderReserve": "You can reserve {name}.",
-    "orderReserveLink": "Reserve {name}"
+    "orderReserveLink": "Reserve {name}",
+    "reservationOverdueSubject": "Your reservation {number} is delayed: you decide",
+    "reservationOverdueHeading": "Your reservation is delayed",
+    "reservationOverdueIntro": "We told you your reservation {number} would ship by {date} at the latest, and we still don't have the stock. We are sorry.",
+    "reservationOverdueChoose": "You can keep waiting, and keep your place in line, or cancel and get back what you paid.",
+    "reservationOverdueWait": "Keep waiting",
+    "reservationOverdueCancel": "Cancel and get back what I paid",
+    "reservationOverdueNothing": "You confirm your choice on the next page. If you do nothing, your reservation keeps waiting.",
+    "reservationNewDateSubject": "A new date for your reservation {number}",
+    "reservationNewDateHeading": "Your reservation has a new date",
+    "reservationNewDateIntro": "Thank you for waiting. We will ship your reservation {number} by {date} at the latest. You keep your place in line."
   },
   "PackingSlip": {
     "title": "Packing slip",
@@ -669,7 +679,12 @@
     "statusReservedText": "We are waiting for the stock of your reservation. We will tell you when we prepare it.",
     "lineReserved": "Waiting for stock",
     "reservedUntil": "By {date} at the latest.",
-    "queuePosition": "Number {position} in the reservation queue."
+    "queuePosition": "Number {position} in the reservation queue.",
+    "reservationLate": "The latest date of your reservation has passed and we still don't have the stock. What would you prefer?",
+    "reservationWaiting": "You chose to keep waiting. We will write to you when we have a new date.",
+    "reservationWait": "Keep waiting",
+    "reservationCancel": "Cancel and get my payment back",
+    "reservationFor": "{action}: {name}"
   },
   "Pages": {
     "letters": "Index by letter",
@@ -741,6 +756,30 @@
     "failed": "The payment could not be loaded. Reload the page and try again.",
     "needsJavaScript": "The payment needs JavaScript. Turn it on in your browser to pay.",
     "unavailable": "The payment cannot be started right now. Please try again in a few minutes.",
+    "keepShopping": "Keep shopping"
+  },
+  "ReservationChoice": {
+    "metaTitle": "Your reservation",
+    "title": "Your reservation is delayed",
+    "line": "{units} × {name}, from order {number}",
+    "intro": "We told you it would ship by {date} at the latest, and we still don't have the stock. We are sorry.",
+    "question": "What would you prefer?",
+    "wait": "Keep waiting",
+    "waitHint": "You keep your place in line. We will write to you when we have a new date.",
+    "cancel": "Cancel the reservation",
+    "cancelHint": "You get back everything you paid for it, the way you paid: money to your payment method, store credit to your store credit.",
+    "confirm": "Confirm",
+    "confirmCancel": "Cancel the reservation",
+    "waiting": "You chose to keep waiting. You keep your place in line, and we will write to you when we have a new date.",
+    "waitingAccount": "If you change your mind, you can cancel from your account.",
+    "waitingCancel": "If you have changed your mind, you can still cancel.",
+    "cancelled": "This reservation is cancelled and its amount refunded. We have sent you the details by email.",
+    "served": "Your reservation has its stock, so there is nothing to choose. We are preparing it or it is already on its way.",
+    "newDate": "Your reservation has a new date: we will ship it by {date} at the latest. You don't need to do anything.",
+    "failed": "We could not cancel the reservation. It is as it was, and we have told the shop. Please try again later.",
+    "limited": "Too many attempts. Wait a few minutes and try again.",
+    "choose": "Choose one of the two options.",
+    "account": "Go to my account",
     "keepShopping": "Keep shopping"
   }
 }

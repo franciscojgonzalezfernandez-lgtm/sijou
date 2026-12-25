@@ -29,6 +29,9 @@ export const TEMPLATE_IDS = [
   "order-payment-expired",
   // F-060 CA-11: a reservation has its stock.
   "reservation-ready",
+  // F-061: past its latest date (wait or cancel), and the shop's new date.
+  "reservation-overdue",
+  "reservation-new-date",
 ] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -74,6 +77,8 @@ export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   "order-edited": "Pedido modificado",
   "order-payment-expired": "Edición deshecha por falta de pago",
   "reservation-ready": "Reserva con stock, en preparación",
+  "reservation-overdue": "Reserva vencida: esperar o cancelar",
+  "reservation-new-date": "Nueva fecha de una reserva",
 };
 
 /** F-052 D-7: a contact message is answered to the customer; every other email, to the shop. */

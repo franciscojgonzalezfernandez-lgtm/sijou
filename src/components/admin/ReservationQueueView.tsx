@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import type { AdminViewServerProps } from "payload";
 
 import { reservationQueue } from "@/lib/reservation-panel";
+import { getSettings } from "@/lib/settings";
+
+import { NewDateForm } from "./NewDateForm";
 
 import {
   DueBadge,
@@ -20,10 +23,15 @@ export async function ReservationQueueView(props: AdminViewServerProps) {
   const id = String(props.params?.segments?.[1] ?? "");
   requireAdmin(props, `${RESERVATIONS_PATH}/${id}`);
   const found = /^\d+$/.test(id)
-    ? await reservationQueue(props.initPageResult.req.payload, Number(id))
+    ? await reservationQueue(
+        props.initPageResult.req.payload,
+        Number(id),
+        (await getSettings()).reservationWarningDays,
+      )
     : null;
   if (!found) notFound();
   const { queue, notices } = found;
+  const overdue = queue.filter((entry) => entry.due === "overdue").length;
   const name = found.variant ? `${found.product}, ${found.variant}` : found.product;
   return (
     <ReservationsLayout
@@ -37,6 +45,7 @@ export async function ReservationQueueView(props: AdminViewServerProps) {
           Dar de alta un lote
         </Link>
       </p>
+      {overdue > 0 && <NewDateForm variantId={found.variantId} count={overdue} />}
       {queue.length === 0 ? (
         <p>No hay reservas esperando esta variante.</p>
       ) : (
@@ -64,6 +73,11 @@ export async function ReservationQueueView(props: AdminViewServerProps) {
                   <Fact label="Unidades">{entry.units}</Fact>
                   <Fact label="Fecha de la reserva">{formatDate(entry.at)}</Fact>
                   <Fact label="Fecha máxima">{entry.until ? formatDay(entry.until) : "—"}</Fact>
+                  {entry.due === "overdue" && (
+                    <Fact label="El cliente">
+                      {entry.choice === "wait" ? "Prefiere esperar" : "No ha respondido"}
+                    </Fact>
+                  )}
                 </dl>
               </li>
             ))}

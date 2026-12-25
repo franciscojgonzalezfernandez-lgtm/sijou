@@ -69,6 +69,12 @@ export const routing = defineRouting({
     },
     // F-042 plan D-12: pays an edit's difference (the segments are also in `PAY_SEGMENT`).
     "/pay/[token]": { en: "/pay/[token]", de: "/bezahlen/[token]", es: "/pagar/[token]" },
+    // F-061 D-4: wait or cancel (the segments are also in `RESERVATION_SEGMENT`).
+    "/reservation/[token]": {
+      en: "/reservation/[token]",
+      de: "/reservierung/[token]",
+      es: "/reserva/[token]",
+    },
     // F-010 D-3: translated segment, translated slug from the database.
     "/products/[slug]": {
       en: "/products/[slug]",

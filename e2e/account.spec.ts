@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import {
   SEED_CUSTOMER_EMAIL,
+  SEED_LATE_ORDER_NUMBER,
   SEED_ORDER_NUMBER,
   seedProduct,
   seedProductPaths,
@@ -155,6 +156,31 @@ test.describe("F-007 customer accounts", () => {
       const me = await page.request.get("/api/users/me");
       expect(((await me.json()) as { user: unknown }).user).toBeNull();
 
+      await visit(page, "/en/account");
+      await page.getByRole("button", { name: "Sign out" }).click();
+      await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    });
+  });
+
+  test("F-034 CA-6, F-061 CA-3: an overdue reservation asks in the account and leads to its page", async ({
+    page,
+  }) => {
+    test.skip(!hasTestCustomer, "Needs the seeded test customer (previews and CI only)");
+    await withLock("seed-customer", async () => {
+      await visit(page, "/en/account");
+      await signIn(page, SEED_CUSTOMER_EMAIL, password);
+      const order = page
+        .locator("details")
+        .filter({ has: page.locator(`[data-order="${SEED_LATE_ORDER_NUMBER}"]`) });
+      await order.locator("summary").click();
+      await expect(order.getByText("The latest date of your reservation has passed")).toBeVisible();
+      await expect(order.getByRole("button", { name: /^Keep waiting/ })).toBeVisible();
+      await expectAccessible(page);
+      await order.getByRole("button", { name: /^Cancel and get my payment back/ }).click();
+      // Only marked: nothing is chosen until it is confirmed there, and this test does not.
+      await expect(page).toHaveURL(/\/en\/reservation\/[\w-]+\?choice=cancel$/);
+      await expect(page.getByRole("radio", { name: "Cancel the reservation" })).toBeChecked();
+      await expectAccessible(page);
       await visit(page, "/en/account");
       await page.getByRole("button", { name: "Sign out" }).click();
       await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();

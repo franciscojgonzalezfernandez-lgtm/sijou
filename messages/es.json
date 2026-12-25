@@ -617,7 +617,17 @@
     "orderReservation": "Es una reserva: te la enviaremos en cuanto llegue el stock, y te avisaremos por email.",
     "orderReservedUntil": "como muy tarde el {date}",
     "orderReserve": "{name} se puede reservar.",
-    "orderReserveLink": "Reservar {name}"
+    "orderReserveLink": "Reservar {name}",
+    "reservationOverdueSubject": "Tu reserva {number} se retrasa: tú decides",
+    "reservationOverdueHeading": "Tu reserva se retrasa",
+    "reservationOverdueIntro": "Te dijimos que tu reserva {number} saldría como muy tarde el {date} y todavía no tenemos el stock. Lo sentimos.",
+    "reservationOverdueChoose": "Puedes seguir esperando, y conservas tu puesto en la lista, o cancelar y recuperar lo que pagaste.",
+    "reservationOverdueWait": "Seguir esperando",
+    "reservationOverdueCancel": "Cancelar y recuperar lo que pagué",
+    "reservationOverdueNothing": "En la página siguiente confirmas tu elección. Si no haces nada, tu reserva sigue esperando.",
+    "reservationNewDateSubject": "Nueva fecha para tu reserva {number}",
+    "reservationNewDateHeading": "Tu reserva tiene una nueva fecha",
+    "reservationNewDateIntro": "Gracias por esperar. Te enviaremos tu reserva {number} como muy tarde el {date}. Conservas tu puesto en la lista."
   },
   "PackingSlip": {
     "title": "Albarán",
@@ -669,7 +679,12 @@
     "statusReservedText": "Esperamos el stock de tu reserva. Te avisaremos cuando la preparemos.",
     "lineReserved": "Esperando stock",
     "reservedUntil": "Como muy tarde el {date}.",
-    "queuePosition": "Puesto {position} en la lista de reservas."
+    "queuePosition": "Puesto {position} en la lista de reservas.",
+    "reservationLate": "Ha pasado la fecha máxima de tu reserva y todavía no tenemos el stock. ¿Qué prefieres?",
+    "reservationWaiting": "Has elegido seguir esperando. Te escribiremos cuando tengamos una nueva fecha.",
+    "reservationWait": "Seguir esperando",
+    "reservationCancel": "Cancelar y recuperar lo pagado",
+    "reservationFor": "{action}: {name}"
   },
   "Pages": {
     "letters": "Índice por letra",
@@ -741,6 +756,30 @@
     "failed": "No se ha podido cargar el pago. Recarga la página e inténtalo de nuevo.",
     "needsJavaScript": "El pago necesita JavaScript. Actívalo en tu navegador para pagar.",
     "unavailable": "Ahora mismo no se puede iniciar el pago. Inténtalo de nuevo en unos minutos.",
+    "keepShopping": "Seguir comprando"
+  },
+  "ReservationChoice": {
+    "metaTitle": "Tu reserva",
+    "title": "Tu reserva se retrasa",
+    "line": "{units} × {name}, del pedido {number}",
+    "intro": "Te dijimos que saldría como muy tarde el {date} y todavía no tenemos el stock. Lo sentimos.",
+    "question": "¿Qué prefieres?",
+    "wait": "Seguir esperando",
+    "waitHint": "Conservas tu puesto en la lista. Te escribiremos cuando tengamos una nueva fecha.",
+    "cancel": "Cancelar la reserva",
+    "cancelHint": "Te devolvemos todo lo que pagaste por ella, como lo pagaste: el dinero, a tu medio de pago; el saldo, a tu saldo a favor.",
+    "confirm": "Confirmar",
+    "confirmCancel": "Cancelar la reserva",
+    "waiting": "Has elegido seguir esperando. Conservas tu puesto en la lista y te escribiremos cuando tengamos una nueva fecha.",
+    "waitingAccount": "Si cambias de idea, puedes cancelar desde tu cuenta.",
+    "waitingCancel": "Si has cambiado de idea, todavía puedes cancelar.",
+    "cancelled": "Esta reserva está cancelada y su importe, devuelto. Te hemos escrito con los detalles.",
+    "served": "Tu reserva ya tiene su stock, así que no hay nada que elegir. La estamos preparando o ya va en camino.",
+    "newDate": "Tu reserva tiene una nueva fecha: te la enviaremos como muy tarde el {date}. No hace falta que hagas nada.",
+    "failed": "No hemos podido cancelar la reserva. Sigue como estaba y ya hemos avisado a la tienda. Inténtalo de nuevo más tarde.",
+    "limited": "Has hecho demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+    "choose": "Elige una de las dos opciones.",
+    "account": "Ir a mi cuenta",
     "keepShopping": "Seguir comprando"
   }
 }
