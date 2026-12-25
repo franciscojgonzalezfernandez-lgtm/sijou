@@ -2,11 +2,11 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Pendiente de aprobación |
+| Estado | Aprobado por el responsable (25-12-2026), con las propuestas 1 y 2 |
 | Spec | [spec.md](./spec.md) |
 | Depende de | F-060 (reservas), F-043 y F-045 (reembolsos y saldo), F-014 (tarea diaria) |
 
-## Decisiones que necesitan el visto bueno del responsable
+## Decisiones del responsable (aprobadas el 25-12-2026)
 1. **Envío y packaging al cancelar.** La spec pide el reembolso total «de esa línea». Propuesta: si el cliente cancela lo último que quedaba en el pedido de reserva, se devuelven también el envío y el packaging que pagó en él, porque no se le va a enviar nada.
 2. **Aviso de la nueva fecha.** La spec no dice si el cliente que decide esperar recibe un email cuando la tienda fija la nueva fecha. Propuesta: sí, uno solo, porque es la respuesta a su elección. No es un recordatorio (CA-6).
 

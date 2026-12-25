@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Pendiente de aprobación |
+| Estado | Aprobado por el responsable (25-12-2026) |
 | Spec | [spec.md](./spec.md) |
 | Depende de | F-060 (reservas), F-063 (avisos), F-061 (elecciones y nueva fecha) |
 
