@@ -336,6 +336,33 @@ test.describe("F-022 product page", () => {
       await expect(status(page)).toHaveText("Añadido al carrito.");
     });
 
+    await test.step("CA-4: a size chosen right after adding to the cart is kept", async () => {
+      await visit(page, `${url}?v=${big.sku}`, {
+        ready: (p) => p.locator("#product[data-enhanced]"),
+      });
+      // In the page itself, so that the choice lands before Next.js renders the new cart: it
+      // used to bring back the `?v=` of when the button was pressed.
+      const kept = await page.evaluate(async (other) => {
+        const root = document.querySelector("#product")!;
+        const live = root.querySelector("[data-live]")!;
+        const added = new Promise<void>((resolve) =>
+          new MutationObserver(() => live.textContent && resolve()).observe(live, {
+            childList: true,
+          }),
+        );
+        root
+          .querySelector<HTMLButtonElement>("[data-panel]:not([hidden]) button[type=submit]")!
+          .click();
+        await added;
+        const radio = root.querySelector<HTMLInputElement>("input[type=radio]:not(:checked)")!;
+        radio.click();
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        return radio.checked && location.search === `?v=${other}`;
+      }, small.sku);
+      expect(kept).toBe(true);
+      await expect(page.getByText(`Ref. ${small.sku}`)).toBeVisible();
+    });
+
     await test.step("CA-1: the same page in English and German", async () => {
       await openProduct(page, `/en/products/${t.slug.en}`, t.name.en);
       await expect(page.getByText("Only 3 left")).toBeVisible();
