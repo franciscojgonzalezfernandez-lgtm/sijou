@@ -35,6 +35,7 @@ import { cancelNoticeAction, removeWishAction } from "@/lib/account-data-actions
 import { creditOf } from "@/lib/credit";
 import { openPaymentsOf } from "@/lib/order-payments";
 import { noticesOf } from "@/lib/restock-notices";
+import { chooseFromAccount } from "@/lib/reservation-actions";
 import { wishlist } from "@/lib/wishlist";
 import { signOut } from "@/lib/account-actions";
 import { type Customer, currentCustomer } from "@/lib/auth/customer";
@@ -220,6 +221,35 @@ async function SignedIn({ locale, customer }: { locale: Locale; customer: Custom
       </div>
     </div>
   );
+  // F-061 D-8: the two options of a line past its date. Each leads to the page that confirms it.
+  const late = (line: (typeof orders)[number]["lines"][number]) => {
+    if (!line.reservation) return null;
+    const { late: state, lineId } = line.reservation;
+    const option = (choice: "wait" | "cancel", action: string) => (
+      <Button
+        type="submit"
+        name="choice"
+        value={choice}
+        variant="secondary"
+        aria-label={o("reservationFor", { action, name: line.name })}
+      >
+        {action}
+      </Button>
+    );
+    return (
+      <form action={chooseFromAccount} className="flex flex-col gap-2" data-late={state}>
+        <input type="hidden" name="locale" value={locale} />
+        <input type="hidden" name="line" value={lineId} />
+        <p className="font-semibold">
+          {o(state === "waiting" ? "reservationWaiting" : "reservationLate")}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {state === "asking" && option("wait", o("reservationWait"))}
+          {option("cancel", o("reservationCancel"))}
+        </div>
+      </form>
+    );
+  };
   const [latest, ...older] = orders;
 
   return (
@@ -275,7 +305,7 @@ async function SignedIn({ locale, customer }: { locale: Locale; customer: Custom
             <h3 id="latest-order" className="type-subtitle text-brand">
               {o("orderTitle", { number: latest.number })}
             </h3>
-            <OrderDetails order={latest} locale={locale} t={o} headingLevel="h3">
+            <OrderDetails order={latest} locale={locale} t={o} headingLevel="h3" late={late}>
               {tools(latest.number, latest.total)}
             </OrderDetails>
           </section>
@@ -286,7 +316,7 @@ async function SignedIn({ locale, customer }: { locale: Locale; customer: Custom
               {o("orderTitle", { number: order.number })} · {o(STATUS_TEXT[order.status][0])}
             </summary>
             <div className="pt-4">
-              <OrderDetails order={order} locale={locale} t={o} headingLevel="h3">
+              <OrderDetails order={order} locale={locale} t={o} headingLevel="h3" late={late}>
                 {tools(order.number, order.total)}
               </OrderDetails>
             </div>

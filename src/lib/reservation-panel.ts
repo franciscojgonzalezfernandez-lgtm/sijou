@@ -1,6 +1,7 @@
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
 
+import type { Choice } from "@/domain/orders/reservation-choices";
 import {
   type Demand,
   type DemandSort,
@@ -50,6 +51,7 @@ async function namesOf(
 export async function reservationDemand(
   payload: Payload,
   sort: DemandSort,
+  days: number,
   today: string = zurichToday(),
 ): Promise<DemandRow[]> {
   const { rows } = await payload.db.drizzle.execute<{
@@ -91,7 +93,7 @@ export async function reservationDemand(
         units: Number(row.units),
         oldest: row.oldest === null ? null : iso(row.oldest),
         until,
-        due: reservationDue(until, today),
+        due: reservationDue(until, today, days),
         notices: Number(row.notices),
       };
     }),
@@ -110,6 +112,8 @@ export interface QueueEntry {
   at: string;
   until: string | null;
   due: ReservationDue;
+  /** F-061 CA-7: what the customer chose about this date. */
+  choice: Choice | null;
 }
 
 export interface VariantQueue extends VariantNames {
@@ -122,6 +126,7 @@ export interface VariantQueue extends VariantNames {
 export async function reservationQueue(
   payload: Payload,
   variantId: number,
+  days: number,
   today: string = zurichToday(),
 ): Promise<VariantQueue | null> {
   if (!Number.isSafeInteger(variantId) || variantId < 1 || variantId > 2_147_483_647) return null;
@@ -140,11 +145,14 @@ export async function reservationQueue(
     units: string | number;
     created_at: string | Date;
     reserved_until: string | Date | null;
+    choice: Choice | null;
   }>(sql`
     SELECT o.id AS order_id, line.id AS line_id, o.number, o.shipping_name AS customer, o.email,
            line.quantity - coalesce(line.refunded_quantity, 0) AS units,
-           o.created_at, line.reserved_until
+           o.created_at, line.reserved_until, c.choice
     FROM orders_lines AS line JOIN orders AS o ON o.id = line._parent_id
+    LEFT JOIN reservation_choices AS c ON c.line_id = line.id
+      AND c.until = (line.reserved_until AT TIME ZONE 'Europe/Zurich')::date
     WHERE o.status = 'reserved' AND line.status = 'reserved' AND line.variant_id = ${variantId}
     ORDER BY o.created_at, o.id, line._order`);
   const names = await namesOf(payload, [variantId]);
@@ -163,7 +171,8 @@ export async function reservationQueue(
         units: Number(row.units),
         at: iso(row.created_at),
         until,
-        due: reservationDue(until, today),
+        due: reservationDue(until, today, days),
+        choice: row.choice,
       };
     }),
   };

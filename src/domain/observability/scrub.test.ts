@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { MY_ORDERS_SEGMENT, PAY_SEGMENT } from "@/domain/orders/lifecycle-emails";
+import { RESERVATION_SEGMENT } from "@/domain/orders/reservation-choices";
+
 import {
   CIRCULAR,
   EMAIL,
@@ -36,9 +39,13 @@ describe("scrubString (CA-2)", () => {
     expect(scrubString("cookie payload-token=abc123; lang=de")).toBe(`cookie ${TOKEN}; lang=de`);
   });
 
-  it("F-041: hides the secret of a «Mis pedidos» link in any language", () => {
+  it("F-041, F-042, F-061: hides the secret of a link in any language", () => {
     const secret = "sample-link_".padEnd(43, "x");
-    for (const segment of ["mis-pedidos", "my-orders", "meine-bestellungen"]) {
+    const segments = [MY_ORDERS_SEGMENT, PAY_SEGMENT, RESERVATION_SEGMENT].flatMap((segment) =>
+      Object.values(segment),
+    );
+    expect(segments).toHaveLength(9);
+    for (const segment of segments) {
       const scrubbed = scrubString(`GET https://shop.example/es/${segment}/${secret} failed`);
       expect(scrubbed).not.toContain(secret);
       expect(scrubbed).toContain(`/${segment}/`);

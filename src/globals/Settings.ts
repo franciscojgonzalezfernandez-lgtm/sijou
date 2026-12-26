@@ -134,6 +134,12 @@ export const Settings: GlobalConfig = {
               "Se avisa de los lotes que caducan en estos días.",
               DEFAULT_SETTINGS.expiryWarningDays,
             ),
+            countField(
+              "reservationWarningDays",
+              "Días de aviso de una reserva",
+              "Se avisa de las reservas a las que les quedan estos días para su fecha máxima.",
+              DEFAULT_SETTINGS.reservationWarningDays,
+            ),
           ],
         },
         {

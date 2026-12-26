@@ -67,6 +67,8 @@ Las respuestas de los clientes van al **email de contacto** de Configuración (c
 | Pedido nuevo | Al crearse el pedido | Tienda, en español, con enlace al pedido en el panel | `order-new-admin:<pedido>:<dirección>` |
 | Pedido en camino | Al registrar cada envío en el panel | Cliente: líneas del paquete, transportista y seguimiento | `order-shipped:<pedido>:<envío>` |
 | Pedido entregado | Cuando el pedido entero pasa a «Entregado» | Cliente: gracias y petición de opinión (responde al email) | `order-delivered:<pedido>` |
+| Reserva vencida: esperar o cancelar (F-061) | La tarea diaria, al día siguiente de la fecha máxima | Cliente, con dos enlaces a la página donde confirma su elección | `reservation-overdue:<línea>:<fecha>` |
+| Nueva fecha de una reserva (F-061) | Al poner la nueva fecha en el panel «Reservas» | Cliente, solo si eligió esperar | `reservation-new-date:<línea>:<fecha>` |
 
 - Cada uno se encola **en la misma transacción** que el cambio que cuenta; la clave impide que salga dos veces.
 - Los del cliente llevan el enlace **«Mis pedidos»** (`/es/mis-pedidos/<secreto>`, `/en/my-orders/…`, `/de/meine-bestellungen/…`): una página sin cuenta con el estado y el seguimiento de ese pedido y de los demás pedidos del mismo email, sin datos personales ni importes. El secreto se guarda en el pedido (`accessToken`) y la API de pedidos no lo devuelve.

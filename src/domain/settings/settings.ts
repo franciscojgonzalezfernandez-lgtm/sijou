@@ -15,6 +15,8 @@ export interface Settings {
   lowStockThreshold: number;
   offerDaysBeforeExpiry: number;
   expiryWarningDays: number;
+  /** F-061 CA-1: days before a reservation's latest date the shop is warned. */
+  reservationWarningDays: number;
   /** Who gets stock and order alerts; falls back to `contactEmail` when empty. */
   alertEmails: string[];
   /** The storefront's seasonal animation (F-028 CA-1). */
@@ -29,6 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lowStockThreshold: 5,
   offerDaysBeforeExpiry: 30,
   expiryWarningDays: 30,
+  reservationWarningDays: 7,
   alertEmails: [],
   season: DEFAULT_SEASON,
 };
@@ -45,6 +48,7 @@ export interface RawSettings {
   lowStockThreshold?: number | null;
   offerDaysBeforeExpiry?: number | null;
   expiryWarningDays?: number | null;
+  reservationWarningDays?: number | null;
   alertEmails?: { email?: string | null }[] | null;
   season?: string | null;
 }
@@ -81,6 +85,10 @@ export function resolveSettings(raw: RawSettings | null | undefined): Settings {
       DEFAULT_SETTINGS.offerDaysBeforeExpiry,
     ),
     expiryWarningDays: count(raw?.expiryWarningDays, DEFAULT_SETTINGS.expiryWarningDays),
+    reservationWarningDays: count(
+      raw?.reservationWarningDays,
+      DEFAULT_SETTINGS.reservationWarningDays,
+    ),
     alertEmails: alertEmails.length > 0 ? alertEmails : contactEmail ? [contactEmail] : [],
     season: seasonSetting(raw?.season),
   };

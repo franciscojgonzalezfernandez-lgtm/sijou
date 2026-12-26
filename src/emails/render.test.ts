@@ -309,6 +309,62 @@ describe("F-041 order emails", () => {
     },
   );
 
+  it.each([
+    ["en", "Your reservation SJ-2026-000041 is delayed: you decide", "by 1 April 2027"],
+    ["de", "Deine Reservierung SJ-2026-000041 verzögert sich: du entscheidest", "1. April 2027"],
+    ["es", "Tu reserva SJ-2026-000041 se retrasa: tú decides", "1 de abril de 2027"],
+  ] as [Locale, string, string][])(
+    "F-061 CA-2: the overdue reservation and its two links, in %s",
+    async (locale, subject, date) => {
+      const [waitUrl, cancelUrl] = ["wait", "cancel"].map(
+        (choice) => `https://shop.example/${locale}/r/abc?choice=${choice}`,
+      );
+      const email = await renderEmail("reservation-overdue", {
+        locale,
+        settings,
+        data: {
+          number: "SJ-2026-000041",
+          name: "Soap",
+          units: 2,
+          until: "2027-04-01",
+          waitUrl,
+          cancelUrl,
+        },
+      });
+      expect(email.subject).toBe(subject);
+      expect(email.text).toContain(date);
+      expect(email.text).toContain("2 × Soap");
+      expect(email.html).toContain(`href="${waitUrl}"`);
+      expect(email.html).toContain(`href="${cancelUrl}"`);
+      const bare = await renderEmail("reservation-overdue", { locale, settings, data: {} });
+      expect(bare.html).not.toContain("?choice=");
+    },
+  );
+
+  it.each([
+    ["en", "A new date for your reservation SJ-2026-000041", "1 May 2027"],
+    ["de", "Neues Datum für deine Reservierung SJ-2026-000041", "1. Mai 2027"],
+    ["es", "Nueva fecha para tu reserva SJ-2026-000041", "1 de mayo de 2027"],
+  ] as [Locale, string, string][])(
+    "F-061 CA-5: the new date for who waits, in %s",
+    async (locale, subject, date) => {
+      const email = await renderEmail("reservation-new-date", {
+        locale,
+        settings,
+        data: {
+          number: "SJ-2026-000041",
+          name: "Soap",
+          units: 1,
+          until: "2027-05-01",
+          myOrdersUrl,
+        },
+      });
+      expect(email.subject).toBe(subject);
+      expect(email.text).toContain(date);
+      expect(email.html).toContain(`href="${myOrdersUrl}"`);
+    },
+  );
+
   it("the thank-you still reads without a name or a link", async () => {
     const email = await renderEmail("order-delivered", { locale: "en", settings, data: {} });
     expect(email.html).toContain("Your order has arrived");
@@ -411,10 +467,20 @@ describe("F-014 stock digest", () => {
         offered: [lot],
         expiring: [lot, { ...lot, lot: "L8", units: 2 }],
         lowStock: [{ product: "Jabón", sku: "JB-1", units: 1 }],
+        atRisk: [{ number: "SJ-2026-000007", product: "Jabón", units: 2, until: "2026-12-20" }],
+        overdue: [{ number: "SJ-2026-000006", product: "Crema", units: 1, until: "2026-12-16" }],
         warningDays: 30,
+        reservationDays: 5,
         adminUrl: "https://shop.example/admin",
       },
     });
+    // F-061 CA-1, CA-2.
+    expect(email.text).toContain("Reservas a 5 días o menos de su fecha máxima (1)");
+    expect(email.text).toContain(
+      "Pedido SJ-2026-000007 · Jabón: 2 uds., fecha máxima 20 de diciembre de 2026",
+    );
+    expect(email.text).toContain("hemos preguntado al cliente (1)");
+    expect(email.text).toContain("Pedido SJ-2026-000006 · Crema: 1 uds.");
     // In Spanish whatever the locale, like the panel.
     expect(email.subject).toBe("Resumen de stock del 17 de diciembre de 2026");
     expect(email.text).toContain("Han pasado hoy a Ofertas (1)");
@@ -430,10 +496,19 @@ describe("F-014 stock digest", () => {
     const email = await renderEmail("stock-digest", {
       locale: "es",
       settings,
-      data: { day: "2026-12-17", offered: "nope", expiring: [null], lowStock: [], adminUrl: "x" },
+      data: {
+        day: "2026-12-17",
+        offered: "nope",
+        expiring: [null],
+        lowStock: [],
+        atRisk: "nope",
+        overdue: [null],
+        adminUrl: "x",
+      },
     });
     expect(email.text).not.toContain("Han pasado hoy");
     expect(email.text).not.toContain("Stock bajo");
+    expect(email.text).not.toContain("Reservas");
     expect(email.html).not.toContain('href="x"');
   });
 });

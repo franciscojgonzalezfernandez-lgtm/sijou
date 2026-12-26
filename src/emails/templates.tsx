@@ -572,6 +572,78 @@ function reservationReady({ locale, settings, data }: TemplateContext): Composed
   };
 }
 
+/** «2 × Jabón», the day and the button of F-061's two emails. */
+function reservationEmail(
+  kind: "Overdue" | "NewDate",
+  { locale, settings, data }: TemplateContext,
+  children: (t: ReturnType<typeof translator>) => ReactNode,
+): ComposedEmail {
+  const t = translator(locale);
+  const until = str(data.until);
+  const values = {
+    number: str(data.number),
+    date: isDay(until) ? formatDate(new Date(expiryTimestamp(until)), locale) : "",
+  };
+  const subject = t(`reservation${kind}Subject`, values);
+  const intro = t(`reservation${kind}Intro`, values);
+  return {
+    subject,
+    element: (
+      <EmailLayout
+        lang={locale}
+        title={subject}
+        preview={intro}
+        texts={layoutTexts(locale, settings)}
+        address={settings.impressumAddress}
+      >
+        <Heading as="h1" style={heading}>
+          {t(`reservation${kind}Heading`)}
+        </Heading>
+        <Text style={paragraph}>{intro}</Text>
+        <Text style={strong}>
+          {`${typeof data.units === "number" ? data.units : 1} × ${str(data.name)}`}
+        </Text>
+        {children(t)}
+      </EmailLayout>
+    ),
+  };
+}
+
+/** F-061 CA-2: the date passed; two links to the same page, each with its option marked. */
+function reservationOverdue(context: TemplateContext): ComposedEmail {
+  const waitUrl = webUrl(context.data.waitUrl);
+  const cancelUrl = webUrl(context.data.cancelUrl);
+  return reservationEmail("Overdue", context, (t) => (
+    <>
+      <Text style={paragraph}>{t("reservationOverdueChoose")}</Text>
+      {waitUrl && (
+        <Button href={waitUrl} style={button}>
+          {t("reservationOverdueWait")}
+        </Button>
+      )}
+      {cancelUrl && (
+        <Text style={{ ...paragraph, marginTop: "16px" }}>
+          <Link href={cancelUrl} style={{ color: COLORS.brand }}>
+            {t("reservationOverdueCancel")}
+          </Link>
+        </Text>
+      )}
+      <Text style={paragraph}>{t("reservationOverdueNothing")}</Text>
+    </>
+  ));
+}
+
+/** F-061 decision 2: the shop's new date, for who chose to wait. */
+function reservationNewDate(context: TemplateContext): ComposedEmail {
+  return reservationEmail("NewDate", context, (t) => (
+    <MyOrdersLink
+      url={webUrl(context.data.myOrdersUrl) ?? undefined}
+      label={t("myOrdersLink")}
+      hint={t("myOrdersHint")}
+    />
+  ));
+}
+
 /** F-041 CA-2 (plan D-9): thanks, and the opinion asked for as a reply to this very email. */
 function orderDelivered({ locale, settings, data }: TemplateContext): ComposedEmail {
   const t = translator(locale);
@@ -1033,6 +1105,26 @@ function stockDigest({ settings, data }: TemplateContext): ComposedEmail {
         ))}
       </>
     );
+  // F-061 CA-1, CA-2.
+  const reservations = (title: string, value: unknown) => {
+    const rows = (Array.isArray(value) ? (value as unknown[]) : []).filter(
+      (item): item is Record<string, unknown> => typeof item === "object" && item !== null,
+    );
+    return (
+      rows.length > 0 && (
+        <>
+          <Text style={{ ...strong, marginTop: "20px" }}>
+            {title} ({rows.length})
+          </Text>
+          {rows.map((r, index) => (
+            <Text key={index} style={row}>
+              {`Pedido ${str(r.number)} · ${str(r.product)}: ${typeof r.units === "number" ? r.units : 0} uds., fecha máxima ${esDay(str(r.until))}`}
+            </Text>
+          ))}
+        </>
+      )
+    );
+  };
   return {
     subject,
     element: (
@@ -1062,6 +1154,14 @@ function stockDigest({ settings, data }: TemplateContext): ComposedEmail {
           (r) =>
             `${r.product} · ${r.sku} · lote ${r.lot}: ${r.units} uds., caduca el ${esDay(r.expiresAt)}`,
         )}
+        {reservations(
+          "Reservas vencidas desde el último resumen: hemos preguntado al cliente",
+          data.overdue,
+        )}
+        {reservations(
+          `Reservas a ${typeof data.reservationDays === "number" ? data.reservationDays : 7} días o menos de su fecha máxima`,
+          data.atRisk,
+        )}
         {section("Stock bajo", lowStock, (r) => `${r.product} · ${r.sku}: quedan ${r.units} uds.`)}
         {adminUrl && (
           <Button href={adminUrl} style={{ ...button, marginTop: "24px" }}>
@@ -1083,6 +1183,8 @@ export const TEMPLATES: Record<TemplateId, (context: TemplateContext) => Compose
   "order-shipped": orderShipped,
   "order-delivered": orderDelivered,
   "reservation-ready": reservationReady,
+  "reservation-overdue": reservationOverdue,
+  "reservation-new-date": reservationNewDate,
   "account-verify": (context) => accountEmail("Verify", context),
   "account-reset": (context) => accountEmail("Reset", context),
   "account-exists": (context) => accountEmail("Exists", context),

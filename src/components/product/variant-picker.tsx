@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import {
   type PageOption,
@@ -33,6 +33,8 @@ export function VariantPicker({
   variants: PageVariant[];
   options: PickerOption[];
 }) {
+  /** The variant the visitor chose: it outlives the effect, which runs again on a new render. */
+  const chosen = useRef<string | null>(null);
   useEffect(() => {
     const root = document.getElementById(rootId);
     const form = root?.querySelector<HTMLFormElement>("form[data-purchase]");
@@ -72,12 +74,13 @@ export function VariantPicker({
         quantity.max = String(maxUnits(variant));
         if (Number(quantity.value) > maxUnits(variant)) quantity.value = "1";
       }
+      if (announce) say(text);
+    };
+    const keepInUrl = (sku: string) => {
       const url = new URL(window.location.href);
-      url.searchParams.set("v", variant.sku);
-      if (announce) {
-        window.history.replaceState(window.history.state, "", url);
-        say(text);
-      }
+      if (url.searchParams.get("v") === sku) return;
+      url.searchParams.set("v", sku);
+      window.history.replaceState(window.history.state, "", url);
     };
 
     const checked = (): Combination => {
@@ -91,6 +94,10 @@ export function VariantPicker({
     // CA-4: `?v={sku}` opens on that variant; an unknown one keeps the default. Without it, a
     // value chosen before this island hydrated (or restored by the browser) is kept, so the
     // radios and the visible price, stock and photos never disagree.
+    // After adding to the cart, Next.js renders the page again and puts back the URL it had when
+    // the button was pressed: a variant chosen since then wins over that old `?v=`.
+    const kept = variantBySku(variants, chosen.current, null);
+    if (kept) keepInUrl(kept.sku);
     const fromUrl = variantBySku(
       variants,
       new URLSearchParams(window.location.search).get("v"),
@@ -107,7 +114,10 @@ export function VariantPicker({
       const changed = event.target as HTMLInputElement;
       if (changed.type !== "radio") return;
       const variant = variantFor(variants, checked(), changed.name as Attribute);
-      if (variant) show(variant, true);
+      if (!variant) return;
+      chosen.current = variant.sku;
+      show(variant, true);
+      keepInUrl(variant.sku);
     };
 
     // D-3: the server checks the variant and quantity; its answer goes to the live region.

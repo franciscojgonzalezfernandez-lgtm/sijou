@@ -14,6 +14,7 @@ import { resolveSettings } from "@/domain/settings/settings";
 import { serverEnv } from "@/env";
 
 import { enqueueEmail } from "./email/outbox";
+import { linesAtRisk, notifyOverdue } from "./reservation-choices";
 import { offerLot, retireLot } from "./stock";
 
 /**
@@ -53,6 +54,8 @@ export interface DailyResult {
   retired: number;
   offered: number;
   lowStock: number;
+  /** F-061: customers asked today because their date passed. */
+  overdue: number;
   digest: boolean;
 }
 
@@ -170,7 +173,7 @@ async function sendDigest(
   payload: Payload,
   digest: Digest,
   recipients: readonly string[],
-  warningDays: number,
+  days: { warningDays: number; reservationDays: number },
 ): Promise<boolean> {
   if (digestIsEmpty(digest) || recipients.length === 0) return false;
   const adminUrl = `${serverEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")}/admin`;
@@ -180,14 +183,15 @@ async function sendDigest(
       template: "stock-digest",
       locale: "es",
       to,
-      data: { ...digest, warningDays, adminUrl },
+      data: { ...digest, ...days, adminUrl },
     });
   }
   return true;
 }
 
 /**
- * D-5: retire, move to offers, check low stock, then the digest. `recipients` replaces the
+ * D-5: retire, move to offers, check low stock, ask the customers of overdue reservations
+ * (F-061 CA-2), then the digest. `recipients` replaces the
  * settings' alert emails (tests).
  */
 export async function runStockDaily(
@@ -199,17 +203,25 @@ export async function runStockDaily(
   const retired = await retireExpired(payload, today);
   const offered = await moveToOffers(payload, today, settings.offerDaysBeforeExpiry);
   const lowStock = await checkLowStock(payload, today, settings.lowStockThreshold);
+  const overdue = await notifyOverdue(payload, today);
   const digest: Digest = {
     day: today,
     offered: await offeredToday(payload, today),
     expiring: await expiringSoon(payload, today, settings.expiryWarningDays),
     lowStock,
+    atRisk: await linesAtRisk(payload, today, settings.reservationWarningDays),
+    overdue,
   };
-  const sent = await sendDigest(
-    payload,
-    digest,
-    options.recipients ?? settings.alertEmails,
-    settings.expiryWarningDays,
-  );
-  return { day: today, retired, offered, lowStock: lowStock.length, digest: sent };
+  const sent = await sendDigest(payload, digest, options.recipients ?? settings.alertEmails, {
+    warningDays: settings.expiryWarningDays,
+    reservationDays: settings.reservationWarningDays,
+  });
+  return {
+    day: today,
+    retired,
+    offered,
+    lowStock: lowStock.length,
+    overdue: overdue.length,
+    digest: sent,
+  };
 }

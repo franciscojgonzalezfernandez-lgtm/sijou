@@ -116,6 +116,8 @@ jobs:
       # observability test routes exist. Build and server read the same values.
       SENTRY_DSN: http://public@127.0.0.1:3199/1
       OBSERVABILITY_TEST: "on"
+      # F-014, F-061: lets the E2E tests run the daily stock pass on this throwaway database.
+      CRON_SECRET: ci-placeholder-not-a-secret-000000000000
       # F-032: the Stripe sandbox. Forks have no secrets: the payment tests skip themselves and
       # «Pagar» stays off. The webhook secret here only switches the button on (F-033 uses it).
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}

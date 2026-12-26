@@ -76,6 +76,8 @@ Se hacen desde la ficha del pedido en el panel, sección «Reembolsos»: líneas
 
 Un reembolso hecho directamente en el panel de Stripe llega por el evento `charge.refunded` y se apunta en el pedido, sin líneas. **Paso manual:** hay que añadir `charge.refunded` al destino de eventos, en el *sandbox* y en producción (Developers → Webhooks → el destino → «Eventos que se envían»). La clave restringida necesita permiso de escritura en *Refunds* y de lectura en *Checkout Sessions*, *PaymentIntents* y *Charges*.
 
+**Reserva vencida que cancela el cliente (F-061).** Desde el enlace de su email o desde su cuenta, el cliente cancela y la línea se reembolsa entera en el momento, con las mismas reglas: el dinero a su medio de pago y el saldo a su saldo. Si era lo último que quedaba del pedido, también se devuelven el envío y el packaging. Si Stripe lo rechaza, no se guarda nada, la reserva sigue esperando y llega una alerta (`reservation-cancel`) a Sentry.
+
 Si al crear un pedido Stripe no pudo devolver las líneas sin stock (F-033), el pedido queda con «Reembolso pendiente» y la sección «Reembolsos» ofrece «Repetir el reembolso», con la misma clave: nunca se devuelve dos veces.
 
 ## Webhook

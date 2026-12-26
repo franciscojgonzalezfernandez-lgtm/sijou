@@ -8,6 +8,7 @@ import { sql } from "@payloadcms/db-postgres";
 import { getPayload, type Payload } from "payload";
 
 import { contentLocales } from "../src/domain/products/readiness";
+import { addMovement } from "../src/lib/credit";
 import { recordHistory } from "../src/lib/order-management";
 import { sell } from "../src/lib/packs";
 import { lotsOf, receiveLot } from "../src/lib/stock";
@@ -15,6 +16,8 @@ import config from "../src/payload.config";
 import {
   SEED_EDIT_ORDER_NUMBER,
   SEED_EXCHANGE_ORDER_NUMBER,
+  SEED_LATE_ORDER_NUMBER,
+  SEED_LATE_TOKEN,
   SEED_PAYMENT_AMOUNT,
   SEED_PAYMENT_ORDER_NUMBER,
   SEED_PAYMENT_TOKEN,
@@ -22,6 +25,9 @@ import {
   SEED_ORDER_TOKEN,
   SEED_CUSTOMER_EMAIL,
   SEED_SKU,
+  LATE_DAY,
+  type lateSample,
+  lateSamples,
   seedBlog,
   seedLegal,
   seedPages,
@@ -64,6 +70,8 @@ await seedExchangeOrder(payload);
 await seedEditOrder(payload);
 await seedPaymentOrder(payload);
 await seedReservationOrders(payload);
+await seedLateOrders(payload);
+await seedAlertEmail(payload);
 await seedContentPages(payload);
 await seedBlogPosts(payload);
 await seedLegalPages(payload);
@@ -811,4 +819,114 @@ async function seedReservationOrders(payload: Payload) {
     });
   }
   payload.logger.info("Seed: reservations for the panel ready");
+}
+
+/** F-061: the overdue reservations of `SEED_LATE_ORDER_NUMBER` and `lateSamples`. */
+async function seedLateOrders(payload: Payload) {
+  const db = payload.db.drizzle;
+  const variantOf = async ({ slug, sku, name }: ReturnType<typeof lateSample>) => {
+    const { rows } = await db.execute<{ id: number }>(
+      sql`SELECT id FROM variants WHERE sku = ${sku}`,
+    );
+    if (rows[0]) return Number(rows[0].id);
+    const product = await payload.create({
+      collection: "products",
+      locale: "es",
+      data: { name, slug, status: "draft", restockType: "replenishable" },
+    });
+    const created = await payload.create({
+      collection: "variants",
+      data: { product: product.id, sku, price: 10, active: true },
+    });
+    return created.id;
+  };
+
+  const account = lateSamples[0]!;
+  await seedLateOrder(payload, {
+    ...account,
+    email: SEED_CUSTOMER_EMAIL,
+    number: SEED_LATE_ORDER_NUMBER,
+    variant: await variantOf(account),
+  });
+  await db.execute(sql`
+    INSERT INTO reservation_choices (order_id, line_id, until, token, request_id)
+    SELECT _parent_id, id, ${LATE_DAY}::date, ${SEED_LATE_TOKEN}, gen_random_uuid()
+    FROM orders_lines WHERE id = ${`seed-reservation-${SEED_LATE_ORDER_NUMBER}`}`);
+
+  for (const sample of lateSamples.slice(1)) {
+    const variant = await variantOf(sample);
+    for (const email of [sample.cancel, sample.wait]) {
+      await seedLateOrder(payload, { ...sample, email, variant });
+    }
+  }
+  payload.logger.info("Seed: overdue reservations ready");
+}
+
+/**
+ * One order still reserved past its date, with nobody asked yet: the one of an earlier run goes
+ * back to that, or a new one is made when it was refunded.
+ */
+async function seedLateOrder(
+  payload: Payload,
+  sample: { email: string; number?: string; name: string; sku: string; variant: number },
+) {
+  const { email, name, sku, variant } = sample;
+  const until = `${LATE_DAY}T12:00:00.000Z`;
+  const placed = new Date("2026-01-09T10:00:00.000Z");
+  const [price, shipping] = [1000, 790];
+  const total = price + shipping;
+  await payload.db.drizzle.transaction(async (tx) => {
+    const { rows: waiting } = await tx.execute<{ id: number }>(sql`
+      SELECT id FROM orders
+      WHERE email = ${email} AND status = 'reserved' AND kind = 'reservation'
+        AND EXISTS (SELECT 1 FROM orders_lines WHERE _parent_id = orders.id AND variant_id = ${variant})`);
+    if (waiting[0]) {
+      const id = Number(waiting[0].id);
+      await tx.execute(sql`DELETE FROM reservation_choices WHERE order_id = ${id}`);
+      await tx.execute(sql`
+        DELETE FROM emails WHERE order_id = ${id}
+          AND template IN ('reservation-overdue', 'reservation-new-date')`);
+      await tx.execute(
+        sql`UPDATE orders_lines SET reserved_until = ${until} WHERE _parent_id = ${id}`,
+      );
+      return;
+    }
+    const { rows: last } = await tx.execute<{ number: string | null }>(
+      sql`SELECT max(number) AS number FROM orders WHERE number LIKE 'SJ-0000-1%'`,
+    );
+    const number = sample.number ?? `SJ-0000-${Number(last[0]?.number?.slice(-6) ?? 100_000) + 1}`;
+    const { rows } = await tx.execute<{ id: number }>(sql`
+      INSERT INTO orders
+        (number, status, kind, email, locale, subtotal, discount, packaging_amount, shipping,
+         total, credit, refunded, refund_status, currency, shipping_name, address_line1,
+         postal_code, city, country, stripe_session_id, access_token, updated_at, created_at)
+      VALUES (${number}, 'reserved', 'reservation', ${email}, 'en', ${price}, 0, 0, ${shipping},
+        ${total}, ${total}, 0, 'none', 'CHF', 'Sample Customer', 'Musterstrasse 5', '8000',
+        'Zürich', 'CH', ${`cs_test_seed_${number}`},
+        ${`sample-reservation-token-for-test-data-${number}`}, ${placed.toISOString()},
+        ${placed.toISOString()})
+      RETURNING id`);
+    const id = Number(rows[0]!.id);
+    await tx.execute(sql`
+      INSERT INTO orders_lines
+        (_order, _parent_id, id, name, sku, kind, quantity, unit_price, original_price, status,
+         refunded_amount, variant_id, reserved_until)
+      VALUES (1, ${id}, ${`seed-reservation-${number}`}, ${name}, ${sku}, 'product', 1, ${price},
+         ${price}, 'reserved', 0, ${variant}, ${until})`);
+    // What the order was paid with, so that the refund finds it.
+    const credit = { email, author: "Seed", at: placed };
+    await addMovement(tx, { ...credit, amount: total, reason: "manual", comment: "Test data" });
+    await addMovement(tx, { ...credit, amount: -total, reason: "purchase", orderId: id });
+    await recordHistory(tx, id, null, "reserved", null, placed);
+  });
+}
+
+/** F-014: someone to write the shop's own emails to (the daily digest), unless there is already. */
+async function seedAlertEmail(payload: Payload) {
+  const settings = await payload.findGlobal({ slug: "settings", depth: 0 });
+  if (settings.contactEmail || (settings.alertEmails ?? []).length > 0) return;
+  await payload.updateGlobal({
+    slug: "settings",
+    data: { alertEmails: [{ email: "sample-shop@example.com" }] },
+  });
 }

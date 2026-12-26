@@ -70,17 +70,15 @@ export function reservationReady(
 
 export type ReservationDue = "onTime" | "atRisk" | "overdue";
 
-/** F-062 D-5: days before the latest date a reservation counts as at risk (F-061 CA-1). */
-export const RESERVATION_WARNING_DAYS = 7;
-
 /**
  * F-062 CA-4, F-061 D-1: overdue from the day after its latest day; at risk while `days` days or
- * fewer are left, the day itself included. Zurich days, `YYYY-MM-DD`.
+ * fewer are left (`reservationWarningDays` in Configuración), the day itself included. Zurich
+ * days, `YYYY-MM-DD`.
  */
 export function reservationDue(
   reservedUntil: string | null,
   today: string,
-  days: number = RESERVATION_WARNING_DAYS,
+  days = 0,
 ): ReservationDue {
   if (reservedUntil === null) return "onTime";
   if (reservedUntil < today) return "overdue";

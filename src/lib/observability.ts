@@ -10,7 +10,7 @@ import { scrubString } from "@/domain/observability/scrub";
  */
 
 /** CA-3 alerts: a Sentry alert rule emails every event tagged `alert` (D-3). */
-export type AlertKind = "stripe-webhook" | "email-failed";
+export type AlertKind = "stripe-webhook" | "email-failed" | "reservation-cancel";
 
 /** Waits for the event to leave before the function ends; never throws (spec: edge cases). */
 function flushInBackground() {

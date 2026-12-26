@@ -3,6 +3,7 @@ import type { AdminViewServerProps } from "payload";
 
 import { type DemandSort, demandSort } from "@/domain/orders/reservations";
 import { reservationDemand } from "@/lib/reservation-panel";
+import { getSettings } from "@/lib/settings";
 
 import {
   DueBadge,
@@ -25,7 +26,11 @@ const SORTS: Record<DemandSort, string> = {
 export async function ReservationsView(props: AdminViewServerProps) {
   requireAdmin(props, RESERVATIONS_PATH);
   const sort = demandSort(props.searchParams?.orden);
-  const rows = await reservationDemand(props.initPageResult.req.payload, sort);
+  const rows = await reservationDemand(
+    props.initPageResult.req.payload,
+    sort,
+    (await getSettings()).reservationWarningDays,
+  );
   return (
     <ReservationsLayout view={props} title="Reservas">
       {rows.length === 0 ? (

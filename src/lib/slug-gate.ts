@@ -116,6 +116,17 @@ export function paymentLinkExists(token: string): Promise<boolean> {
   });
 }
 
+/** F-061 D-4: the same for the choice of an overdue reservation. */
+export function reservationLinkExists(token: string): Promise<boolean> {
+  return remembered(`reservation-link?${token}`, true, async () => {
+    const { rowCount } = await db().query(
+      "SELECT 1 FROM reservation_choices WHERE token = $1 LIMIT 1",
+      [token],
+    );
+    return (rowCount ?? 0) > 0;
+  });
+}
+
 /** F-050: true when `slug` is a published page's slug now in `locale`. */
 export function pageExists(locale: Locale, slug: string): Promise<boolean> {
   return remembered(`page?${locale}/${slug}`, true, async () => {

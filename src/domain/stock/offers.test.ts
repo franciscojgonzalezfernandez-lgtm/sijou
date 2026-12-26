@@ -135,15 +135,19 @@ describe("F-014 CA-6 low stock once", () => {
 });
 
 describe("F-014 CA-5 digest", () => {
-  const empty = { day: TODAY, offered: [], expiring: [], lowStock: [] };
+  const empty = { day: TODAY, offered: [], expiring: [], lowStock: [], atRisk: [], overdue: [] };
   const item = { product: "Crema", sku: "C-50", lot: "L1", units: 2, expiresAt: TODAY };
 
-  it("is empty only when the three lists are", () => {
+  it("is empty only when every list is", () => {
     expect(digestIsEmpty(empty)).toBe(true);
     expect(digestIsEmpty({ ...empty, offered: [item] })).toBe(false);
     expect(digestIsEmpty({ ...empty, expiring: [item] })).toBe(false);
     expect(
       digestIsEmpty({ ...empty, lowStock: [{ product: "Crema", sku: "C-50", units: 1 }] }),
     ).toBe(false);
+    // F-061 CA-1, CA-2.
+    const line = { number: "SJ-2027-000001", product: "Crema", units: 1, until: TODAY };
+    expect(digestIsEmpty({ ...empty, atRisk: [line] })).toBe(false);
+    expect(digestIsEmpty({ ...empty, overdue: [line] })).toBe(false);
   });
 });

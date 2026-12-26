@@ -1292,4 +1292,33 @@ $sj-entities: (
       overflow-wrap: anywhere;
     }
   }
+
+  /* F-061: the new latest date. */
+  &__date {
+    margin: var(--base) 0;
+    padding: var(--base);
+    border: 1px solid var(--theme-elevation-200);
+    border-radius: var(--style-radius-m);
+
+    label {
+      font-weight: 600;
+    }
+
+    input {
+      min-height: 44px;
+      padding-inline: 0.5rem;
+      border: 1px solid var(--theme-elevation-400);
+      border-radius: var(--style-radius-s);
+      background: var(--theme-input-bg);
+      color: var(--theme-text);
+      font: inherit;
+    }
+  }
+
+  &__date-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(var(--base) / 2);
+  }
 }

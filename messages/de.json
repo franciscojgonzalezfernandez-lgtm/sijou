@@ -617,7 +617,17 @@
     "orderReservation": "Das ist eine Reservierung: Wir senden sie, sobald die Ware da ist, und melden uns per E-Mail.",
     "orderReservedUntil": "spätestens am {date}",
     "orderReserve": "{name} kann reserviert werden.",
-    "orderReserveLink": "{name} reservieren"
+    "orderReserveLink": "{name} reservieren",
+    "reservationOverdueSubject": "Deine Reservierung {number} verzögert sich: du entscheidest",
+    "reservationOverdueHeading": "Deine Reservierung verzögert sich",
+    "reservationOverdueIntro": "Wir hatten dir gesagt, dass deine Reservierung {number} spätestens am {date} verschickt wird, und die Ware ist noch nicht da. Das tut uns leid.",
+    "reservationOverdueChoose": "Du kannst weiter warten und behältst deinen Platz auf der Liste, oder du stornierst und bekommst zurück, was du bezahlt hast.",
+    "reservationOverdueWait": "Weiter warten",
+    "reservationOverdueCancel": "Stornieren und Bezahltes zurückbekommen",
+    "reservationOverdueNothing": "Auf der nächsten Seite bestätigst du deine Wahl. Wenn du nichts tust, wartet deine Reservierung weiter.",
+    "reservationNewDateSubject": "Neues Datum für deine Reservierung {number}",
+    "reservationNewDateHeading": "Deine Reservierung hat ein neues Datum",
+    "reservationNewDateIntro": "Danke fürs Warten. Wir verschicken deine Reservierung {number} spätestens am {date}. Du behältst deinen Platz auf der Liste."
   },
   "PackingSlip": {
     "title": "Lieferschein",
@@ -669,7 +679,12 @@
     "statusReservedText": "Wir warten auf die Ware für deine Reservierung. Wir melden uns, sobald wir sie vorbereiten.",
     "lineReserved": "Wartet auf Ware",
     "reservedUntil": "Spätestens am {date}.",
-    "queuePosition": "Platz {position} in der Reservierungsliste."
+    "queuePosition": "Platz {position} in der Reservierungsliste.",
+    "reservationLate": "Das späteste Datum deiner Reservierung ist vorbei und die Ware ist noch nicht da. Was möchtest du?",
+    "reservationWaiting": "Du wartest weiter. Wir schreiben dir, sobald wir ein neues Datum haben.",
+    "reservationWait": "Weiter warten",
+    "reservationCancel": "Stornieren und Bezahltes zurückbekommen",
+    "reservationFor": "{action}: {name}"
   },
   "Pages": {
     "letters": "Buchstabenindex",
@@ -741,6 +756,30 @@
     "failed": "Die Zahlung konnte nicht geladen werden. Lade die Seite neu und versuche es noch einmal.",
     "needsJavaScript": "Für die Zahlung braucht es JavaScript. Aktiviere es in deinem Browser, um zu bezahlen.",
     "unavailable": "Die Zahlung kann gerade nicht gestartet werden. Bitte versuche es in ein paar Minuten noch einmal.",
+    "keepShopping": "Weiter einkaufen"
+  },
+  "ReservationChoice": {
+    "metaTitle": "Deine Reservierung",
+    "title": "Deine Reservierung verzögert sich",
+    "line": "{units} × {name}, aus der Bestellung {number}",
+    "intro": "Wir hatten dir gesagt, dass sie spätestens am {date} verschickt wird, und die Ware ist noch nicht da. Das tut uns leid.",
+    "question": "Was möchtest du?",
+    "wait": "Weiter warten",
+    "waitHint": "Du behältst deinen Platz auf der Liste. Wir schreiben dir, sobald wir ein neues Datum haben.",
+    "cancel": "Reservierung stornieren",
+    "cancelHint": "Du bekommst alles zurück, was du dafür bezahlt hast, und zwar so, wie du bezahlt hast: Geld auf dein Zahlungsmittel, Guthaben auf dein Guthaben.",
+    "confirm": "Bestätigen",
+    "confirmCancel": "Reservierung stornieren",
+    "waiting": "Du wartest weiter. Du behältst deinen Platz auf der Liste und wir schreiben dir, sobald wir ein neues Datum haben.",
+    "waitingAccount": "Wenn du es dir anders überlegst, kannst du in deinem Konto stornieren.",
+    "waitingCancel": "Wenn du es dir anders überlegt hast, kannst du noch stornieren.",
+    "cancelled": "Diese Reservierung ist storniert und der Betrag erstattet. Die Einzelheiten haben wir dir per E-Mail geschickt.",
+    "served": "Die Ware für deine Reservierung ist da, es gibt also nichts mehr zu wählen. Wir bereiten sie vor oder sie ist schon unterwegs.",
+    "newDate": "Deine Reservierung hat ein neues Datum: Wir verschicken sie spätestens am {date}. Du musst nichts tun.",
+    "failed": "Wir konnten die Reservierung nicht stornieren. Sie ist wie vorher und der Shop weiss Bescheid. Bitte versuche es später noch einmal.",
+    "limited": "Zu viele Versuche. Warte ein paar Minuten und versuche es noch einmal.",
+    "choose": "Wähle eine der beiden Möglichkeiten.",
+    "account": "Zu meinem Konto",
     "keepShopping": "Weiter einkaufen"
   }
 }

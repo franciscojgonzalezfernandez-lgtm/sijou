@@ -16,6 +16,6 @@
 - [x] CA-3 lista de deseos (fase 2a: tabla, corazón en ficha y listados, sección en «Mi cuenta», exportación y borrado)
 
 ## Cuando existan
-- [ ] CA-6 reservas y avisos (F-060, F-063)
+- [x] CA-6 reservas y avisos (F-060, F-063; opciones de una reserva vencida con F-061)
 - [x] CA-12 pagos pendientes (hecho en F-042 fase 2, plan D-15)
 - [x] CA-13 saldo a favor (hecho en F-045, «Mi cuenta» muestra el saldo y sus movimientos)

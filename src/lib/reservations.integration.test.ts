@@ -347,7 +347,7 @@ describe("F-060 D-11: refunding a reservation", () => {
 
 describe("F-062: the reservations panel", () => {
   const rowOf = async (variantId: number) =>
-    (await reservationDemand(payload, "reservas", "2027-03-28")).find(
+    (await reservationDemand(payload, "reservas", 7, "2027-03-28")).find(
       (row) => row.variantId === variantId,
     );
 
@@ -393,7 +393,7 @@ describe("F-062: the reservations panel", () => {
     const first = await reserve(1, [{ variant: soap, quantity: 1 }]);
     // Same moment as the first: the lower id goes before.
     const second = await reserve(1, [{ variant: soap, quantity: 1 }]);
-    const shown = await reservationQueue(payload, soap, "2027-03-28");
+    const shown = await reservationQueue(payload, soap, 7, "2027-03-28");
     expect(shown!.queue.map((entry) => entry.orderId)).toEqual([first.id, second.id, third.id]);
     expect(shown!.queue[0]).toMatchObject({
       customer: "Ana Muster",
@@ -411,7 +411,7 @@ describe("F-062: the reservations panel", () => {
       }
     }
     expect(served).toEqual(shown!.queue.map((entry) => entry.orderId));
-    expect((await reservationQueue(payload, soap))!.queue).toEqual([]);
+    expect((await reservationQueue(payload, soap, 7))!.queue).toEqual([]);
   });
 
   it("F-063 CA-8: counts the open notices, also without reservations", async () => {
@@ -429,12 +429,12 @@ describe("F-062: the reservations panel", () => {
       due: "onTime",
       notices: 1,
     });
-    expect(await reservationQueue(payload, soap)).toMatchObject({ notices: 1, queue: [] });
+    expect(await reservationQueue(payload, soap, 7)).toMatchObject({ notices: 1, queue: [] });
     await payload.db.drizzle.execute(sql`DELETE FROM auth_user WHERE id = ${user}`);
   });
 
   it("no queue for a variant that does not exist", async () => {
-    expect(await reservationQueue(payload, 2_147_483_647)).toBeNull();
-    expect(await reservationQueue(payload, 99_999_999_999)).toBeNull();
+    expect(await reservationQueue(payload, 2_147_483_647, 7)).toBeNull();
+    expect(await reservationQueue(payload, 99_999_999_999, 7)).toBeNull();
   });
 });
