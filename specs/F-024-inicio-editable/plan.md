@@ -65,7 +65,7 @@ Al renderizar, el enlace se resuelve **en el idioma de la página** con los slug
 - Los hooks `afterChange` de los dos globals revalidan su etiqueta. La auditoría de F-018 (`auditGlobalHooks`) registra los cambios de ambos.
 
 ## Rutas, acciones y contratos
-- **`/[locale]`** (portada): pinta los bloques publicados en orden, o el hero de F-027 si no hay ninguno. El `<h1>` es el título de la primera diapositiva; en un banner sin título, un `<h1>` solo para lectores de pantalla con el nombre de la tienda.
+- **`/[locale]`** (portada): pinta los bloques publicados en orden, o el hero de F-027 si no hay ninguno. El `<h1>` es el título de la primera diapositiva; en un banner sin título, un `<h1>` solo para lectores de pantalla con el nombre de la tienda. *(Cambio en F-071: con varias diapositivas también, porque al girar el banner la página se quedaba sin `<h1>`.)*
 - **Vista previa (CA-4):** `GET /api/home-preview?locale=es`, en `src/app/(payload)/api/home-preview/route.ts`.
   - Comprueba la sesión del panel con `payload.auth`. Sin sesión, responde 401.
   - Con sesión, activa `draftMode()` y redirige a `/{locale}`, que entonces lee el borrador sin caché.

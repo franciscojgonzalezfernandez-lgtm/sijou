@@ -145,17 +145,21 @@ test.describe("F-024 home page", () => {
         await saveHome(request, (l) => [{ blockType: "hero", slides: slides(l) }], true);
         await expect(async () => {
           await visit(page, "/en");
-          await expect(h1(page)).toHaveText(`Slide 1 en ${tag}`);
+          await expect(page.getByRole("main")).toContainText(`Slide 1 en ${tag}`);
         }).toPass(PROPAGATION);
 
         const banner = page.getByRole("region", { name: "What's new" });
         await expect(banner).toHaveAttribute("aria-roledescription", "carousel");
-        await expect(banner.getByRole("group", { name: "1 of 3" })).toBeAttached();
+        // It may have turned already.
+        const firstSlide = banner.getByRole("group", { name: "1 of 3", includeHidden: true });
+        await expect(firstSlide).toBeAttached();
 
         await test.step("it turns by itself, and the pause button stops it", async () => {
           await page.mouse.move(0, 0);
           await expect(carousel(page)).toHaveAttribute("data-carousel-state", "playing");
           await expect(carousel(page)).toHaveAttribute("data-slide", "1", { timeout: 12_000 });
+          // F-071: the page keeps its title when the first slide goes away.
+          await expect(h1(page)).toHaveText("Sijôu, botanical cosmetics");
           await banner.getByRole("button", { name: "Pause the banner" }).click();
           await expect(banner.getByRole("button", { name: "Play the banner" })).toBeVisible();
           await page.mouse.move(0, 0);
