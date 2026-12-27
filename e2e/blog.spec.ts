@@ -97,6 +97,8 @@ test.describe("F-051 blog: scheduling", () => {
     page,
     request,
   }, info) => {
+    // It waits 20 seconds for the article: the default 30 leave no room on a slow runner.
+    test.setTimeout(90_000);
     useToken(await adminSession(page));
     const tag = `${info.project.name.replace(/[^a-z]/g, "")}${Date.now()}`;
     const name = (locale: Locale) => `Programado ${tag} ${locale}`;
