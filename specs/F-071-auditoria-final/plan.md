@@ -29,7 +29,7 @@ La auditoría se parte en dos: lo que se comprueba solo, que se puede hacer ya y
 ## Decisiones
 - **D-1. Plantillas que faltan en producción (CA-1).** La revisión de producción audita hoy inicio, listados fijos, contacto, búsqueda, cuenta, carrito y el catálogo de demostración. Faltan **blog, artículo, página de contenido, búsqueda con resultados y 404**, que solo se auditan en CI con datos de prueba. Se añaden leyendo del sitemap de producción el primer artículo y la primera página de cada idioma, sin direcciones escritas a mano. La 404 responde con error a propósito y Lighthouse la rechaza: se cubre con axe en los 3 idiomas. *(Al implementar se descartó medir su peso aparte: usa la misma estructura que el resto de páginas.)*
 - **D-2. El informe se genera, no se escribe.** Un script convierte los resultados de Lighthouse CI en la tabla del informe y en el resumen de la ejecución de GitHub.
-- **D-3. Firefox y Safari de escritorio, solo la tienda (CA-4).** Se ejecutan los recorridos públicos una vez por semana y a mano antes del lanzamiento, no en cada PR, para no alargarlo. *(Al implementar: el Firefox modificado de Playwright cierra la pestaña siempre que la animación de estación está activa, 12 de 12 veces, y nunca con movimiento reducido. Sus recorridos se ejecutan sin movimiento, y `scripts/release-firefox.ts` comprueba la animación en el Firefox oficial, donde no ocurre. El pago con tarjeta no se prueba en Safari: el formulario de Stripe no carga en WebKit para Linux.)*
+- **D-3. Firefox y Safari de escritorio, solo la tienda (CA-4).** Se ejecutan los recorridos públicos una vez por semana y a mano antes del lanzamiento, no en cada PR, para no alargarlo. *(Al implementar: el Firefox modificado que trae Playwright cierra las pestañas de la tienda, con y sin animación y con cualquier ajuste gráfico probado; el oficial, no. Por eso Firefox no usa los recorridos de Playwright: `scripts/release-firefox.ts` abre en el Firefox oficial cada tipo de página con la animación encendida y recorre menú, buscador, ficha, carrito, contacto e idioma. El pago con tarjeta no se prueba solo ni en Firefox ni en Safari de escritorio, donde el formulario de Stripe no carga con WebKit para Linux: va en la fase de personas.)*
 - **D-4. Dependencias.** `pnpm audit --prod` del 27-12-2026: 0 críticas, 0 altas y 3 moderadas (`esbuild`, por `drizzle-kit`, y dos de `glob`, por Sentry), las tres en herramientas de compilación o migración. Se repite en el commit de lanzamiento.
 
 ## Decidido por el responsable (27-12-2026)
@@ -41,7 +41,7 @@ La auditoría se parte en dos: lo que se comprueba solo, que se puede hacer ya y
 - [x] **II. Accesibilidad:** guion manual y axe en dos navegadores más.
 - [x] **V. Pruebas:** el script de la tabla y la validación de datos estructurados llevan unitarias.
 - [x] **VI. Seguridad:** el informe es público: sin datos personales, claves ni direcciones internas.
-- [x] **VII. Simplicidad:** sin dependencias nuevas; Playwright ya incluye Firefox.
+- [x] **VII. Simplicidad:** sin dependencias nuevas; las máquinas de GitHub ya traen Firefox.
 
 ## Riesgos
 | Riesgo | Mitigación |

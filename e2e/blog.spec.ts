@@ -103,6 +103,9 @@ test.describe("F-051 blog: scheduling", () => {
     const at = new Date(Date.now() + 20_000);
     await schedule(request, name, at);
 
+    // Seconds before the article is due, the blog still answers (`visit` fails on a 500).
+    await visit(page, "/es/blog");
+    await expect(page.getByRole("link", { name: name("es") })).toHaveCount(0);
     await expectNotFound(page, `/es/blog/${slugOf(name("es"))}`);
     await page.waitForFunction((due) => Date.now() > due, at.getTime(), { timeout: 30_000 });
     await expectInStore(page, `/es/blog/${slugOf(name("es"))}`, async () => {

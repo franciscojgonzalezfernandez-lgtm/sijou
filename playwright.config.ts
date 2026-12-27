@@ -37,36 +37,11 @@ export default defineConfig({
     { name: "mobile-chrome", use: { ...devices["Pixel 7"] } },
     { name: "mobile-safari", use: { ...devices["iPhone 14"] } },
     { name: "desktop-chrome", use: { ...devices["Desktop Chrome"] } },
-    // F-071 D-3: the weekly run of the shop on the other desktop engines (browsers.yml), off by
-    // default so neither a pull request nor a local run pays for it.
+    // F-071 D-3: the weekly run of the shop on desktop Safari's engine (browsers.yml), off by
+    // default so neither a pull request nor a local run pays for it. Firefox is not here: the tabs
+    // of Playwright's own build crash in the shop. scripts/release-firefox.ts drives the real one.
     ...(process.env.E2E_BROWSERS === "extra"
-      ? [
-          {
-            // Every tab of Playwright's Firefox 159 dies (signal 11) with the seasonal animation on
-            // and none without it, so here the shop runs without motion, and the tests about motion
-            // stay in the other browsers. scripts/release-firefox.ts checks the animation in the
-            // released Firefox.
-            name: "desktop-firefox",
-            use: {
-              ...devices["Desktop Firefox"],
-              contextOptions: {
-                reducedMotion: process.env.CRASH_MOTION
-                  ? ("no-preference" as const)
-                  : ("reduce" as const),
-              },
-              // TEMPORARY, for the crash experiment.
-              launchOptions: {
-                firefoxUserPrefs: JSON.parse(process.env.CRASH_PREFS ?? "{}") as Record<
-                  string,
-                  boolean
-                >,
-              },
-            },
-            testIgnore: /(breeze|season)\.spec\.ts/,
-            grepInvert: /the banner rotates/,
-          },
-          { name: "desktop-safari", use: { ...devices["Desktop Safari"] } },
-        ]
+      ? [{ name: "desktop-safari", use: { ...devices["Desktop Safari"] } }]
       : []),
   ],
   // Without BASE_URL we serve a production build locally (F-001 temporary deviation until F-002).

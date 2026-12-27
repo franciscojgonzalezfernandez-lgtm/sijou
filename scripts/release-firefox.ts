@@ -1,10 +1,11 @@
 /**
  * F-071 CA-4: the shop in the Firefox customers have, with the seasonal animation on. Playwright
- * drives its own build of Firefox, whose tabs crash on that animation (plan D-3), so its E2E tests
- * run without motion; this makes sure the released browser copes with it.
+ * drives its own build of Firefox, whose tabs crash in the shop (plan D-3), so this speaks to the
+ * released browser through geckodriver.
  *
- * Opens each page several times through geckodriver, checks that the animation runs and the tab
- * survives it, and follows a link. Needs `firefox` and `geckodriver` in PATH and the shop running.
+ * Opens each kind of page several times, checks that the animation runs and the tab survives it,
+ * and then shops: menu, search, product, cart, contact form and language. Needs `firefox` and
+ * `geckodriver` in PATH, and the shop running with the demo data (`pnpm demo`).
  *
  *   BASE_URL=http://localhost:3100 tsx scripts/release-firefox.ts
  */
@@ -81,12 +82,63 @@ async function main() {
       console.log(`${path}: ${ROUNDS} times, animation running`);
     }
 
-    await webdriver("POST", `${session}/url`, { url: `${BASE}/de` });
-    await sleep(1500);
-    await run("document.querySelector('nav a[href=\"/de/produkte\"]').click()");
-    await sleep(2500);
-    const path = await run<string>("return location.pathname");
-    if (path !== "/de/produkte") throw new Error(`the menu link led to ${path}`);
+    const open = (path: string) => webdriver("POST", `${session}/url`, { url: BASE + path });
+    const until = async (what: string, script: string) => {
+      for (let i = 0; i < 40; i += 1) {
+        // While the browser changes page, a script has nowhere to run.
+        if (await run<boolean>(`return Boolean(${script})`).catch(() => false)) return;
+        await sleep(250);
+      }
+      throw new Error(
+        `${what}: not after 10 seconds, at ${await run<string>("return location.href")}`,
+      );
+    };
+    /** The first visible element, scrolled to and used as a person would (click, keys). */
+    const find = async (css: string, text = "") => {
+      const script = `return [...document.querySelectorAll(${JSON.stringify(css)})].find((e) =>
+        e.checkVisibility() && e.textContent.includes(${JSON.stringify(text)}))`;
+      await until(`${css} ${text}`, `(() => { ${script} })()`);
+      return `${session}/element/${Object.values(await run<Record<string, string>>(script))[0]}`;
+    };
+    const click = async (css: string, text?: string) =>
+      webdriver("POST", `${await find(css, text)}/click`, {});
+    const type = async (css: string, text: string) => {
+      const element = await find(css);
+      await webdriver("POST", `${element}/clear`, {});
+      await webdriver("POST", `${element}/value`, { text });
+    };
+
+    await open("/de");
+    await click('nav a[href="/de/produkte"]');
+    await until("the menu link", "location.pathname === '/de/produkte'");
+    console.log("menu: done");
+
+    await open("/en/search");
+    await type("main input[type=search]", "lavender\uE007");
+    await until("the search", "location.search.includes('lavender')");
+    await click('main a[href="/en/products/demo-lavender-cream"]');
+    await until("the result", "location.pathname === '/en/products/demo-lavender-cream'");
+    console.log("search: done");
+
+    await type("main input[type=number]", "2");
+    await click("main button", "Add to cart");
+    await until(
+      "the count",
+      "document.querySelector('header a[href=\"/en/cart\"]').textContent.includes('2')",
+    );
+    await open("/en/cart");
+    await until("the line", "document.querySelector('main a[href^=\"/en/products/\"]')");
+    console.log("cart: done");
+
+    await open("/en/contact");
+    await sleep(4000); // The form takes anything faster for a bot.
+    await click("main button", "Send message");
+    await until("the errors", "document.activeElement?.getAttribute('aria-invalid') === 'true'");
+    console.log("contact form: done");
+
+    await click('footer a[href="/es/contacto"]');
+    await until("the language", "document.documentElement.lang === 'es'");
+    console.log("language: done");
     console.log(`Firefox ${created.capabilities.browserVersion}: no crashes`);
   } finally {
     if (session) await webdriver("DELETE", session).catch(() => {});

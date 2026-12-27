@@ -7,7 +7,7 @@ Estado de cada criterio de la [spec](../specs/F-071-auditoria-final/spec.md). La
 | CA-1 | Lighthouse en todas las plantillas y en los 3 idiomas | ✅ 27-12-2026, ver abajo. Se repite sobre la versión de lanzamiento |
 | CA-2 | Speed Insights sin páginas en rojo | ⬜ Necesita visitas reales |
 | CA-3 | Recorrido con VoiceOver y NVDA | ⬜ [Guion listo](./screen-reader-script.md) |
-| CA-4 | Navegadores | 🔨 Automático en Chrome y Safari de móvil, y en Chrome, Firefox y Safari (motor WebKit) de escritorio. Faltan los dispositivos reales, Edge y pagar con tarjeta en un Safari real |
+| CA-4 | Navegadores | 🔨 Automático en Chrome y Safari de móvil, y en Chrome, Firefox y Safari (motor WebKit) de escritorio. Faltan los dispositivos reales, Edge y pagar con tarjeta en Firefox y en un Safari real |
 | CA-5 | Compra real con tarjeta y TWINT, y reembolso | ⬜ Necesita Stripe en modo real |
 | CA-6 | Todas las pruebas sobre la versión de lanzamiento | ⬜ |
 | CA-7 | Datos estructurados | 🔨 Comprobados en cada PR. Faltan Rich Results Test y Search Console, con el dominio |
@@ -41,4 +41,5 @@ Producción, móvil, mediana de 3 ejecuciones, 14 páginas en cada idioma: porta
 |---|---|---|---|
 | 27-12-2026 | Revisión de textos | El alemán mezclaba «Sie» y «du»; la guía de marca pide «du» | Corregido, con una prueba que lo vigila |
 | 27-12-2026 | Lighthouse | La revisión de producción estaba siempre en rojo por el límite de JavaScript | Límite en 240 kB (ADR-14) |
-| 27-12-2026 | Pruebas en Firefox | El Firefox de las pruebas se cierra con la animación de estación; el oficial (159 y 162), no | Vigilado cada semana en el Firefox oficial |
+| 27-12-2026 | Pruebas en Firefox | El Firefox modificado de las pruebas se cierra en la tienda; el oficial (159 y 162), no | Cada semana se recorre la tienda en el Firefox oficial |
+| 27-12-2026 | Blog | Error 500 si la página se renovaba en los últimos 30 segundos antes de un artículo programado. Podía afectar también a portada, páginas y artículos con cambios programados | Corregido, con prueba |

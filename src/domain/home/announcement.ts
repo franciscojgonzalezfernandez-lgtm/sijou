@@ -88,9 +88,16 @@ export function announcementProblems(bar: AnnouncementInput): string[] {
 export const MIN_CACHE_EXPIRE_SECONDS = 300;
 
 /**
+ * Next also leaves an entry that goes stale within 30 seconds out of the prerendered page, and a
+ * page that needs it outside a Suspense boundary answers 500 (F-071). Never go stale sooner.
+ */
+export const MIN_CACHE_STALE_SECONDS = 30;
+
+/**
  * Cache life for data that changes at a known time `seconds` away (CA-3). Further than 5 minutes,
  * the entry expires exactly then. Closer, it goes stale then and expires 5 minutes after it was
- * made, so the change shows at most 5 minutes late.
+ * made, so the change shows at most 5 minutes late. In the last 30 seconds, a browser that already
+ * has the page may keep it until 30 seconds after it was made.
  */
 export function timedCacheLife(seconds: number): {
   stale: number;
@@ -98,7 +105,7 @@ export function timedCacheLife(seconds: number): {
   expire: number;
 } {
   return {
-    stale: seconds,
+    stale: Math.max(seconds, MIN_CACHE_STALE_SECONDS),
     revalidate: seconds,
     expire: Math.max(seconds + 1, MIN_CACHE_EXPIRE_SECONDS),
   };
