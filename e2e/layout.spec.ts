@@ -230,7 +230,7 @@ test.describe("F-020 error pages", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Seite nicht gefunden");
     await expect(page.getByRole("main").getByRole("link", { name: /Startseite/ })).toBeVisible();
     await expect(
-      page.getByRole("main").getByRole("combobox", { name: "Oder suchen Sie, was Sie brauchen:" }),
+      page.getByRole("main").getByRole("combobox", { name: "Oder such, was du brauchst:" }),
     ).toBeVisible();
     await expect(page.getByRole("banner")).toBeVisible();
     await expect(page.getByRole("contentinfo")).toBeVisible();
