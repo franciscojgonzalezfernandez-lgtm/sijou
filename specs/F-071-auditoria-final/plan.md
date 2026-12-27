@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Pendiente de aprobación (27-12-2026) |
+| Estado | Aprobado (27-12-2026), con las dos propuestas |
 | Spec | [spec.md](./spec.md) |
 | Depende de | Todas las P0. La fase 1 no espera a nada |
 
@@ -32,9 +32,9 @@ La auditoría se parte en dos: lo que se comprueba solo, que se puede hacer ya y
 - **D-3. Firefox y Safari de escritorio, solo la tienda (CA-4).** Se ejecutan los recorridos públicos una vez por semana y a mano antes del lanzamiento, no en cada PR, para no alargarlo.
 - **D-4. Dependencias.** `pnpm audit --prod` del 27-12-2026: 0 críticas, 0 altas y 3 moderadas (`esbuild`, por `drizzle-kit`, y dos de `glob`, por Sentry), las tres en herramientas de compilación o migración. Se repite en el commit de lanzamiento.
 
-## Para decidir
-1. **Nota mínima de Rendimiento.** CA-1 pide ≥ 90 en las cuatro categorías, pero la constitución bajó Rendimiento a ≥ 84. *Propuesta: usar 84 también aquí, que es lo que ya se exige en cada PR, y apuntar en el informe las plantillas por debajo de 90.*
-2. **Orden respecto a F-026 (diseño visual).** F-026 sigue sin especificar y cambiaría justo las plantillas que se auditan. *Propuesta: hacer ya la fase 1, que se repite sola, y dejar la fase 2 para después de F-026.*
+## Decidido por el responsable (27-12-2026)
+1. **Nota mínima de Rendimiento.** CA-1 pide ≥ 90 en las cuatro categorías, pero la constitución bajó Rendimiento a ≥ 84. *Decisión: usar 84 también aquí, que es lo que ya se exige en cada PR, y apuntar en el informe las plantillas por debajo de 90.*
+2. **Orden respecto a F-026 (diseño visual).** F-026 sigue sin especificar y cambiaría justo las plantillas que se auditan. *Decisión: hacer ya la fase 1, que se repite sola, y dejar la fase 2 para después de F-026.*
 
 ## Constitución
 - [x] **I. Lighthouse:** esta feature amplía lo que se mide; no añade JavaScript a la tienda.
