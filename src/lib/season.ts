@@ -22,6 +22,9 @@ export async function getSeason(): Promise<Season | null> {
   const now = new Date();
   const seconds = secondsToSeasonChange(season, now);
   if (seconds === null) cacheLife("max");
-  else cacheLife({ ...timedCacheLife(seconds), stale: Math.min(seconds, MAX_STALE_SECONDS) });
+  else {
+    const life = timedCacheLife(seconds);
+    cacheLife({ ...life, stale: Math.min(life.stale, MAX_STALE_SECONDS) });
+  }
   return shownSeason(season, now);
 }

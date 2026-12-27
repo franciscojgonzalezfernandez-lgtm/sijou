@@ -107,6 +107,8 @@ const RESERVATION_PATHS = [
 // F-004 CA-9: the component catalogue is noindex, so it is only audited where is-crawlable is
 // skipped (deployed URLs, below).
 const CATALOG_PATHS = ["/en/catalog", "/de/katalog", "/es/catalogo"];
+// F-071 D-1: the deployment's own blog, article and content page (scripts/lighthouse/sitemap-paths.ts).
+const EXTRA_PATHS = (process.env.LH_EXTRA_PATHS ?? "").split(",").filter(Boolean);
 // CI audits one locale per job, in parallel (LH_LOCALE); locally every locale runs.
 const only = process.env.LH_LOCALE;
 const inLocale = (path) => !only || path === `/${only}` || path.startsWith(`/${only}/`);
@@ -117,9 +119,10 @@ const urlsFor = (base) =>
     ...(withProducts ? [...PRODUCT_PATHS, ...TAXONOMY_PATHS, ...CONTENT_PATHS] : []),
     ...(withDemo ? DEMO_PATHS : []),
     ...(likeDeployed ? [...CATALOG_PATHS, ...NOINDEX_PATHS] : []),
-    ...(likeDeployed && withProducts
-      ? [...SEARCH_PATHS, ...MY_ORDERS_PATHS, ...RESERVATION_PATHS]
-      : []),
+    // The demo catalogue has lavender products too, so results are also audited in production.
+    ...(likeDeployed && (withProducts || withDemo) ? SEARCH_PATHS : []),
+    ...(likeDeployed && withProducts ? [...MY_ORDERS_PATHS, ...RESERVATION_PATHS] : []),
+    ...EXTRA_PATHS,
     ...(likeDeployed && withDemo ? CART_WITH_LINES : []),
   ]
     .filter(inLocale)

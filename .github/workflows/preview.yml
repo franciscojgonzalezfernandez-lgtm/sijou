@@ -51,6 +51,14 @@ jobs:
           # Test-only admin seeded on preview databases (F-002 CA-7); never a production account.
           SEED_ADMIN_EMAIL: ${{ secrets.SEED_ADMIN_EMAIL }}
           SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
+      # What the browser showed when a test failed, readable in the log without the artifact.
+      - name: Pages of the failed tests
+        if: failure()
+        run: |
+          find test-results -name error-context.md | head -5 | while read -r file; do
+            echo "=== $file"
+            sed -n '/^# Page snapshot/,/^# Test source/p' "$file" | head -80
+          done
       - if: ${{ !success() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -95,6 +103,10 @@ jobs:
             -H "x-vercel-protection-bypass: ${VERCEL_AUTOMATION_BYPASS_SECRET}" "$probe" || echo 000)
           echo "Demo product $probe: $code"
           if [ "$code" = 200 ]; then echo "LH_DEMO=1" >> "$GITHUB_ENV"; fi
+      # F-071 D-1: previews audit the sample content pages; production, its own from the sitemap.
+      - name: Look for content pages
+        if: github.event.deployment.environment == 'Production'
+        run: echo "LH_EXTRA_PATHS=$(pnpm exec tsx scripts/lighthouse/sitemap-paths.ts)" >> "$GITHUB_ENV"
       # A fresh deployment serves its first requests from a cold edge cache and cold functions;
       # request every audited URL (and robots.txt) once so Lighthouse measures the warm site.
       # Fail-safe: the audit itself decides pass or fail.
@@ -107,20 +119,12 @@ jobs:
               -w "%{http_code} %{time_total}s ${url}\n" "$url" || echo "warm-up failed: $url"
           done
       - run: pnpm exec lhci autorun
+      # F-071 D-2: the same table on the run's page and, for every locale, on the PR.
       - name: Summarize the medians
         if: always()
         run: |
-          [ -f .lighthouseci/links.json ] || exit 0
-          node -e '
-            const fs = require("fs");
-            const links = require("./.lighthouseci/links.json");
-            const lhrs = fs.readdirSync(".lighthouseci").filter(f => f.startsWith("lhr-") && f.endsWith(".json"))
-              .map(f => require("./.lighthouseci/" + f));
-            for (const [url, report] of Object.entries(links)) {
-              const runs = lhrs.filter(l => l.requestedUrl === url);
-              const med = k => { const v = runs.map(r => r.categories[k].score * 100).sort((a,b)=>a-b); return Math.round(v[Math.floor(v.length/2)]); };
-              console.log(`- Perf ${med("performance")} · A11y ${med("accessibility")} · BP ${med("best-practices")} · SEO ${med("seo")} — [report](${report})`);
-            }' > lh-lines.md
+          pnpm exec tsx scripts/lighthouse/summary.ts > lh-lines.md
+          { echo "### Lighthouse (${LH_LOCALE})"; echo; cat lh-lines.md; } >> "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -153,7 +157,8 @@ jobs:
           {
             echo "### Lighthouse (mobile, median of 3 runs) — ${{ github.event.deployment.environment }}"
             for locale in en de es; do
-              cat "lighthouse-$locale/lh-lines.md" 2>/dev/null || echo "- $locale: no results"
+              echo; echo "**$locale**"; echo
+              cat "lighthouse-$locale/lh-lines.md" 2>/dev/null || echo "No results."
             done
           } > lh-comment.md
           gh pr comment "$PR" --body-file lh-comment.md --edit-last --create-if-none

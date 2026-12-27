@@ -12,6 +12,7 @@ import {
   useToken,
 } from "./catalog-helpers";
 import { expect, test, visit } from "./fixtures";
+import { richResultProblems } from "./rich-results";
 
 // F-025: technical SEO. The data-backed checks need the seeded test admin (previews and local).
 const email = process.env.SEED_ADMIN_EMAIL;
@@ -65,6 +66,38 @@ test.describe("F-025 technical SEO", () => {
     const site = things.find((t) => t["@type"] === "WebSite");
     expect(JSON.stringify(site)).toContain("/es/buscar?q={search_term_string}");
     expect(await meta(page, 'meta[property="og:image"]')).toContain("/opengraph-image");
+  });
+
+  // F-071: the seeded product, article and questions (scripts/seed-data.ts), in every language.
+  test("F-071 CA-7: the structured data has everything Google requires", async ({ page }) => {
+    test.skip(process.env.DEPLOY_ENV === "Production", "needs the sample content");
+    for (const [type, urls] of Object.entries({
+      Product: [
+        "/es/productos/crema-facial-de-lavanda",
+        "/en/products/lavender-face-cream",
+        "/de/produkte/lavendel-gesichtscreme",
+      ],
+      Article: [
+        "/es/blog/muestra-aplicar-crema",
+        "/en/blog/sample-apply-cream",
+        "/de/blog/muster-creme-auftragen",
+      ],
+      FAQPage: [
+        "/es/paginas/muestra-preguntas",
+        "/en/pages/sample-questions",
+        "/de/seiten/muster-fragen",
+      ],
+    })) {
+      for (const url of urls) {
+        await visit(page, url);
+        const things = await jsonLd(page);
+        expect(
+          things.map((thing) => thing["@type"]),
+          url,
+        ).toContain(type);
+        expect(things.flatMap(richResultProblems), url).toEqual([]);
+      }
+    }
   });
 
   test.describe("with catalogue data", () => {

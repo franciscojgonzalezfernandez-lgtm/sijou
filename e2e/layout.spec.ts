@@ -237,6 +237,17 @@ test.describe("F-020 error pages", () => {
     await expectAccessible(page);
   });
 
+  // Lighthouse refuses to audit a page that answers 404, so it is covered here.
+  test("F-071 CA-1: the 404 page is accessible in every language", async ({ page }) => {
+    for (const locale of ["es", "en", "de"]) {
+      const response = await page.goto(`/${locale}/f-071-missing`); // eslint-disable-line no-restricted-syntax -- a 404 page must not fail visit()
+      expect(response?.status()).toBe(404);
+      await expect(page.locator("html")).toHaveAttribute("lang", locale);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expectAccessible(page);
+    }
+  });
+
   test("CA-5: a failing page shows the error page in Spanish with «Intentar de nuevo»", async ({
     page,
   }) => {
