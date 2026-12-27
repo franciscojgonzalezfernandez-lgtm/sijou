@@ -44,3 +44,4 @@ Producción, móvil, mediana de 3 ejecuciones, 14 páginas en cada idioma: porta
 | 27-12-2026 | Pruebas en Firefox | El Firefox modificado de las pruebas se cierra en la tienda; el oficial (159 y 162), no | Cada semana se recorre la tienda en el Firefox oficial |
 | 27-12-2026 | Blog | Error 500 si la página se renovaba en los últimos 30 segundos antes de un artículo programado. Podía afectar también a portada, páginas y artículos con cambios programados | Corregido, con prueba |
 | 27-12-2026 | Portada | Al girar el banner, la página se quedaba sin su título principal para lectores de pantalla | Corregido, con prueba |
+| 27-12-2026 | Toda la tienda | Una visita que coincidía con un guardado del panel podía dejar la página antigua hasta el siguiente guardado | Corregido: la caché se limpia otra vez 10 s después de guardar |
