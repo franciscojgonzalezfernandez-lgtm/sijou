@@ -89,6 +89,24 @@ jobs:
           pnpm exec tsx scripts/release-firefox.ts && status=0 || status=$?
           kill "$server"
           exit "$status"
+      # TEMPORARY: which part of Playwright's Firefox makes its tabs crash.
+      - name: Crash experiment
+        if: matrix.engine == 'firefox'
+        run: |
+          try() {
+            echo "=== $1 $2"
+            CRASH_PREFS="$2" DEBUG=pw:browser timeout 150 pnpm exec playwright test --project=desktop-firefox --retries=0 --repeat-each=2 e2e/smoke.spec.ts e2e/contact.spec.ts e2e/i18n.spec.ts > out.log 2>&1 || true
+            grep -E "^ +[0-9]+ (passed|failed)" out.log || true
+            grep -c "exited on signal 11" out.log || true
+            grep -oE "GraphicsCriticalError.*|Crash Annotation (MozCrashReason|Reason).*|#0[0-9]: .*" out.log | sort | uniq -c | sort -rn | cut -c1-250 | head -12 || true
+          }
+          try baseline '{}'
+          try software-canvas '{"gfx.canvas.accelerated":false}'
+          try local-canvas '{"gfx.canvas.accelerated":false,"gfx.canvas.remote":false}'
+          try software-webrender '{"gfx.webrender.software":true}'
+          export CRASH_MOTION=on
+          try motion-software-canvas '{"gfx.canvas.accelerated":false}'
+          try motion-local-canvas '{"gfx.canvas.accelerated":false,"gfx.canvas.remote":false}'
       - name: The shop's journeys
         run: >-
           pnpm exec playwright test --project=${{ matrix.project }}
