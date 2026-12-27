@@ -79,6 +79,16 @@ jobs:
           key: playwright-${{ matrix.engine }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: sudo apt-get update
       - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
+      # TEMPORARY: what makes the tabs of Playwright's Firefox crash.
+      - name: Crash experiment
+        if: matrix.engine == 'firefox'
+        run: |
+          for video in retain-on-failure off; do for motion in no-preference reduce; do
+            echo "=== video=$video motion=$motion"
+            CRASH_VIDEO=$video CRASH_MOTION=$motion DEBUG=pw:browser pnpm exec playwright test --project=desktop-firefox --retries=0 --repeat-each=6 e2e/smoke.spec.ts > out.log 2>&1 || true
+            grep -E "^ +[0-9]+ (passed|failed)" out.log || true
+            grep -iE "crash|signal|assert|panic|abort|\[err\]" out.log | grep -v "Page crashed" | sort | uniq -c | sort -rn | cut -c1-300 | head -15 || true
+          done; done
       - name: The shop's journeys
         run: >-
           pnpm exec playwright test --project=${{ matrix.project }}

@@ -41,7 +41,16 @@ export default defineConfig({
     // default so neither a pull request nor a local run pays for it.
     ...(process.env.E2E_BROWSERS === "extra"
       ? [
-          { name: "desktop-firefox", use: { ...devices["Desktop Firefox"] } },
+          {
+            name: "desktop-firefox",
+            use: {
+              ...devices["Desktop Firefox"],
+              video: (process.env.CRASH_VIDEO ?? "off") as "off",
+              contextOptions: {
+                reducedMotion: (process.env.CRASH_MOTION ?? "no-preference") as "reduce",
+              },
+            },
+          },
           { name: "desktop-safari", use: { ...devices["Desktop Safari"] } },
         ]
       : []),
