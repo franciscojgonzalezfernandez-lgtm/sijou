@@ -130,6 +130,7 @@
 - **Contexto:** F-020 midió unos 210 kB gzip (181 kB Brotli) de JavaScript inicial en el inicio. Casi todo es React y Next.js; las islas de la tienda suman unos 7 kB. El límite de 100 kB gzip de la constitución no se podía cumplir.
 - **Decisión:** el límite pasa a **200 kB transferidos por ruta pública**, comprobado en Lighthouse CI. Y como norma de arquitectura, las páginas se renderizan en el servidor (Server Components, caché por etiqueta) y solo se hidrata en el cliente lo imprescindible, en islas pequeñas justificadas en cada plan (constitución IX).
 - **Consecuencias:** cada plan lista sus componentes de cliente y lo que pesan. Las interacciones se resuelven primero con HTML y CSS nativos. Lighthouse CI tarda más con más URLs: su tiempo máximo en CI es de 30 minutos.
+- **Actualización (27-12-2026):** el límite sube a **240 kB** por decisión del responsable. En producción las páginas públicas transfieren entre 220 y 231 kB, así que la comprobación posterior al despliegue llevaba tiempo en rojo solo por esto y podía tapar otro fallo. El margen que queda es pequeño a propósito: el techo está para que no siga creciendo.
 
 ### ADR-15 — Una base de datos de preview compartida (30-11-2026)
 - **Contexto:** la integración Vercel–Neon creaba una rama por preview y no la borraba. El plan gratuito admite 10 ramas, así que los previews fallaban cada pocos PRs («Resource provisioning failed») y había que borrar ramas a mano.
