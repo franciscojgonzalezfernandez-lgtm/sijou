@@ -50,10 +50,17 @@ export default defineConfig({
             use: {
               ...devices["Desktop Firefox"],
               contextOptions: {
-                reducedMotion: process.env.CRASH_MOTION ? "no-preference" : ("reduce" as const),
+                reducedMotion: process.env.CRASH_MOTION
+                  ? ("no-preference" as const)
+                  : ("reduce" as const),
               },
               // TEMPORARY, for the crash experiment.
-              launchOptions: { firefoxUserPrefs: JSON.parse(process.env.CRASH_PREFS ?? "{}") },
+              launchOptions: {
+                firefoxUserPrefs: JSON.parse(process.env.CRASH_PREFS ?? "{}") as Record<
+                  string,
+                  boolean
+                >,
+              },
             },
             testIgnore: /(breeze|season)\.spec\.ts/,
             grepInvert: /the banner rotates/,
