@@ -110,6 +110,7 @@
 
 ### ADR-11 — Renderizado y caché
 - Fichas de producto, categorías, blog y páginas: estáticas o cacheadas con revalidación por etiqueta (`revalidateTag`) cuando el panel publica o cambia el stock.
+- Cada guardado limpia la caché dos veces: al momento y 10 s después (`src/lib/expire-tag.ts`). Next fecha una página cuando termina de generarla, así que una visita que coincide con el guardado puede dejar la versión antigua; la segunda limpieza la retira (F-071).
 - El stock que se muestra viene de un componente dinámico pequeño (streaming), para no invalidar toda la página con cada venta.
 - Carrito, cuenta y checkout: dinámicos.
 
