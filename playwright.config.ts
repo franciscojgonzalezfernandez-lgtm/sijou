@@ -42,14 +42,17 @@ export default defineConfig({
     ...(process.env.E2E_BROWSERS === "extra"
       ? [
           {
+            // Every tab of Playwright's Firefox 159 dies (signal 11) with the seasonal animation on
+            // and none without it, so here the shop runs without motion, and the tests about motion
+            // stay in the other browsers. scripts/release-firefox.ts checks the animation in the
+            // released Firefox.
             name: "desktop-firefox",
             use: {
               ...devices["Desktop Firefox"],
-              video: (process.env.CRASH_VIDEO ?? "off") as "off",
-              contextOptions: {
-                reducedMotion: (process.env.CRASH_MOTION ?? "no-preference") as "reduce",
-              },
+              contextOptions: { reducedMotion: "reduce" as const },
             },
+            testIgnore: /(breeze|season)\.spec\.ts/,
+            grepInvert: /the banner rotates/,
           },
           { name: "desktop-safari", use: { ...devices["Desktop Safari"] } },
         ]

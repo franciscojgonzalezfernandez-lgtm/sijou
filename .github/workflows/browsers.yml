@@ -79,16 +79,16 @@ jobs:
           key: playwright-${{ matrix.engine }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: sudo apt-get update
       - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
-      # TEMPORARY: what makes the tabs of Playwright's Firefox crash.
-      - name: Crash experiment
+      # The runner's own Firefox, with the animation Playwright's build cannot run.
+      - name: The released Firefox, with the seasonal animation
         if: matrix.engine == 'firefox'
         run: |
-          for video in retain-on-failure off; do for motion in no-preference reduce; do
-            echo "=== video=$video motion=$motion"
-            CRASH_VIDEO=$video CRASH_MOTION=$motion DEBUG=pw:browser pnpm exec playwright test --project=desktop-firefox --retries=0 --repeat-each=6 e2e/smoke.spec.ts > out.log 2>&1 || true
-            grep -E "^ +[0-9]+ (passed|failed)" out.log || true
-            grep -iE "crash|signal|assert|panic|abort|\[err\]" out.log | grep -v "Page crashed" | sort | uniq -c | sort -rn | cut -c1-300 | head -15 || true
-          done; done
+          node_modules/.bin/next start --port 3100 > /dev/null 2>&1 &
+          server=$!
+          curl -sS -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 http://localhost:3100/en
+          pnpm exec tsx scripts/release-firefox.ts && status=0 || status=$?
+          kill "$server"
+          exit "$status"
       - name: The shop's journeys
         run: >-
           pnpm exec playwright test --project=${{ matrix.project }}
