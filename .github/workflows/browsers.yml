@@ -112,11 +112,12 @@ jobs:
           e2e/legal.spec.ts
           e2e/contact.spec.ts
           e2e/seo.spec.ts
-      # What the browser showed when a test failed, readable in the log without the artifact.
+      # What the browser showed when a test failed, readable in the log without the artifact. Also
+      # when the retry passed: that is how a flaky test gets explained.
       - name: Pages of the failed tests
-        if: failure()
+        if: ${{ !cancelled() }}
         run: |
-          find test-results -name error-context.md | head -5 | while read -r file; do
+          find test-results -name error-context.md 2> /dev/null | head -5 | while read -r file; do
             echo "=== $file"
             sed -n '/^# Page snapshot/,/^# Test source/p' "$file" | head -80
           done
