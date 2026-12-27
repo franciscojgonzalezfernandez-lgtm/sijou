@@ -280,6 +280,11 @@ describe("announcement bar (CA-3)", () => {
     expect(timedCacheLife(30)).toEqual({ stale: 30, revalidate: 30, expire: 300 });
   });
 
+  it("the cache never goes stale within 30 seconds: Next would answer 500", () => {
+    expect(timedCacheLife(29)).toEqual({ stale: 30, revalidate: 29, expire: 300 });
+    expect(timedCacheLife(1)).toEqual({ stale: 30, revalidate: 1, expire: 300 });
+  });
+
   it("CA-2: to switch it on, its text in the 3 languages and a complete link", () => {
     expect(announcementProblems(bar)).toEqual([]);
     expect(announcementProblems({ active: false })).toEqual([]);

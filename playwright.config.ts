@@ -37,6 +37,12 @@ export default defineConfig({
     { name: "mobile-chrome", use: { ...devices["Pixel 7"] } },
     { name: "mobile-safari", use: { ...devices["iPhone 14"] } },
     { name: "desktop-chrome", use: { ...devices["Desktop Chrome"] } },
+    // F-071 D-3: the weekly run of the shop on desktop Safari's engine (browsers.yml), off by
+    // default so neither a pull request nor a local run pays for it. Firefox is not here: the tabs
+    // of Playwright's own build crash in the shop. scripts/release-firefox.ts drives the real one.
+    ...(process.env.E2E_BROWSERS === "extra"
+      ? [{ name: "desktop-safari", use: { ...devices["Desktop Safari"] } }]
+      : []),
   ],
   // Without BASE_URL we serve a production build locally (F-001 temporary deviation until F-002).
   webServer: process.env.BASE_URL

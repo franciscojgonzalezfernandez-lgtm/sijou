@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { richResultProblems } from "../../../e2e/rich-results";
+
 import {
   availability,
   articleJsonLd,
@@ -164,5 +166,69 @@ describe("serializeJsonLd", () => {
     const json = serializeJsonLd({ name: "</script><script>alert(1)</script>" });
     expect(json).not.toContain("<");
     expect(JSON.parse(json)).toEqual({ name: "</script><script>alert(1)</script>" });
+  });
+});
+
+// F-071 CA-7: the check the E2E tests run on the real pages, against what these builders make.
+describe("richResultProblems", () => {
+  const offer = {
+    sku: "A",
+    price: 24.9,
+    available: 1,
+    url: "https://sijou.ch/es/productos/crema?v=A",
+  };
+  const product = {
+    name: "Crema",
+    description: null,
+    url: "https://sijou.ch/es/productos/crema",
+    images: ["https://sijou.ch/crema.webp"],
+    brand: "Sijôu",
+    offers: [offer],
+  };
+  const article = {
+    headline: "Lavanda",
+    description: null,
+    url: "https://sijou.ch/es/blog/lavanda",
+    image: "https://sijou.ch/a.webp",
+    datePublished: "2026-12-01T08:00:00.000Z",
+    dateModified: "2026-12-02T08:00:00.000Z",
+    author: "Sijôu",
+    publisher: "Sijôu",
+    inLanguage: "es",
+  };
+
+  it("F-071 CA-7: accepts what the shop publishes", () => {
+    for (const thing of [
+      productJsonLd(product),
+      articleJsonLd(article),
+      faqJsonLd([{ question: "¿Enviáis?", answer: "Sí." }]),
+      breadcrumbJsonLd([{ name: "Inicio", url: "https://sijou.ch/es" }]),
+    ])
+      expect(richResultProblems(thing)).toEqual([]);
+  });
+
+  it("F-071 CA-7: names what Google would reject", () => {
+    expect(
+      richResultProblems(
+        productJsonLd({ ...product, images: [], offers: [{ ...offer, price: 0, url: "/es" }] }),
+      ),
+    ).toEqual([
+      "Product: no image",
+      "Product.offers[0]: url is relative",
+      "Product.offers[0]: price is not positive",
+    ]);
+    expect(richResultProblems(productJsonLd({ ...product, offers: [] }))).toEqual([
+      "Product: no offers",
+    ]);
+    expect(
+      richResultProblems(articleJsonLd({ ...article, image: null, datePublished: "ayer" })),
+    ).toEqual(["Article: no image", "Article: datePublished is not a date"]);
+    expect(richResultProblems(faqJsonLd([{ question: "¿Enviáis?", answer: "" }]))).toEqual([
+      "FAQPage.mainEntity[0]: no answer",
+    ]);
+    expect(richResultProblems(breadcrumbJsonLd([{ name: "", url: "/es" }]))).toEqual([
+      "BreadcrumbList.itemListElement[0]: no name",
+      "BreadcrumbList.itemListElement[0]: item is relative",
+    ]);
   });
 });

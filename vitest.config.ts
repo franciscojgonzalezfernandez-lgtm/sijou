@@ -6,7 +6,8 @@ export default defineConfig({
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
   test: {
-    include: ["src/**/*.test.{ts,tsx}"],
+    // F-071: the Lighthouse scripts of CI are tested too.
+    include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
     // Postgres tests run on their own, after migrations (`pnpm test:integration`).
     exclude: ["**/node_modules/**", "src/**/*.integration.test.ts"],
     environment: "node",
