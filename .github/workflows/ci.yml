@@ -208,6 +208,9 @@ jobs:
       - run: pnpm migrate && pnpm seed && pnpm demo
       - run: pnpm build
       - run: pnpm exec lhci autorun
+      - name: Summarize the medians
+        if: always()
+        run: pnpm exec tsx scripts/lighthouse/summary.ts >> "$GITHUB_STEP_SUMMARY"
 
   lighthouse:
     needs: lighthouse-locale

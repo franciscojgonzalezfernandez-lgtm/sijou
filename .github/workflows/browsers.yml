@@ -1,0 +1,111 @@
+# F-071 CA-4 (plan D-3): the shop's journeys on desktop Firefox and Safari (WebKit), every week and
+# by hand before a launch. Pull requests run Chrome and Safari on phones and desktop Chrome (ci.yml);
+# here only the ones that change this setup. Not a required check.
+name: Other browsers
+
+on:
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/browsers.yml, playwright.config.ts]
+
+concurrency:
+  group: browsers-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  shop:
+    name: shop (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: desktop-firefox, engine: firefox }
+          - { project: desktop-safari, engine: webkit }
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      PAYLOAD_SECRET: ci-placeholder-not-a-secret-000000000000
+      NEXT_PUBLIC_SITE_URL: http://localhost:3100
+      E2E_BROWSERS: extra
+      DEMO_DATA: "on"
+      SEED_ADMIN_EMAIL: admin@example.test
+      # F-005 plan D-4: both SDKs report to the fake Sentry (e2e/fake-sentry.ts) and the
+      # observability test routes exist. Build and server read the same values.
+      SENTRY_DSN: http://public@127.0.0.1:3199/1
+      OBSERVABILITY_TEST: "on"
+      # F-014, F-061: lets the E2E tests run the daily stock pass on this throwaway database.
+      CRON_SECRET: ci-placeholder-not-a-secret-000000000000
+      # F-032: the Stripe sandbox. Forks have no secrets: the payment tests skip themselves and
+      # «Pagar» stays off. The webhook secret here only switches the button on (F-033 uses it).
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+      STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_SECRET_KEY && 'whsec_ci_placeholder_not_a_secret' || '' }}
+      PAYMENTS: ${{ secrets.STRIPE_SECRET_KEY && 'on' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # A fresh password per run for the test admin of this throwaway database.
+      - run: echo "SEED_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+      - run: pnpm migrate && pnpm seed && pnpm demo
+      - run: pnpm build
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ matrix.engine }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: sudo apt-get update
+      - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
+      - name: The shop's journeys
+        run: >-
+          pnpm exec playwright test --project=${{ matrix.project }}
+          e2e/smoke.spec.ts
+          e2e/layout.spec.ts
+          e2e/i18n.spec.ts
+          e2e/home.spec.ts
+          e2e/breeze.spec.ts
+          e2e/season.spec.ts
+          e2e/listing.spec.ts
+          e2e/search.spec.ts
+          e2e/product-page.spec.ts
+          e2e/packs.spec.ts
+          e2e/offers.spec.ts
+          e2e/cart.spec.ts
+          e2e/shipping.spec.ts
+          e2e/checkout.spec.ts
+          e2e/blog.spec.ts
+          e2e/pages.spec.ts
+          e2e/legal.spec.ts
+          e2e/contact.spec.ts
+          e2e/seo.spec.ts
+      - if: ${{ !success() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ matrix.project }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
