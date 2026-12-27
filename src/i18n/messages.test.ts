@@ -46,3 +46,19 @@ describe.each([
     }
   });
 });
+
+describe("the German of the shop", () => {
+  // docs/brand: customers are addressed as «du». A capital «Sie» in mid-sentence, or one followed
+  // by a plural verb, is the formal address; «Sie» opening a sentence can also mean «she/they».
+  const formal = /[\p{Ll},] Sie\b|\bSie \p{Ll}+en\b|\b(?:Ihr(?:e[mnrs]?)?|Ihnen)\b/u;
+  const texts = (value: unknown): string[] =>
+    typeof value === "string"
+      ? [value]
+      : typeof value === "object" && value !== null
+        ? Object.values(value).flatMap(texts)
+        : [];
+
+  it("addresses the customer as «du», never as «Sie»", () => {
+    expect(texts(de).filter((text) => formal.test(text))).toEqual([]);
+  });
+});
