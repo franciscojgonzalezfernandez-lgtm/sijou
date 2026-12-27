@@ -126,7 +126,7 @@ flowchart LR
 
 <sub>Dashed: in progress or next. All data stays in the EU (Frankfurt).</sub>
 
-**Principles** ([ADRs](docs/ARCHITECTURE.md)): server first (client islands only where HTML and CSS can't do it, ≤ 200 kB JS per route) · business rules as pure, unit-tested functions in `src/domain` · versioned migrations only · one production database and one shared preview database.
+**Principles** ([ADRs](docs/ARCHITECTURE.md)): server first (client islands only where HTML and CSS can't do it, ≤ 240 kB JS per route) · business rules as pure, unit-tested functions in `src/domain` · versioned migrations only · one production database and one shared preview database.
 
 ## 🧱 Tech stack
 

@@ -168,10 +168,10 @@ module.exports = {
         // Constitution I: nothing jumps while the page loads.
         "cumulative-layout-shift": ["error", { maxNumericValue: 0.1 }],
         // F-020 CA-7: JavaScript per page, as transferred (Brotli). Only on deployed URLs: the
-        // local `next start` serves the chunks uncompressed. The constitution's 100 kB is below
-        // what React and Next.js alone weigh today (about 175 kB); this ceiling stops growth
-        // while that gap is decided (see specs/F-020-estructura-publica/plan.md).
-        ...(url && { "resource-summary:script:size": ["error", { maxNumericValue: 200_000 }] }),
+        // local `next start` serves the chunks uncompressed. React and Next.js alone weigh
+        // about 180 kB; pages in production, up to 231 kB. Raised from 200 to 240 kB on 2026-12-27
+        // (owner decision, ADR-14): this ceiling stops growth.
+        ...(url && { "resource-summary:script:size": ["error", { maxNumericValue: 240_000 }] }),
       },
     },
     upload: { target: "temporary-public-storage" },
