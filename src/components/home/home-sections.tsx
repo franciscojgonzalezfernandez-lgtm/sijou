@@ -93,7 +93,7 @@ function Slide({
   role: string;
   first: boolean;
 }) {
-  const Heading = first && index === 0 ? "h1" : "h2";
+  const Heading = first && total === 1 ? "h1" : "h2";
   return (
     <div
       role="group"
@@ -247,8 +247,8 @@ function TextImage({
 
 /**
  * The published home page (F-024 CA-1), block by block, all server-rendered. The page's `<h1>` is
- * the first block's heading when it has one (the banner's first slide or a text block), else a
- * visually hidden title.
+ * the first block's heading when it has one that stays (a text block or a banner of one slide),
+ * else a visually hidden title: a banner that turns hides its slides, and a title with them.
  */
 export async function HomeSections({
   sections,
@@ -258,7 +258,9 @@ export async function HomeSections({
   locale: Locale;
 }) {
   const t = await getTranslations({ locale, namespace: "Home" });
-  const leadsWithHeading = sections[0]?.type === "hero" || sections[0]?.type === "textImage";
+  const [lead] = sections;
+  const leadsWithHeading =
+    lead?.type === "textImage" || (lead?.type === "hero" && lead.slides.length === 1);
   return (
     <>
       {!leadsWithHeading && <h1 className="sr-only">{t("shopTitle")}</h1>}

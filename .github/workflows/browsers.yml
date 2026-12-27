@@ -119,7 +119,7 @@ jobs:
         run: |
           find test-results -name error-context.md 2> /dev/null | head -5 | while read -r file; do
             echo "=== $file"
-            sed -n '/^# Page snapshot/,/^# Test source/p' "$file" | head -80
+            sed -n '/^# Error details/,/^# Test source/p' "$file" | head -120
           done
       - if: ${{ !success() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

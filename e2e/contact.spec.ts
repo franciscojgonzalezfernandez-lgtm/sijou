@@ -37,6 +37,9 @@ test.describe("F-052 contact", () => {
     await waitLikeAPerson(page);
     await page.getByRole("button", { name: "Send message" }).click();
 
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Please check 4 fields" }),
+    ).toBeVisible();
     const name = page.getByRole("textbox", { name: "Name" });
     await expect(name).toBeFocused();
     await expect(name).toHaveAttribute("aria-invalid", "true");
@@ -44,9 +47,6 @@ test.describe("F-052 contact", () => {
     await expect(page.getByLabel("Email")).toHaveAccessibleDescription(
       "Please check this: it does not look valid.",
     );
-    await expect(
-      page.getByRole("alert").filter({ hasText: "Please check 4 fields" }),
-    ).toBeVisible();
     await expectAccessible(page);
   });
 
