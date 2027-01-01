@@ -194,8 +194,8 @@ importers:
         specifier: 3.93.0
         version: 3.93.0(patch_hash=71f518096ed873a01a1d2485fcbf2030ae72d64abb9a5640da70f39fdde77aa0)(@types/react@19.3.0)(monaco-editor@0.57.0)(next@16.4.6(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@playwright/test@1.65.2)(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@3.93.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@5.9.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(typescript@5.9.3)
       '@payloadcms/translations':
-        specifier: 3.93.0
-        version: 3.93.0
+        specifier: 3.97.0
+        version: 3.97.0
       '@payloadcms/ui':
         specifier: 3.93.0
         version: 3.93.0(patch_hash=dda74e24b48a9913ea39f28036ab887c760247d49ef59742d698aa67cd82cbf2)(@types/react@19.3.0)(monaco-editor@0.57.0)(next@16.4.6(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@playwright/test@1.65.2)(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@3.93.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@5.9.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(typescript@5.9.3)
@@ -1928,6 +1928,9 @@ packages:
 
   '@payloadcms/translations@3.93.0':
     resolution: {integrity: sha512-lJl0KgaYH8FMjKCjd4AVjYAd9JDRR9+D5u+XQ47Tw4KJSD8q/P9PNqLNuSCXc0+u2+hAjJMEr93/9PpVDkFh5w==}
+
+  '@payloadcms/translations@3.97.0':
+    resolution: {integrity: sha512-vt2/z03cKDynJ27uYRWr/drbEGMONgAwVV+owFjD+GGErpBWduti6bAHPzuIxRUg6CoBsf9E6r87YKhDcPmjOA==}
 
   '@payloadcms/ui@3.93.0':
     resolution: {integrity: sha512-wmGrvxXv38yryNp07Fh4rUqWNgV5DBZpvC/PBju1T2EVOnNpzfbpT2beADw2m+k4HFt9RAio79wULW+lyKUqxA==}
@@ -8258,6 +8261,10 @@ snapshots:
       - typescript
 
   '@payloadcms/translations@3.93.0':
+    dependencies:
+      date-fns: 4.1.0
+
+  '@payloadcms/translations@3.97.0':
     dependencies:
       date-fns: 4.1.0
 
