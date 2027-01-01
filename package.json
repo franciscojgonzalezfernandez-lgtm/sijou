@@ -30,7 +30,7 @@
     "@payloadcms/next": "3.93.0",
     "@payloadcms/richtext-lexical": "3.93.0",
     "@payloadcms/storage-vercel-blob": "3.93.0",
-    "@payloadcms/translations": "3.93.0",
+    "@payloadcms/translations": "3.97.0",
     "@payloadcms/ui": "3.93.0",
     "@react-email/components": "^1.0.12",
     "@react-email/render": "^2.3.1",
